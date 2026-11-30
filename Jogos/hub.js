@@ -4372,7 +4372,8 @@
     var a = document.getElementById('loja-hero-saldo');
     if (a) a.textContent = '🪙 ' + saldo;
     var b = document.getElementById('loja-abrir-saldo');
-    if (b) b.textContent = '🪙 ' + saldo;
+    // Moeda de arte no cabeçalho do hub (as outras telas seguem com o emoji)
+    if (b) b.innerHTML = '<img class="gh-ico" src="/Jogos/assets/corujinha/sim-moeda-v2.webp" alt="" width="18" height="18" decoding="async">' + saldo;
     var c = document.getElementById('lojajogo-saldo');
     if (c) c.textContent = '🪙 ' + saldo;
   }

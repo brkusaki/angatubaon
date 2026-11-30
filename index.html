@@ -647,7 +647,7 @@
           <h2 class="games-hub-title gh-title">Jogos da <span>Coruja</span></h2>
           <div class="gh-conta">
             <button type="button" class="gh-saldo" onclick="lojaAbrir()" aria-label="Abrir a Loja da Coruja" title="Loja da Coruja">
-              <span id="loja-abrir-saldo">🪙 0</span>
+              <span id="loja-abrir-saldo"><img class="gh-ico" src="/Jogos/assets/corujinha/sim-moeda-v2.webp" alt="" width="18" height="18" decoding="async">0</span>
             </button>
             <button type="button" class="gh-avatar-btn" id="gh-avatar" onclick="perfilAbrir()" aria-label="Abrir meu perfil" title="Meu perfil">
               <span class="gh-avatar">?</span>
@@ -661,12 +661,12 @@
            streak-faixa/-chama/-num/-sub lidos por _streakAtualizarFaixa. -->
       <div class="scroll-x gh-chips">
         <div id="streak-faixa" class="gh-chip gh-chip-streak" style="display:none;" title="Ofensiva diária">
-          <span class="streak-chama" id="streak-chama">🔥</span>
+          <span class="streak-chama" id="streak-chama"><img class="gh-ico" src="/Jogos/assets/medalhas/fogo.webp" alt="" width="18" height="18" decoding="async"></span>
           <span class="gh-chip-txt"><b id="streak-num">0 dias</b><span class="gh-chip-sep" aria-hidden="true">·</span><span id="streak-sub">Jogue todo dia!</span></span>
         </div>
-        <button type="button" class="gh-chip" onclick="rankAbrirPainel()"><span aria-hidden="true">🏆</span><span class="gh-chip-txt">Ranking</span></button>
-        <button type="button" class="gh-chip" onclick="perfilAbrir()"><span aria-hidden="true">👤</span><span class="gh-chip-txt">Perfil</span></button>
-        <button type="button" class="gh-chip" onclick="lojaAbrir()"><span aria-hidden="true">🛒</span><span class="gh-chip-txt">Loja</span></button>
+        <button type="button" class="gh-chip" onclick="rankAbrirPainel()"><img class="gh-ico" src="/Jogos/assets/medalhas/trofeu.webp" alt="" width="18" height="18" decoding="async"><span class="gh-chip-txt">Ranking</span></button>
+        <button type="button" class="gh-chip" onclick="perfilAbrir()"><img class="gh-ico" src="/Jogos/assets/medalhas/escudo-coruja.webp" alt="" width="18" height="18" decoding="async"><span class="gh-chip-txt">Perfil</span></button>
+        <button type="button" class="gh-chip" onclick="lojaAbrir()"><img class="gh-ico" src="/Jogos/assets/hub/bonus-moedas.webp" alt="" width="18" height="18" decoding="async"><span class="gh-chip-txt">Loja</span></button>
       </div>
 
       <!-- Banner de evento (Remote Config) — preenchido por _rcAplicar em
@@ -3013,7 +3013,7 @@
 
             <!-- Sua semana (resumo de 7 dias) -->
             <div id="ml-semana-card" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:12px;">
-              <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">📅 Sua semana</div>
+              <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;"><i class="fa fa-calendar-days" aria-hidden="true"></i> Sua semana</div>
               <div id="ml-semana-txt" style="font-size:13px;line-height:1.5;color:var(--text);"></div>
               <div id="ml-semana-sub" style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4;"></div>
             </div>
@@ -3035,7 +3035,7 @@
               <p style="font-size:10px;color:var(--muted);margin-top:8px;text-align:center;">Use quando abrir ou fechar fora do seu horário normal</p>
               <div id="ml-toggle-erro" role="status" aria-live="polite" style="font-size:11px;color:var(--red);text-align:center;min-height:14px;margin-top:2px;"></div>
               <div id="ml-aberto-ate-wrap" style="display:none;margin-top:10px;padding:10px;background:rgba(0,208,132,0.06);border:1px solid rgba(0,208,132,0.2);border-radius:10px;">
-                <div style="font-size:11px;color:var(--green);font-weight:700;margin-bottom:8px;">⏱ Aberto até que horas? <span style="font-size:10px;color:var(--muted);font-weight:400;">(opcional)</span></div>
+                <div style="font-size:11px;color:var(--green);font-weight:700;margin-bottom:8px;"><i class="fa fa-clock" aria-hidden="true"></i> Aberto até que horas? <span style="font-size:10px;color:var(--muted);font-weight:400;">(opcional)</span></div>
                 <div style="display:flex;gap:8px;align-items:center;">
                   <input type="time" id="ml-aberto-ate-time" style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:14px;color:var(--text);font-family:var(--font-h);">
                   <button onclick="lojaToggleAberto()" style="padding:8px 14px;border-radius:8px;background:var(--green);color:#000;font-family:var(--font-h);font-size:12px;font-weight:800;border:none;cursor:pointer;">Confirmar</button>
@@ -3043,7 +3043,7 @@
                 </div>
               </div>
               <div id="ml-voltamos-ate-wrap" style="display:none;margin-top:10px;padding:10px;background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.25);border-radius:10px;">
-                <div style="font-size:11px;color:var(--zap);font-weight:700;margin-bottom:8px;">⏰ Volta em quanto tempo? <span style="font-size:10px;color:var(--muted);font-weight:400;">(opcional)</span></div>
+                <div style="font-size:11px;color:var(--zap);font-weight:700;margin-bottom:8px;"><i class="fa fa-hourglass-half" aria-hidden="true"></i> Volta em quanto tempo? <span style="font-size:10px;color:var(--muted);font-weight:400;">(opcional)</span></div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
                   <button onclick="lojaToggleVoltamos(30)"  style="padding:6px 10px;border-radius:7px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);color:var(--zap);font-size:11px;font-weight:700;cursor:pointer;">30 min</button>
                   <button onclick="lojaToggleVoltamos(60)"  style="padding:6px 10px;border-radius:7px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);color:var(--zap);font-size:11px;font-weight:700;cursor:pointer;">1 hora</button>
@@ -3074,7 +3074,7 @@
             <!-- Anúncio do dia -->
             <!-- Dias fechados (feriado / folga) -->
             <div style="background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:12px;">
-              <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;">📅 Vai fechar em algum dia?</div>
+              <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;"><i class="fa fa-calendar-days" aria-hidden="true"></i> Vai fechar em algum dia?</div>
               <div style="font-size:11px;color:var(--muted);line-height:1.45;margin-bottom:8px;">Feriado, folga ou viagem: marque o dia e a loja aparece <strong>fechada</strong> o dia todo. Depois volta ao horário normal sozinha.</div>
               <div style="display:flex;gap:8px;margin-bottom:8px;">
                 <input type="date" id="ml-fechados-data" style="flex:1;min-width:0;padding:8px 10px;border-radius:9px;background:var(--surface);border:1px solid var(--border);color:var(--text);font-size:12px;" />
@@ -3086,7 +3086,7 @@
             <div id="ml-anuncio-section" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:12px;">
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
                 <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">
-                  📣 Anúncio do dia
+                  <i class="fa fa-bullhorn" aria-hidden="true"></i> Anúncio do dia
                   <span id="ml-anuncio-plano-badge" style="font-size:9px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#000;padding:2px 6px;border-radius:4px;font-weight:800;margin-left:4px;">PLUS</span>
                 </div>
                 <span id="ml-anuncio-timer" style="font-size:10px;color:var(--muted);"></span>
@@ -3151,7 +3151,7 @@
               <div id="ml-agenda-section" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
                   <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">
-                    ⏰ Anúncio automático
+                    <i class="fa fa-clock" aria-hidden="true"></i> Anúncio automático
                     <span style="font-size:9px;background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;padding:2px 6px;border-radius:4px;font-weight:800;margin-left:4px;">PRO</span>
                   </div>
                   <button onclick="mlAgendaToggleForm()" id="ml-agenda-abrir" style="font-size:10px;color:var(--zap);background:none;border:1px solid rgba(245,158,11,0.3);border-radius:6px;cursor:pointer;padding:3px 9px;">+ Agendar</button>
@@ -3508,7 +3508,7 @@
 
             <!-- Agendamento -->
             <div style="background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:12px;">
-              <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">📅 Agendamento</div>
+              <div style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;"><i class="fa fa-calendar-days" aria-hidden="true"></i> Agendamento</div>
               <div id="ml-agendamento-wrap"></div>
               <p style="font-size:10px;color:var(--muted);margin:8px 0 0;line-height:1.5;">Ative se você atende sob agendamento (sem horário fixo). A loja aparece como “Sob agendamento” e o botão do cardápio vira “Agendar”.</p>
             </div>

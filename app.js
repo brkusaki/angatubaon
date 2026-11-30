@@ -2620,7 +2620,28 @@
     carnes:'acougueiro', farmacia:'farmaceutico', clinica:'medico', barbearia:'cabeleireiro', salao:'cabeleireiro',
     mecanica:'mecanico', construcao:'pedreiro', pedreiro:'pedreiro', eletricista:'eletricista', encanador:'encanador',
     mercado:'feirante', roupas:'costureira', costureira:'costureira', floricultura:'florista', pet:'pet',
-    aulas:'professor', idiomas:'professor', fretes:'entregador'
+    aulas:'professor', idiomas:'professor', fretes:'entregador',
+    // comida e bebida
+    sorveteria:'sorveteiro', cafeteria:'barista', marmita:'marmiteiro', italiana:'chef-italiano',
+    japonesa:'sushiman', saudavel:'saudavel', adega:'sommelier', festas:'festas', papelaria:'papelaria',
+    // carro, moto e bike
+    borracharia:'borracheiro', funilaria:'funileiro', autopecas:'autopecas', posto:'frentista',
+    'lava-rapido':'lava-rapido', guincho:'guincho', autoescola:'instrutor', bicicletaria:'bicicleteiro',
+    // casa e ofícios
+    pintor:'pintor', tintas:'pintor', marceneiro:'marceneiro', serralheria:'serralheiro', vidracaria:'serralheiro',
+    jardinagem:'jardineiro', chaveiro:'chaveiro', refrigeracao:'refrigeracao', dedetizacao:'dedetizador',
+    diarista:'diarista', madeireira:'madeireiro',
+    // serviços e profissionais
+    advocacia:'advogado', contabilidade:'contador', seguros:'seguros', imobiliaria:'corretor',
+    fotografia:'fotografo', informatica:'tecnico-info', celular:'celular', assistencia:'celular',
+    grafica:'grafico', otica:'otica',
+    // bem-estar e varejo
+    academia:'personal', personal:'personal', tattoo:'tatuador', 'beleza-domicilio':'manicure',
+    laboratorio:'laboratorio', joalheria:'joalheiro', calcados:'calcados', armarinho:'armarinho',
+    moveis:'moveis', agropecuaria:'agropecuaria',
+    // diversos
+    gas:'gas', bancario:'bancario', transporte:'motorista', viagens:'motorista', consertos:'consertos',
+    insumos:'estoquista', variedades:'lojista', servicos:'servicos'
   };
 
   // Categoria → capa padrão da ficha (webp/capas/<nome>.webp) para loja paga sem foto

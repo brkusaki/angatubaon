@@ -5478,6 +5478,8 @@ button.gh-chip { cursor: pointer; }
 button.gh-chip:active { transform: scale(0.95); }
 button.gh-chip:hover  { filter: brightness(1.1); }
 .gh-chip-txt { display: inline-flex; align-items: center; gap: 4px; }
+.gh-ico { width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; vertical-align: middle; margin-right: 3px; }
+.gh-chip .gh-ico, .gh-chip-streak .streak-chama .gh-ico { margin-right: 0; }
 .gh-chip-streak {
   background: linear-gradient(135deg, rgba(249,115,22,0.18), rgba(239,68,68,0.07));
   border-color: rgba(249,115,22,0.32);

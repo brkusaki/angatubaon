@@ -2211,7 +2211,7 @@
     .aviso-like-pop { animation: avisoLikePop 0.32s ease; }
 
     .avisos-empty { font-size: 12.5px; color: var(--muted); text-align: center; padding: 18px 0; }
-    .avisos-empty-owl { display: block; width: 64px; height: 64px; object-fit: contain; margin: 0 auto 6px; opacity: .9; }
+    .avisos-empty-owl { display: block; width: 150px; height: 150px; object-fit: contain; margin: 0 auto 8px; opacity: .95; }
 
     /* ── Postar em "Hoje em Angatuba" (admin): botão "+" no cabeçalho da
        seção e ícones de editar/apagar em cada card. Ficam escondidos por

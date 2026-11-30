@@ -2623,6 +2623,52 @@
     aulas:'professor', idiomas:'professor', fretes:'entregador'
   };
 
+  // Categoria → capa padrão da ficha (webp/capas/<nome>.webp) para loja paga sem foto
+  const CAPA_PADRAO = {
+    pizzaria:'pizzaria', padaria:'padaria', lanches:'lanchonete', restaurante:'lanchonete', marmita:'lanchonete',
+    doceria:'doceria', sorveteria:'doceria', farmacia:'farmacia', barbearia:'salao', salao:'salao',
+    mecanica:'oficina', autopecas:'oficina', funilaria:'oficina', borracharia:'borracharia', posto:'borracharia',
+    mercado:'mercado', roupas:'roupas', pet:'pet', construcao:'construcao'
+  };
+
+  // Coruja de data comercial: nome do arquivo em webp/data/ para o dia (ou '' fora de época)
+  function _corujaDaData(hoje) {
+    const y = hoje.getFullYear();
+    const dia = (m, d) => new Date(y, m, d);
+    const somar = (dt, n) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + n);
+    const enesimo = (m, sem, n) => { const p = dia(m, 1); return dia(m, 1 + ((sem - p.getDay() + 7) % 7) + 7 * (n - 1)); };
+    // Páscoa (Meeus/Jones/Butcher)
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+    const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const pascoa = dia(Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+    const bf = somar(enesimo(10, 4, 4), 1); // sexta após a 4ª quinta de novembro
+    const janelas = [
+      ['natal', dia(11, 1), dia(11, 26)],
+      ['blackfriday', somar(bf, -3), somar(bf, 3)],
+      ['criancas', dia(9, 5), dia(9, 12)],
+      ['pais', somar(enesimo(7, 0, 2), -7), enesimo(7, 0, 2)],
+      ['maes', somar(enesimo(4, 0, 2), -7), enesimo(4, 0, 2)],
+      ['namorados', dia(5, 5), dia(5, 12)],
+      ['junina', dia(5, 13), dia(6, 5)],
+      ['pascoa', somar(pascoa, -10), pascoa],
+      ['carnaval', somar(pascoa, -51), somar(pascoa, -47)]
+    ];
+    const hj = dia(hoje.getMonth(), hoje.getDate());
+    const achada = janelas.find(j => hj >= j[1] && hj <= j[2]);
+    return achada ? achada[0] : '';
+  }
+
+  // Troca o mascote do topo pela coruja da data (só se a imagem existir)
+  (function () {
+    const nome = _corujaDaData(new Date());
+    const el = document.querySelector('.owl-badge-anim');
+    if (!nome || !el) return;
+    const im = new Image();
+    im.onload = () => { el.src = im.src; };
+    im.src = '/webp/data/' + nome + '.webp';
+  })();
+
   /* ── HTML de um card ─────────────────────────────────────── */
   // statusInfo pode ser string (compat) ou objeto { status, fechaStr }
   function cardHTML(loja, delay, statusInfo, idx) {
@@ -5103,7 +5149,7 @@
       : isPago
       ? `<div class="detail-cover-wrap">
            <div class="detail-cover-placeholder" style="background:${CAT_BG[loja.categoria] || 'rgba(255,255,255,0.06)'};">
-             ${emojiLoja(loja)}
+             ${CAPA_PADRAO[loja.categoria] ? `<img class="detail-cover" src="/webp/capas/${CAPA_PADRAO[loja.categoria]}.webp" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;" onerror="this.remove()" />` : ''}${emojiLoja(loja)}
            </div>
            <div class="detail-top-bar">
              <div class="detail-handle"></div>
@@ -5116,7 +5162,7 @@
             position:relative;height:80px;border-radius:20px 20px 0 0;overflow:hidden;
             background:linear-gradient(135deg,${CAT_BG[loja.categoria]||'rgba(99,102,241,0.15)'} 0%,#0d0d0d 100%);
             display:flex;align-items:center;justify-content:space-between;padding:0 16px;flex-shrink:0;">
-           <div style="font-size:2.5rem;filter:drop-shadow(0 2px 8px rgba(0,0,0,0.5));">${emojiLoja(loja)}</div>
+           <div style="font-size:2.5rem;filter:drop-shadow(0 2px 8px rgba(0,0,0,0.5));">${CORUJA_UNIFORME[loja.categoria] ? `<img src="/webp/uniforme/${CORUJA_UNIFORME[loja.categoria]}.webp" alt="" style="height:64px;width:auto;display:block;margin-top:14px;" data-emoji="${escAttr(emojiLoja(loja))}" onerror="thumbLogoFallback(this)" />` : emojiLoja(loja)}</div>
            <div class="detail-handle" style="position:absolute;top:10px;left:50%;transform:translateX(-50%);"></div>
            <button class="detail-close" onclick="fecharDetalhes()" aria-label="Fechar"
              style="position:static;transform:none;background:rgba(0,0,0,0.3);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,0.1);color:#fff;">✕</button>

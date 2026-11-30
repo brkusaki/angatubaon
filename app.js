@@ -2602,8 +2602,26 @@
       </div>${ringOpen ? '</div>' : ''}`;
     }
 
+    // Sem logo/foto: coruja de uniforme do ramo (cai no emoji se a imagem falhar)
+    const _unif = CORUJA_UNIFORME[loja.categoria];
+    if (_unif) {
+      return `${ringOpen}<div class="store-thumb" style="background:${bg};">
+        <img src="/webp/uniforme/${_unif}.webp" alt="" class="store-owl" loading="lazy" decoding="async"
+          data-emoji="${escAttr(emojiLoja(loja))}" onerror="thumbLogoFallback(this)" />
+      </div>${ringOpen ? '</div>' : ''}`;
+    }
+
     return `${ringOpen}<div class="store-thumb" style="background:${bg};">${escHTML(emojiLoja(loja))}</div>${ringOpen ? '</div>' : ''}`;
   }
+
+  // Categoria → arquivo da coruja de uniforme (webp/uniforme/<nome>.webp)
+  const CORUJA_UNIFORME = {
+    padaria:'padeiro', doceria:'padeiro', pizzaria:'pizzaiolo', lanches:'lanches', restaurante:'garcom',
+    carnes:'acougueiro', farmacia:'farmaceutico', clinica:'medico', barbearia:'cabeleireiro', salao:'cabeleireiro',
+    mecanica:'mecanico', construcao:'pedreiro', pedreiro:'pedreiro', eletricista:'eletricista', encanador:'encanador',
+    mercado:'feirante', roupas:'costureira', costureira:'costureira', floricultura:'florista', pet:'pet',
+    aulas:'professor', idiomas:'professor', fretes:'entregador'
+  };
 
   /* ── HTML de um card ─────────────────────────────────────── */
   // statusInfo pode ser string (compat) ou objeto { status, fechaStr }

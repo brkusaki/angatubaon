@@ -354,6 +354,8 @@
       object-fit: cover;
       border-radius: 14px;
     }
+    /* Coruja de uniforme (loja sem logo): inteira, sem cortar */
+    .store-thumb .store-owl { object-fit: contain; padding: 3px 2px 0; border-radius: 0; }
 
     .store-info {
       flex: 1 1 0; min-width: 0;

@@ -1,26 +1,82 @@
 /* ═══════════════════════════════════════════════════════════════
    VOO DA CORUJA — estilos do módulo (carregado sob demanda)
    ═══════════════════════════════════════════════════════════════ */
+/* Números do Voo em Nunito Black (redonda, de desenho animado). O
+   arquivo já vem no precache do SW (é a fonte do splash). */
+@font-face{font-family:'Nunito';font-style:normal;font-weight:900;font-display:swap;src:url(/fonts/nunito-900-latin.woff2) format('woff2');}
+
 /* ── Voo da Coruja (Doodle Jump) ─────────────────────────────── */
 .gc-voo .gc-owl-glow{background:radial-gradient(circle,rgba(73,167,255,.55),transparent 70%);}
-.vo-card{background:var(--card,#151d2b);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:12px;}
-.vo-hud{display:flex;gap:10px;justify-content:center;margin-bottom:10px;}
-.vo-hud-item{display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.04);border-radius:12px;padding:6px 12px;min-width:80px;}
-.vo-hud-moedas{color:#ffd740;white-space:nowrap;}
-.vo-hud-label{font-size:11px;color:var(--muted,#8794a8);text-transform:uppercase;letter-spacing:.04em;}
-.vo-hud-valor{font-size:22px;font-weight:800;color:#fff;font-family:'Syne',sans-serif;}
+.vo-card{--vo-tinta:rgba(20,34,66,.62);--vo-ouro:#ffd740;background:var(--card,#151d2b);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:12px;}
 .vo-arena{position:relative;width:100%;aspect-ratio:9/16;max-height:72vh;margin:0 auto;border-radius:14px;overflow:hidden;background:#0d1420;touch-action:none;}
 .vo-arena #vo-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+
+/* ── HUD: por cima do céu, só voando (.vo-jogando na arena). Números com
+   contorno escuro pra ler em cima de nuvem branca e de céu escuro. ── */
+.vo-hud{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .25s;}
+.vo-arena.vo-jogando .vo-hud{opacity:1;}
+.vo-hud-alt{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:64px;right:64px;text-align:center;font:900 46px/1 'Nunito','DM Sans',sans-serif;color:#fff;-webkit-text-stroke:7px var(--vo-tinta);paint-order:stroke fill;font-variant-numeric:tabular-nums;letter-spacing:-.01em;transition:color .3s;}
+.vo-hud-alt small{font-size:.46em;margin-left:.06em;}
+.vo-hud.vo-batido .vo-hud-alt{color:var(--vo-ouro);}
+.vo-hud-alt.vo-pulo,.vo-hud-moedas.vo-pulo{animation:vo-pulo .4s ease-out;}
+@keyframes vo-pulo{0%{transform:scale(1.25);}100%{transform:scale(1);}}
+.vo-hud-moedas{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:10px;display:flex;align-items:center;gap:5px;padding:4px 11px 4px 5px;border-radius:99px;background:var(--vo-tinta);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);font:900 19px/1 'Nunito','DM Sans',sans-serif;color:var(--vo-ouro);font-variant-numeric:tabular-nums;}
+.vo-hud-moedas img{width:24px;height:24px;object-fit:contain;}
+/* Altímetro: os 4 céus na proporção em que aparecem no jogo (dia até
+   0.40, pôr do sol até 0.66, noite até 0.88, depois o espaço). A bolinha
+   é a coruja; o risco dourado, o recorde. */
+.vo-altimetro{position:absolute;right:14px;top:calc(env(safe-area-inset-top,0px) + 68px);height:36%;width:6px;border-radius:4px;background:linear-gradient(to top,#8cc6ff 0 40%,#ff9d6c 40% 66%,#4a3486 66% 88%,#0b0d22 88% 100%);box-shadow:0 0 0 2px rgba(255,255,255,.7),0 2px 10px rgba(0,0,0,.25);opacity:.85;}
+.vo-alt-coruja,.vo-alt-rec{position:absolute;left:50%;bottom:0;font-style:normal;transform:translate(-50%,50%);}
+.vo-alt-coruja{width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #ff3355,0 2px 6px rgba(0,0,0,.35);}
+.vo-alt-rec{width:17px;height:4px;border-radius:2px;background:var(--vo-ouro);box-shadow:0 0 0 1.5px var(--vo-tinta);display:none;}
+/* Aviso ao entrar num céu novo ("Pôr do sol", "Noite", "Espaço!"). */
+.vo-aviso{position:absolute;left:0;right:0;top:24%;text-align:center;font:900 38px/1.05 'Nunito','DM Sans',sans-serif;color:#fff;-webkit-text-stroke:7px var(--vo-tinta);paint-order:stroke fill;opacity:0;}
+.vo-aviso small{display:block;font-size:.5em;margin-top:4px;color:var(--vo-ouro);}
+.vo-aviso.vo-mostra{animation:vo-aviso 2.6s ease-out both;}
+@keyframes vo-aviso{0%{opacity:0;transform:translateY(14px) scale(.9);}12%{opacity:1;transform:none;}78%{opacity:1;transform:none;}100%{opacity:0;transform:translateY(-10px);}}
+
+/* ── Telas de início e fim ── */
 .vo-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(9,14,22,.82);backdrop-filter:blur(3px);z-index:2;}
 .vo-overlay-owl{width:136px;height:96px;object-fit:contain;margin-bottom:12px;filter:drop-shadow(0 6px 18px rgba(0,0,0,.5));}
-.vo-overlay-titulo{font-size:22px;font-weight:800;color:#fff;font-family:'Syne',sans-serif;margin-bottom:8px;}
-.vo-overlay-pontos{font-size:30px;font-weight:900;color:var(--red,#ff3355);font-family:'Syne',sans-serif;margin-bottom:6px;}
-.vo-overlay-desc{font-size:14px;line-height:1.5;color:#c7d1e0;max-width:300px;margin-bottom:18px;}
+.vo-overlay-titulo{font:900 34px/1.05 'Nunito','Syne',sans-serif;color:#fff;margin-bottom:10px;}
+.vo-overlay-desc{font-size:15px;line-height:1.5;color:#c7d1e0;max-width:290px;margin-bottom:16px;}
 .vo-overlay-desc b{color:#fff;}
-.vo-play{background:var(--red,#ff3355);color:#fff;border:none;border-radius:999px;padding:12px 34px;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(255,51,85,.35);transition:transform .12s ease,filter .12s ease;}
+.vo-ini-rec{margin:-4px 0 18px;padding:6px 14px;border-radius:99px;background:rgba(255,215,64,.12);font-size:14px;font-weight:600;color:#e8eef8;}
+.vo-ini-rec b{font-family:'Nunito',sans-serif;font-weight:900;color:var(--vo-ouro);}
+.vo-play{background:var(--red,#ff3355);color:#fff;border:none;border-radius:999px;padding:13px 40px;font:900 19px/1 'Nunito','DM Sans',sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(255,51,85,.35);transition:transform .12s ease,filter .12s ease;}
 .vo-play:hover{filter:brightness(1.08);}
 .vo-play:active{transform:scale(.96);}
 /* Botão da loja de skins nas telas de início/fim (abre lojaJogoAbrir('voo')). */
 .vo-skins-btn{margin-top:12px;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:9px 22px;font-size:14px;font-weight:800;cursor:pointer;transition:transform .12s ease,background .12s ease;-webkit-tap-highlight-color:transparent;}
 .vo-skins-btn:hover{background:rgba(255,255,255,.14);}
 .vo-skins-btn:active{transform:scale(.96);}
+
+/* Fim: o céu onde a coruja caiu aparece por trás (fundo mais leve). À
+   esquerda, a torre dos 4 céus com a coruja na altura que chegou. */
+.vo-fim{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 64px) 20px 24px;background:linear-gradient(180deg,rgba(10,16,34,.5),rgba(10,16,34,.9) 60%);}
+.vo-fim-topo{display:flex;gap:20px;width:100%;max-width:370px;text-align:left;flex-shrink:0;}
+.vo-torre{position:relative;flex:0 0 58px;height:min(44vh,360px);margin:6px 0;}
+.vo-torre-ceus{position:absolute;inset:0;display:flex;flex-direction:column-reverse;border-radius:29px;overflow:hidden;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 10px 28px rgba(0,0,0,.45);}
+.vo-torre-ceus i{display:block;background-size:cover;background-position:center;}
+.vo-torre-ceus i:nth-child(1){flex:0 0 40%;background-image:url(/Jogos/assets/voo/ceu-1-dia.webp);}
+.vo-torre-ceus i:nth-child(2){flex:0 0 26%;background-image:url(/Jogos/assets/voo/ceu-2-por-do-sol.webp);}
+.vo-torre-ceus i:nth-child(3){flex:0 0 22%;background-image:url(/Jogos/assets/voo/ceu-3-noite.webp);}
+.vo-torre-ceus i:nth-child(4){flex:1 1 auto;background-image:url(/Jogos/assets/voo/ceu-4-espaco.webp);}
+.vo-torre-rec{position:absolute;left:-7px;right:-7px;height:0;border-top:3px dashed var(--vo-ouro);font-style:normal;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));}
+.vo-torre-coruja{position:absolute;left:50%;width:58px;height:44px;object-fit:contain;transform:translate(-50%,50%);filter:drop-shadow(0 3px 6px rgba(0,0,0,.55));}
+.vo-fim-info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;}
+.vo-fim-ceu{font:900 17px/1.2 'Nunito','DM Sans',sans-serif;color:#bcd6ff;}
+.vo-fim-num{font:900 clamp(54px,16vw,80px)/.95 'Nunito','DM Sans',sans-serif;color:#fff;margin:4px 0 6px;font-variant-numeric:tabular-nums;letter-spacing:-.02em;}
+.vo-fim-num small{font-size:.4em;margin-left:.06em;color:#bcd6ff;}
+.vo-fim.vo-recorde .vo-fim-num,.vo-fim.vo-recorde .vo-fim-ceu{color:var(--vo-ouro);}
+.vo-fim-msg{font-size:15px;line-height:1.35;color:#dbe5f3;min-height:1.35em;}
+.vo-fim-msg b{color:var(--vo-ouro);font-weight:800;}
+.vo-fim-stats{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:16px;font-size:13px;line-height:1.2;color:#9fb2cc;}
+.vo-fim-stats span{display:flex;flex-direction:column;}
+.vo-fim-stats b{font:900 21px/1.1 'Nunito','DM Sans',sans-serif;color:#fff;}
+.vo-fim-stats .vo-st-moedas b{color:var(--vo-ouro);}
+.vo-fim-acoes{display:flex;flex-direction:column;align-items:center;margin:24px 0 18px;flex-shrink:0;}
+.vo-fim .rank-slot{width:100%;max-width:370px;flex-shrink:0;}
+
+@media (prefers-reduced-motion:reduce){.vo-hud-alt.vo-pulo,.vo-hud-moedas.vo-pulo{animation:none;}.vo-aviso.vo-mostra{animation-duration:2.6s;animation-name:vo-aviso-calmo;}}
+@keyframes vo-aviso-calmo{0%,100%{opacity:0;}15%,80%{opacity:1;}}

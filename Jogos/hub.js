@@ -4341,11 +4341,12 @@
     if (d.getFullYear() === ontem.getFullYear() && d.getMonth() === ontem.getMonth() && d.getDate() === ontem.getDate()) return 'ontem';
     return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2);
   }
-  // Valor da partida na unidade de cada jogo (fase, metros, pontos).
+  // Valor da partida na unidade de cada jogo (fase, metros, pontos). O Voo
+  // conta altura em metros desde o HUD novo (dez/2026).
   function _histValor(h) {
     if (h.placar) return h.placar;
     if (h.jogo === 'blocos' || h.jogo === 'doces') return 'Fase ' + h.score;
-    if (h.jogo === 'corrida') return h.score + ' m';
+    if (h.jogo === 'corrida' || h.jogo === 'voo') return h.score + ' m';
     return h.score + ' pts';
   }
   var HIST_RES_ROTULO = { vitoria: 'Vitória', derrota: 'Derrota', empate: 'Empate', recorde: 'Recorde' };

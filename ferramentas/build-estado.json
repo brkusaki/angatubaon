@@ -1,5 +1,5 @@
 {
- "versaoSW": 630,
+ "versaoSW": 631,
  "hashes": {
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
@@ -31,7 +31,7 @@
   "Jogos/hexarena.js": "3182054cce4aba52",
   "Jogos/hoquei.css": "efae916a46cd5dcd",
   "Jogos/hoquei.js": "f1677652333fc81b",
-  "Jogos/hub.js": "b6ef470f4b1123cf",
+  "Jogos/hub.js": "3a77819e61d3c9df",
   "Jogos/maquina.css": "9c2ae17719231e15",
   "Jogos/maquina.js": "201a9781dddaeca8",
   "Jogos/multiplayer.js": "8bc2153091e334dc",
@@ -61,17 +61,17 @@
   "Jogos/truco.js": "4eb4ca70e78d6e2c",
   "Jogos/uno.css": "bbedad49b0394005",
   "Jogos/uno.js": "dce5fdbce0a12d39",
-  "Jogos/voo.css": "d1b6a6436ee7b367",
-  "Jogos/voo.js": "95c4d76666520ced",
+  "Jogos/voo.css": "6698ecf86741edfb",
+  "Jogos/voo.js": "0a17235a74e7064e",
   "admin.html": "6773cc5bbc4011ac",
   "app.js": "5222dc147cb089c2",
   "fonts/icones/icones.css": "1c017e6046dd1862",
-  "index.html": "5c05471ba355af1b",
+  "index.html": "847e0cfaf77ce711",
   "lojista.js": "42af4985434e866b",
   "offline.html": "b710016856bc3225",
   "privacidade.html": "be26a48acd997c2c",
   "social.js": "13e63d1900b1705f",
-  "styles.css": "82bc019dee1d22c0",
+  "styles.css": "139ae9e55f9d5203",
   "termos.html": "d89a3d33d6264e38"
  }
 }

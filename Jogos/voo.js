@@ -321,7 +321,7 @@
   // Mesma skin nas corujas das telas de início/fim (é o que se vê com o
   // jogo parado — sem isso, equipar pela loja in-game não mudava nada na tela).
   function _vooSkinNasTelas() {
-    var imgs = document.querySelectorAll('#jogo-voo .vo-overlay-owl');
+    var imgs = document.querySelectorAll('#jogo-voo .vo-overlay-owl, #vo-fim-owl');
     for (var i = 0; i < imgs.length; i++) {
       var im = imgs[i];
       // Tela de início: com skin de arte, troca a imagem (guarda a original
@@ -355,6 +355,10 @@
   var _vooSquash = 0;           // 0 = neutro; >0 estica (pulo), <0 achata (impacto)
   var _vooTempo = 0;            // relógio do jogo (s) p/ cintilar estrelas/asas
   var _vooAlt = 0;              // altitude normalizada 0→1 (0 = solo, 1 = espaço)
+  // HUD (ver _vooHudReset): recorde lido 1x por partida (o localStorage não
+  // é lido a cada frame), se já passou dele, último céu anunciado, pulos e
+  // a última posição escrita no altímetro (só reescreve quando muda).
+  var _vooRecIni = 0, _vooBateuRec = false, _vooCeuVisto = 0, _vooPulos = 0, _vooAltHud = -1;
   // Sons gravados (ElevenLabs — ver _ARQ em Jogos/assets/som.js). pulo e
   // mola já saem gravados pelo próprio som.pulo()/som.mola().
   var _VOO_SONS = ['voo-pulo', 'voo-mola', 'pega-combo', 'voo-quebra', 'voo-foguete', 'voo-queda', 'decolar', 'voo-tema'];
@@ -500,6 +504,12 @@
     if (fr >= 1) return 1;
     return Math.pow(fr, 0.57);
   }
+  // Altura do placar (metros) → altitude 0..1 e o inverso. 6600 m é o
+  // topo da curva: _vooAltMax() (66 telas) × 100 pontos por tela.
+  function _vooAltDeMetros(m) { return _vooCurvaAlt(m / 6600); }
+  function _vooMetrosDeAlt(a) { return Math.ceil(6600 * Math.pow(a, 1 / 0.57)); }
+  // 1240 → "1.240"
+  function _vooNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 
   // Paleta do céu por altitude: amanhecer → dia → crepúsculo → espaço.
   // Cada parada tem cor de topo e de base do gradiente vertical.
@@ -765,7 +775,7 @@
     if (pegou) {
       _vooMoedasRun += pegou;
       var el = document.getElementById('vo-moedas');
-      if (el) el.textContent = _vooMoedasRun;
+      if (el) { el.textContent = _vooMoedasRun; _vooPulinho(el.parentNode); }
       _vooMoedaStreak += pegou;
       _vooMoedaStreakT = 0.7;
       if (window.AngatubaGames && window.AngatubaGames.som) window.AngatubaGames.som.combo(Math.min(8, _vooMoedaStreak));
@@ -786,7 +796,7 @@
     _vooPlats = [];
     _vooMoedas = []; _vooMoedaFx = []; _vooMoedasRun = 0;
     _vooMoedaStreak = 0; _vooMoedaStreakT = 0;
-    var elM = document.getElementById('vo-moedas'); if (elM) elM.textContent = 0;
+    _vooHudReset();
     _vooAsset(_VOO_MOEDA_IMG);
     _vooStartY = 0;
     _vooCamY = _vooStartY - 0.7 * _vooH;     // coruja começa no terço de baixo
@@ -986,8 +996,80 @@
     if (_vooScore !== _vooScoreShown) {
       _vooScoreShown = _vooScore;
       var el = document.getElementById('vo-pontos');
-      if (el) el.textContent = _vooScore;
+      if (el) el.textContent = _vooNum(_vooScore);
+      // Passou do recorde no meio do voo: número dourado e um "plim".
+      if (!_vooBateuRec && _vooRecIni > 0 && _vooScore > _vooRecIni) {
+        _vooBateuRec = true;
+        var hud = document.querySelector('#vo-arena .vo-hud');
+        if (hud) hud.classList.add('vo-batido');
+        if (el) _vooPulinho(el.parentNode);
+        var Sr = _vooSom(); if (Sr && Sr.tocar) Sr.tocar('pega-combo', null, 0.7);
+      }
     }
+  }
+
+  /* ── HUD ─────────────────────────────────────────────────────── */
+  function _vooPulinho(el) {
+    if (!el) return;
+    el.classList.remove('vo-pulo'); void el.offsetWidth; el.classList.add('vo-pulo');
+  }
+  // Começo da partida: zera números, tira o dourado e põe o risco do
+  // recorde no altímetro.
+  function _vooHudReset() {
+    _vooRecIni = _vooRec(); _vooBateuRec = false; _vooCeuVisto = 0; _vooPulos = 0; _vooAltHud = -1;
+    var elM = document.getElementById('vo-moedas'); if (elM) elM.textContent = 0;
+    var elP = document.getElementById('vo-pontos'); if (elP) elP.textContent = 0;
+    var hud = document.querySelector('#vo-arena .vo-hud'); if (hud) hud.classList.remove('vo-batido');
+    var av = document.getElementById('vo-aviso'); if (av) av.classList.remove('vo-mostra');
+    var rt = document.getElementById('vo-alt-rec');
+    if (rt) {
+      rt.style.display = _vooRecIni > 0 ? 'block' : '';
+      rt.style.bottom = (_vooAltDeMetros(_vooRecIni) * 100).toFixed(2) + '%';
+    }
+    var c = document.getElementById('vo-alt-coruja'); if (c) c.style.bottom = '0%';
+  }
+  // Bolinha do altímetro (só escreve no DOM quando anda ~0,2%) e o aviso
+  // de céu novo ("Pôr do sol", "Noite", "Espaço!").
+  function _vooHudAltimetro() {
+    if (Math.abs(_vooAlt - _vooAltHud) > 0.002) {
+      _vooAltHud = _vooAlt;
+      var c = document.getElementById('vo-alt-coruja');
+      if (c) c.style.bottom = (_vooAlt * 100).toFixed(2) + '%';
+    }
+    var ci = _vooCeuIdx(_vooAlt);
+    if (ci > _vooCeuVisto) {
+      _vooCeuVisto = ci;
+      var av = document.getElementById('vo-aviso');
+      if (av) {
+        av.innerHTML = _VOO_CEU_IMG[ci].rotulo + (ci === _VOO_CEU_IMG.length - 1 ? '!' : '') + '<small>' + _vooNum(_vooScore) + ' m</small>';
+        av.classList.remove('vo-mostra'); void av.offsetWidth; av.classList.add('vo-mostra');
+      }
+    }
+  }
+  // Linha do recorde desenhada no próprio céu: tracejada, com a etiqueta
+  // à esquerda. Depois que a coruja passa, fica dourada ("Novo recorde!")
+  // até sumir por baixo da tela.
+  function _vooDesenharLinhaRec(ctx, W, H) {
+    if (_vooRecIni <= 0) return;
+    var y = _vooStartY - (_vooRecIni / 100) * _vooH - _vooCamY;
+    var u = _vooU(), px = Math.round(Math.max(12, u * 0.04)), ph = px * 1.7;
+    if (y < -8 || y > H + ph + 8) return;
+    var bateu = _vooBateuRec;
+    ctx.save();
+    ctx.lineWidth = Math.max(2, u * 0.008);
+    ctx.setLineDash([u * 0.03, u * 0.022]);
+    ctx.strokeStyle = bateu ? 'rgba(255,215,64,.95)' : 'rgba(255,255,255,.9)';
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '900 ' + px + 'px Nunito, "DM Sans", sans-serif';
+    var txt = bateu ? 'Novo recorde!' : 'Recorde ' + _vooNum(_vooRecIni) + ' m';
+    var pw = ctx.measureText(txt).width + px * 1.3, x0 = u * 0.035;
+    ctx.fillStyle = bateu ? '#ffd740' : 'rgba(20,34,66,.8)';
+    _vooRoundRect(ctx, x0, y - ph / 2, pw, ph, ph / 2); ctx.fill();
+    ctx.fillStyle = bateu ? '#3d2a00' : '#fff';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, x0 + px * 0.65, y + px * 0.04);
+    ctx.restore();
   }
 
   function _vooStep(dt) {
@@ -1049,6 +1131,7 @@
           // só então some (nega a 2ª vez naquele ponto, como no
           // Doodle Jump clássico).
           o.vy = _vooJump() * (pl.boost ? 1.7 : 1);
+          _vooPulos++;
           o.y = pl.y - owlH / 2;           // encosta em cima
           // Feedback: achata no impacto e dispara som (mola no trampolim).
           _vooSquash = pl.boost ? -0.42 : -0.26;
@@ -1121,6 +1204,7 @@
     var frac = Math.max(0, Math.min(1, _vooMaxClimb / _vooAltMax()));
     var altAlvo = _vooCurvaAlt(frac);
     _vooAlt += (altAlvo - _vooAlt) * Math.min(1, dt * 3);
+    _vooHudAltimetro();
     // Chegou no espaço (faixa >= 0.82): foguete subindo, 1x por partida.
     if (!_vooSomEspaco && _vooAlt >= 0.82) {
       _vooSomEspaco = true;
@@ -1159,6 +1243,7 @@
     _vooDesenharRastro(ctx);
     _vooDesenharPlataformas(ctx, W, H);
     _vooDesenharMoedas(ctx, H);
+    _vooDesenharLinhaRec(ctx, W, H);   // por cima das nuvens: a etiqueta não some atrás delas
     _vooDesenharCoruja(ctx, o);
   }
 
@@ -1240,11 +1325,17 @@
   // baixo; a de baixo deixa de ser desenhada quando a de cima já está
   // 100%. Sem a imagem (falhou/carregando), fica o gradiente de sempre.
   var _VOO_CEU_IMG = [
-    { nome: 'ceu-1-dia.webp',        a: 0.00 },
-    { nome: 'ceu-2-por-do-sol.webp', a: 0.40 },
-    { nome: 'ceu-3-noite.webp',      a: 0.66 },
-    { nome: 'ceu-4-espaco.webp',     a: 0.88 }
+    { nome: 'ceu-1-dia.webp',        a: 0.00, rotulo: 'Dia',        no: 'no dia',        art: 'O' },
+    { nome: 'ceu-2-por-do-sol.webp', a: 0.40, rotulo: 'Pôr do sol', no: 'no pôr do sol', art: 'O' },
+    { nome: 'ceu-3-noite.webp',      a: 0.66, rotulo: 'Noite',      no: 'na noite',      art: 'A' },
+    { nome: 'ceu-4-espaco.webp',     a: 0.88, rotulo: 'Espaço',     no: 'no espaço',     art: 'O' }
   ];
+  // Em que céu está uma altitude (0→1): índice em _VOO_CEU_IMG.
+  function _vooCeuIdx(alt) {
+    var i = _VOO_CEU_IMG.length - 1;
+    while (i > 0 && alt < _VOO_CEU_IMG[i].a) i--;
+    return i;
+  }
   var _VOO_CEU_FADE = 0.10;
   function _vooDesenharCeuImg(ctx, W, H, alt) {
     var n = _VOO_CEU_IMG.length;
@@ -1795,8 +1886,14 @@
     _vooRegistrarMenu();
     var Sp = _vooSom(); if (Sp && Sp.precarregar) Sp.precarregar(_VOO_SONS);
     _vooMenuPartida(false);
-    var rec = document.getElementById('vo-recorde'); if (rec) rec.textContent = _vooRec();
-    var pts = document.getElementById('vo-pontos');  if (pts) pts.textContent = 0;
+    // Recorde na tela inicial: "Seu recorde: 1.240 m, no pôr do sol".
+    var rec = _vooRec(), ir = document.getElementById('vo-ini-rec');
+    if (ir) {
+      ir.style.display = rec > 0 ? '' : 'none';
+      if (rec > 0) ir.innerHTML = 'Seu recorde: <b>' + _vooNum(rec) + ' m</b>, ' + _VOO_CEU_IMG[_vooCeuIdx(_vooAltDeMetros(rec))].no;
+    }
+    // A linha do recorde é escrita no canvas em Nunito: garante a fonte.
+    if (document.fonts && document.fonts.load) document.fonts.load('900 20px Nunito').catch(function () {});
     _vooMostrarOverlay('inicio');
     _vooDimensionar();
     _vooDrawIdle();
@@ -1897,7 +1994,7 @@
     var score = _vooScore;
     var rec = _vooRec();
     var recorde = score > rec;
-    if (recorde) { _vooRecSet(score); var r = document.getElementById('vo-recorde'); if (r) r.textContent = score; }
+    if (recorde) _vooRecSet(score);
 
     // Som de fim: assobio da queda, depois vitória/recorde (com a voz
     // "Novo recorde!") ou o "wah-wah" de fim de jogo.
@@ -1925,23 +2022,41 @@
       }
     }
 
-    // Tela de fim
+    // Tela de fim: a torre dos 4 céus (coruja na altura que chegou e a
+    // linha do recorde), a altura grande e a próxima meta.
+    var alt = _vooAltDeMetros(score), ci = _vooCeuIdx(alt);
+    var fimEl = document.getElementById('vo-fim');
     var owlEl = document.getElementById('vo-fim-owl');
     var titEl = document.getElementById('vo-fim-titulo');
-    var msgEl = document.getElementById('vo-fim-pontos');
-    var subEl = document.getElementById('vo-fim-msg');
-    var moedasEl = document.getElementById('vo-fim-moedas');
-    if (moedasEl) {
-      if (moedasGanhas > 0) { moedasEl.textContent = '+' + moedasGanhas + ' 🪙'; moedasEl.style.display = ''; }
-      else moedasEl.style.display = 'none';
+    var numEl = document.getElementById('vo-fim-pontos');
+    var msgEl = document.getElementById('vo-fim-msg');
+    var stEl  = document.getElementById('vo-fim-moedas');
+    var recEl = document.getElementById('vo-torre-rec');
+    if (fimEl) fimEl.classList.toggle('vo-recorde', recorde);
+    if (owlEl) {
+      owlEl.src = _vooSkinPreview || (recorde ? '/webp/owl-celebrate-flying.webp' : '/webp/owl-flying.webp');
+      owlEl.style.display = '';
+      owlEl.style.bottom = (Math.min(0.95, Math.max(0.05, alt)) * 100).toFixed(2) + '%';
     }
-    if (owlEl) { owlEl.src = _vooSkinPreview || (recorde ? '/webp/owl-celebrate-flying.webp' : '/webp/owl-flying.webp'); owlEl.style.display = ''; }
-    if (titEl) titEl.textContent = recorde ? '🎉 Novo recorde!' : 'Fim do voo!';
-    if (msgEl) msgEl.textContent = score + (score === 1 ? ' ponto' : ' pontos');
-    if (subEl) {
-      subEl.textContent = recorde
-        ? 'Você voou mais alto que nunca! 🦉'
-        : (rec > 0 ? 'Seu recorde: ' + rec + '. Bora de novo?' : 'Arraste pra desviar e suba o máximo que puder!');
+    if (recEl) {
+      recEl.style.display = (!recorde && rec > 0) ? '' : 'none';
+      recEl.style.bottom = (_vooAltDeMetros(rec) * 100).toFixed(2) + '%';
+    }
+    if (titEl) titEl.textContent = recorde ? 'Novo recorde!' : ['Ainda de dia', 'Chegou ao pôr do sol', 'Chegou à noite', 'Chegou ao espaço'][ci];
+    if (numEl) numEl.innerHTML = _vooNum(score) + '<small>m</small>';
+    if (msgEl) {
+      var linhas = [];
+      if (recorde) linhas.push(rec > 0 ? '<b>+' + _vooNum(score - rec) + ' m</b> acima do recorde' : 'Seu primeiro recorde');
+      else if (rec > 0) linhas.push('Faltaram <b>' + _vooNum(rec - score) + ' m</b> pro recorde');
+      var prox = _VOO_CEU_IMG[ci + 1];
+      if (prox) linhas.push(prox.art + ' ' + prox.rotulo.toLowerCase() + ' começa em <b>' + _vooNum(_vooMetrosDeAlt(prox.a)) + ' m</b>');
+      msgEl.innerHTML = linhas.join('<br>');
+    }
+    if (stEl) {
+      var mm = Math.floor(_vooTempoJogado / 60), ss = Math.floor(_vooTempoJogado % 60);
+      stEl.innerHTML = (moedasGanhas > 0 ? '<span class="vo-st-moedas"><b>+' + moedasGanhas + '</b>' + (moedasGanhas === 1 ? 'moeda' : 'moedas') + '</span>' : '') +
+        '<span><b>' + _vooPulos + '</b>' + (_vooPulos === 1 ? 'pulo' : 'pulos') + '</span>' +
+        '<span><b>' + mm + ':' + (ss < 10 ? '0' : '') + ss + '</b>de voo</span>';
     }
     _vooMostrarOverlay('fim');
 
@@ -1959,6 +2074,8 @@
     var fim = document.getElementById('vo-fim');
     if (ini) ini.style.display = (qual === 'inicio') ? '' : 'none';
     if (fim) fim.style.display = (qual === 'fim') ? '' : 'none';
+    var ar = document.getElementById('vo-arena');
+    if (ar) ar.classList.toggle('vo-jogando', !qual);   // o HUD só aparece voando
   }
 
   window._vooComecar = _vooComecar;

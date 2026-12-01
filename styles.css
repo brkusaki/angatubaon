@@ -7542,8 +7542,7 @@ body.games-fs-open .t48-card {
 /* HUDs fixos e bem visíveis no topo da arena */
 body.games-fs-open .st-hud,
 body.games-fs-open .sq-hud,
-body.games-fs-open .rl-hud,
-body.games-fs-open .vo-hud {
+body.games-fs-open .rl-hud {
   position: sticky; top: 52px; z-index: 4;
   margin-bottom: 12px;
   padding: 6px 0;
@@ -7744,8 +7743,8 @@ body.games-fs-open #games-hub.jogo-ativo .jm-partida.jm-fluxo .sq-hud { top: 0; 
 
 /* ── VOO: arena ocupando a TELA INTEIRA ──────────────────────────
    O Voo é imersivo: a arena preenche 100% da tela (sem cartão, sem
-   bordas), e o HUD (Altura/Recorde) + botão Voltar viram overlays
-   FLUTUANTES por cima do canvas. Assim o jogo pega tudo e o score
+   bordas), e o botão Voltar flutua por cima do canvas (o HUD já mora
+   dentro da arena — ver Jogos/voo.css). Assim o jogo pega tudo e o score
    aparece dentro do próprio jogo. */
 body.games-fs-open #games-hub.jogo-ativo #jogo-voo {
   position: relative;
@@ -7796,35 +7795,6 @@ body.games-fs-open #games-hub.jogo-ativo #jogo-voo .jogo-voltar {
   -webkit-backdrop-filter: blur(6px);
   font-size: 13px;
 }
-/* HUD (Altura/Recorde) flutua no topo à direita, compacto e translúcido */
-body.games-fs-open #games-hub.jogo-ativo #jogo-voo .vo-hud {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
-  right: 10px;
-  left: auto;
-  z-index: 6;
-  margin: 0;
-  padding: 0;
-  gap: 6px;
-  background: transparent;
-  justify-content: flex-end;
-}
-body.games-fs-open #games-hub.jogo-ativo #jogo-voo .vo-hud-item {
-  background: rgba(9, 14, 22, 0.55);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  padding: 5px 12px;
-  min-width: 0;
-  border-radius: 12px;
-}
-body.games-fs-open #games-hub.jogo-ativo #jogo-voo .vo-hud-label {
-  font-size: 9px;
-  opacity: 0.85;
-}
-body.games-fs-open #games-hub.jogo-ativo #jogo-voo .vo-hud-valor {
-  font-size: 17px;
-}
-
 /* ── CORRIDA: arena ocupando a TELA INTEIRA (1a pessoa, landscape) ──
    Mesma filosofia do Voo: a arena preenche 100% da tela, HUD e botão
    Voltar viram overlays flutuantes. Diferença: a Corrida é landscape,

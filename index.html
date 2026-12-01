@@ -1142,31 +1142,47 @@
       <div id="jogo-voo" class="jogo-tela" style="display:none;">
         <button type="button" class="jogo-voltar" onclick="_voltarAoMenu()"><i class="fa fa-chevron-left"></i> Voltar aos jogos</button>
         <div class="vo-card">
-          <div class="vo-hud">
-            <div class="vo-hud-item"><span class="vo-hud-label">Altura</span><span class="vo-hud-valor" id="vo-pontos">0</span></div>
-            <div class="vo-hud-item"><span class="vo-hud-label">Recorde</span><span class="vo-hud-valor" id="vo-recorde">0</span></div>
-            <div class="vo-hud-item"><span class="vo-hud-label">Moedas</span><span class="vo-hud-valor vo-hud-moedas">🪙 <span id="vo-moedas">0</span></span></div>
-          </div>
           <div class="vo-arena" id="vo-arena">
             <canvas id="vo-canvas"></canvas>
+            <!-- HUD do voo (só aparece voando): altura no topo, moedas à
+                 direita e o altímetro dos 4 céus na borda. A linha do
+                 recorde é desenhada no próprio céu (voo.js). -->
+            <div class="vo-hud" aria-hidden="true">
+              <div class="vo-hud-alt"><span id="vo-pontos">0</span><small>m</small></div>
+              <div class="vo-hud-moedas"><img src="/Jogos/assets/corujinha/sim-moeda-v2.webp" alt=""><span id="vo-moedas">0</span></div>
+              <div class="vo-altimetro"><i class="vo-alt-rec" id="vo-alt-rec"></i><i class="vo-alt-coruja" id="vo-alt-coruja"></i></div>
+              <div class="vo-aviso" id="vo-aviso"></div>
+            </div>
             <!-- Tela inicial -->
             <div class="vo-overlay" id="vo-inicio">
               <img loading="lazy" src="/webp/owl-flying.webp" alt="" class="vo-overlay-owl" onerror="this.style.display='none'">
-              <div class="vo-overlay-titulo">🦉 Voo da Coruja</div>
-              <div class="vo-overlay-desc">A coruja pula sozinha nas plataformas. <b>Arraste o dedo</b> pra mover pros lados e suba o máximo que puder. Pegue as moedas pelo caminho: não tem limite! Cuidado pra não cair!</div>
-              <button type="button" class="vo-play" onclick="_vooComecar()">Começar</button>
+              <div class="vo-overlay-titulo">Voo da Coruja</div>
+              <div class="vo-overlay-desc">A coruja pula sozinha. <b>Arraste o dedo</b> pra levar ela pros lados e suba do dia até o espaço.</div>
+              <div class="vo-ini-rec" id="vo-ini-rec" style="display:none;"></div>
+              <button type="button" class="vo-play" onclick="_vooComecar()">Voar</button>
               <button type="button" class="vo-skins-btn" onclick="lojaJogoAbrir('voo')">🎨 Skins</button>
             </div>
-            <!-- Tela de fim -->
-            <div class="vo-overlay" id="vo-fim" style="display:none;">
-              <img src="" alt="" class="vo-overlay-owl" id="vo-fim-owl" onerror="this.style.display='none'">
-              <div class="vo-overlay-titulo" id="vo-fim-titulo">Fim do voo!</div>
-              <div class="vo-overlay-pontos" id="vo-fim-pontos">0 pontos</div>
-              <div class="vo-overlay-desc" id="vo-fim-msg"></div>
-              <div class="vo-overlay-moedas" id="vo-fim-moedas" style="display:none; margin:-8px 0 14px; font-size:15px; font-weight:800; color:#ffd740;"></div>
+            <!-- Tela de fim: a torre dos 4 céus com a sua altura e o recorde,
+                 a altura em número grande e a próxima meta. -->
+            <div class="vo-overlay vo-fim" id="vo-fim" style="display:none;">
+              <div class="vo-fim-topo">
+                <div class="vo-torre" aria-hidden="true">
+                  <div class="vo-torre-ceus"><i></i><i></i><i></i><i></i></div>
+                  <i class="vo-torre-rec" id="vo-torre-rec"></i>
+                  <img src="" alt="" class="vo-torre-coruja" id="vo-fim-owl" onerror="this.style.display='none'">
+                </div>
+                <div class="vo-fim-info">
+                  <div class="vo-fim-ceu" id="vo-fim-titulo">Dia</div>
+                  <div class="vo-fim-num" id="vo-fim-pontos">0<small>m</small></div>
+                  <div class="vo-fim-msg" id="vo-fim-msg"></div>
+                  <div class="vo-fim-stats" id="vo-fim-moedas"></div>
+                </div>
+              </div>
+              <div class="vo-fim-acoes">
+                <button type="button" class="vo-play" onclick="_vooComecar()">Voar de novo</button>
+                <button type="button" class="vo-skins-btn" onclick="lojaJogoAbrir('voo')">🎨 Skins</button>
+              </div>
               <div class="rank-slot" id="vo-rank-slot" style="display:none;"></div>
-              <button type="button" class="vo-play" onclick="_vooComecar()">Jogar de novo</button>
-              <button type="button" class="vo-skins-btn" onclick="lojaJogoAbrir('voo')">🎨 Skins</button>
             </div>
           </div>
         </div>

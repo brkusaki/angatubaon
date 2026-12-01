@@ -21,6 +21,7 @@
   var _stModo = 'classico';                     // 'classico' | 'sobrevivencia'
   var _stTempo = 0, _stPontos = 0, _stCombo = 0, _stComboMax = 0;
   var _stNivel = 1, _stAcertos = 0, _stVidas = 0;
+  var _stBoas = 0, _stDouradas = 0, _stFakes = 0;   // o que foi tocado (tela de fim)
   var _stTimerRelogio = null, _stTimerCiclo = null, _stRodando = false;
   var _stPausado = false;   // menu unificado do hub (ver _stRegistrarMenu)
   var _stInicioMs = 0;      // Date.now() no início da partida — segundos reais do sobrevivência (P1-2)
@@ -82,6 +83,15 @@
   }
 
   function _stComboMostrar() {
+    // Multiplicador ao lado dos pontos: x2 do 3º acerto seguido, x3 do 6º.
+    var mEl = document.getElementById('st-mult');
+    if (mEl) {
+      var mult = _stCombo >= 6 ? 3 : (_stCombo >= 3 ? 2 : 1);
+      if (mEl.textContent !== (mult > 1 ? '×' + mult : '')) {
+        mEl.textContent = mult > 1 ? '×' + mult : '';
+        mEl.className = 'st-mult' + (mult > 1 ? ' st-mult-' + mult : '');
+      }
+    }
     var cEl = document.getElementById('st-combo');
     if (!cEl) return;
     if (_stCombo >= 2) {
@@ -243,6 +253,7 @@
     _stFantasma(tipo, alvo, arena);
 
     if (tipo === 'fake') {
+      _stFakes++;
       if (_stModo === 'sobrevivencia') {
         // Perde 1 vida. Combo zera. Se acabaram as vidas, fim de jogo.
         var Sv = _stSom(); if (Sv) Sv.dano();
@@ -275,6 +286,7 @@
     }
 
     // Coruja boa ou bônus: pontua com multiplicador de combo.
+    if (tipo === 'bonus') _stDouradas++; else _stBoas++;
     _stCombo++;
     if (_stCombo > _stComboMax) _stComboMax = _stCombo;
     _stAcertos++;
@@ -337,11 +349,13 @@
     if (modo === 'classico' || modo === 'sobrevivencia') _stModo = modo;
     _stPontos = 0; _stCombo = 0; _stComboMax = 0;
     _stNivel = 1; _stAcertos = 0;
+    _stBoas = 0; _stDouradas = 0; _stFakes = 0;
     _stVidas = _ST_VIDAS;
     _stTempo = _ST_DURACAO;
     var pEl = document.getElementById('st-pontos'); if (pEl) pEl.textContent = '0';
     var nEl = document.getElementById('st-nivel');  if (nEl) nEl.textContent = '1';
     var cEl = document.getElementById('st-combo');  if (cEl) cEl.style.display = 'none';
+    _stComboMostrar();
     _stAtualizarSlotTempoVidas();
     var inicio = document.getElementById('st-inicio'); if (inicio) inicio.style.display = 'none';
     var fim = document.getElementById('st-fim'); if (fim) fim.style.display = 'none';
@@ -350,6 +364,7 @@
 
     _stInicioMs = Date.now(); _stPausaTotalMs = 0; _stPausaInicioMs = 0;
     _stRodando = true;
+    _stRelogioBarra();
     _stMenuPartida(true);
     _stProximaCoruja();
 
@@ -365,8 +380,21 @@
       _stTempo--;
       if (tEl) tEl.textContent = _stTempo;
       if (_stTempo <= 5 && tEl) { tEl.classList.add('st-tempo-baixo'); }
+      _stRelogioBarra();
       if (_stTempo <= 0) { _stFim(); }
     }, 1000);
+  }
+
+  // Pavio do tempo no topo da arena (só no Clássico): encolhe 1 s por vez
+  // (a transição do CSS deixa contínuo) e fica vermelho nos últimos 5.
+  function _stRelogioBarra() {
+    var bar = document.getElementById('st-relogio'), fill = document.getElementById('st-relogio-fill');
+    if (!bar || !fill) return;
+    var mostrar = _stRodando && _stModo === 'classico';
+    bar.style.display = mostrar ? '' : 'none';
+    if (!mostrar) return;
+    fill.style.transform = 'scaleX(' + Math.max(0, _stTempo / _ST_DURACAO).toFixed(3) + ')';
+    bar.classList.toggle('st-relogio-fim', _stTempo <= 5);
   }
 
   // Fix A2.11: sem isto, o relógio seguia contando (a ~1Hz, sem travar)
@@ -435,6 +463,8 @@
     if (arena) { var a = arena.querySelector('.st-alvo'); if (a) a.remove(); }
     var tEl = document.getElementById('st-tempo'); if (tEl) tEl.classList.remove('st-tempo-baixo');
     var cEl = document.getElementById('st-combo'); if (cEl) cEl.style.display = 'none';
+    _stRelogioBarra();
+    _stCombo = 0; _stComboMostrar();
 
     // ── Modo Coruja Party: reporta o resultado pro anfitrião e pula a
     // tela de fim solo (o Party cuida da própria tela de resultado). ──
@@ -487,25 +517,29 @@
       fimOwl.src = bateuRecorde ? '/webp/owl-celebrate-pro.webp' : '/webp/owl-thumbsup.webp';
       fimOwl.style.display = '';
     }
+    var segFim = Math.max(0, Math.round((Date.now() - _stInicioMs - _stPausaTotalMs) / 1000));
+    var modoEl = document.getElementById('st-fim-modo');
+    if (modoEl) modoEl.textContent = _stModo === 'sobrevivencia'
+      ? 'Sobrevivência · ' + Math.floor(segFim / 60) + ':' + ('0' + segFim % 60).slice(-2) + ' de pé'
+      : 'Clássico · ' + _ST_DURACAO + ' segundos';
     if (fimPontos) fimPontos.innerHTML = '<b>' + _stPontos + '</b> ' + (_stPontos === 1 ? 'ponto' : 'pontos');
-    if (fimMsg) {
-      var extra = _stComboMax >= 3 ? ' (combo máx. x' + _stComboMax + ')' : '';
-      if (_stModo === 'sobrevivencia') {
-        if (bateuRecorde) fimMsg.textContent = 'Novo recorde de sobrevivência! 🏆' + extra;
-        else if (_stPontos >= 30) fimMsg.textContent = 'Resistiu bravamente! 🛡️' + extra;
-        else fimMsg.textContent = 'As impostoras venceram dessa vez! 🥸' + extra;
-      } else {
-        if (bateuRecorde) fimMsg.textContent = 'Novo recorde! Você é rápido! 🏆' + extra;
-        else if (_stPontos >= 40) fimMsg.textContent = 'Mandou muito bem! 🔥' + extra;
-        else fimMsg.textContent = 'Boa! Tenta de novo pra bater o recorde! 🦉' + extra;
-      }
+    if (fimMsg) fimMsg.innerHTML = bateuRecorde ? (rec > 0 ? 'Novo recorde! <b>+' + (_stPontos - rec) + '</b>' : 'Seu primeiro recorde!')
+      : (rec > 0 ? 'Faltaram <b>' + (rec - _stPontos) + '</b> pro recorde' : '');
+    // O que foi tocado, com a arte de cada coruja.
+    var pegou = document.getElementById('st-fim-pegou');
+    if (pegou) {
+      var itens = [[_ST_OWL, _stBoas, _stBoas === 1 ? 'boa' : 'boas', 'st-pg-boa'],
+        [_ST_BONUS, _stDouradas, _stDouradas === 1 ? 'dourada' : 'douradas', 'st-pg-dourada'],
+        [_ST_FAKE, _stFakes, _stFakes === 1 ? 'impostora' : 'impostoras', 'st-pg-fake']];
+      pegou.innerHTML = itens.map(function (it) {
+        return '<span class="' + it[3] + '"><img src="' + it[0] + '" alt=""><b>' + it[1] + '</b>' + it[2] + '</span>';
+      }).join('');
+      var boaImg = pegou.querySelector('.st-pg-boa img'); if (boaImg) _stPintarBoa(boaImg);
     }
+    var stFim = document.getElementById('st-fim-stats');
+    if (stFim) stFim.innerHTML = '<span>Combo máx. <b>x' + _stComboMax + '</b></span><span>Nível <b>' + _stNivel + '</b></span>' +
+      (moedasGanhas > 0 ? '<span class="st-st-moedas"><b>+' + moedasGanhas + '</b> moedas</span>' : '');
     if (bateuRecorde && recEl) recEl.classList.add('st-recorde-novo');
-    var fimMoedas = document.getElementById('st-fim-moedas');
-    if (fimMoedas) {
-      if (moedasGanhas > 0) { fimMoedas.textContent = '+' + moedasGanhas + ' 🪙'; fimMoedas.style.display = ''; }
-      else fimMoedas.style.display = 'none';
-    }
     if (fim) fim.style.display = 'flex';
     if (window.AngatubaGames) {
       window.AngatubaGames.rankFimDeJogo(_stJogoKey, 'st-rank-slot', _stPontos);

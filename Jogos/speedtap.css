@@ -96,6 +96,37 @@
 }
 .st-fim-owl { width: 80px; height: 80px; object-fit: contain; margin-bottom: 4px; animation: qzBounce .6s ease; }
 .st-fim-pontos b { color: #f59e0b; }
+.st-fim-pontos { font-size: 30px; }
+.st-fim-msg b { color: #f59e0b; }
+.st-fim-modo { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.st-fim { overflow-y: auto; justify-content: flex-start; background: rgba(8,10,20,.72); }
+.st-fim::before, .st-fim::after { content: ''; flex: 1 1 0; min-height: 0; }
+.st-fim > * { flex-shrink: 0; }
+.st-fim .rank-slot { max-width: 340px; width: 100%; margin-top: 10px; }
+/* O que foi tocado: boas, douradas e impostoras, cada uma com a arte */
+.st-fim-pegou { display: flex; gap: 10px; margin: 10px 0 2px; }
+.st-fim-pegou span {
+  display: flex; flex-direction: column; align-items: center; min-width: 78px; padding: 8px 6px 7px;
+  border-radius: 14px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.12);
+  font-size: 11.5px; color: var(--muted);
+}
+.st-fim-pegou img { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,.5)); }
+.st-fim-pegou b { font-family: var(--font-h); font-size: 20px; line-height: 1.1; color: var(--text); }
+.st-fim-pegou .st-pg-dourada b { color: #fbbf24; }
+.st-fim-pegou .st-pg-fake { border-color: rgba(239,68,68,.35); }
+.st-fim-pegou .st-pg-fake b { color: #f87171; }
+.st-fim-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 12.5px; color: var(--muted); }
+.st-fim-stats b { font-family: var(--font-h); color: var(--text); }
+.st-fim-stats .st-st-moedas b { color: #ffd740; }
+/* Multiplicador ao lado dos pontos (x2 no 3º acerto seguido, x3 no 6º) */
+.st-mult { font-style: normal; display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; font-size: 12px; vertical-align: 4px; color: #fff; }
+.st-mult:empty { display: none; }
+.st-mult-2 { background: #f59e0b; }
+.st-mult-3 { background: #ef4444; box-shadow: 0 0 10px rgba(239,68,68,.6); }
+/* Pavio do tempo (Clássico): faixa no topo da arena que encolhe */
+.st-relogio { position: absolute; left: 0; right: 0; top: 0; height: 6px; z-index: 3; background: rgba(0,0,0,.4); pointer-events: none; }
+.st-relogio i { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, #fde68a); transform-origin: left center; transition: transform 1s linear; box-shadow: 0 0 8px rgba(245,158,11,.7); }
+.st-relogio.st-relogio-fim i { background: linear-gradient(90deg, #ef4444, #f87171); box-shadow: 0 0 10px rgba(239,68,68,.9); }
 .st-btn {
   margin-top: 12px;
   font-family: var(--font-h); font-weight: 800; font-size: 15px;

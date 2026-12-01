@@ -1061,13 +1061,15 @@
         <button type="button" class="jogo-voltar" onclick="_voltarAoMenu()"><i class="fa fa-chevron-left"></i> Voltar aos jogos</button>
         <div class="st-card">
           <div class="st-hud">
-            <div class="st-hud-item"><span class="st-hud-label">Pontos</span><span class="st-hud-valor" id="st-pontos">0</span></div>
+            <div class="st-hud-item"><span class="st-hud-label">Pontos</span><span class="st-hud-valor"><span id="st-pontos">0</span><i class="st-mult" id="st-mult"></i></span></div>
             <div class="st-hud-item"><span class="st-hud-label">Nível</span><span class="st-hud-valor" id="st-nivel">1</span></div>
             <div class="st-hud-item"><span class="st-hud-label" id="st-slot-label">Tempo</span><span class="st-hud-valor" id="st-tempo">25</span></div>
             <div class="st-hud-item"><span class="st-hud-label">Recorde</span><span class="st-hud-valor" id="st-recorde">0</span></div>
           </div>
           <div class="st-arena" id="st-arena">
             <div class="st-combo-badge" id="st-combo" style="display:none;"></div>
+            <!-- Clássico: o tempo que resta, como um pavio no topo da floresta -->
+            <div class="st-relogio" id="st-relogio" style="display:none;"><i id="st-relogio-fill"></i></div>
             <!-- Estado inicial: escolha de modo -->
             <div class="st-inicio" id="st-inicio">
               <img loading="lazy" src="/webp/owl-wave.webp" alt="" class="st-inicio-owl" onerror="this.style.display='none'">
@@ -1089,12 +1091,15 @@
             <!-- Tela de fim -->
             <div class="st-fim" id="st-fim" style="display:none;">
               <img src="" alt="" class="st-fim-owl" id="st-fim-owl" onerror="this.style.display='none'">
+              <div class="st-fim-modo" id="st-fim-modo"></div>
               <div class="st-fim-pontos" id="st-fim-pontos">0 pontos</div>
               <div class="st-fim-msg" id="st-fim-msg"></div>
-              <div class="st-fim-moedas" id="st-fim-moedas" style="display:none; margin:-8px 0 14px; font-size:15px; font-weight:800; color:#ffd740;"></div>
-              <div class="rank-slot" id="st-rank-slot" style="display:none;"></div>
+              <!-- O que você pegou: boas, douradas e impostoras, com a arte de cada uma -->
+              <div class="st-fim-pegou" id="st-fim-pegou"></div>
+              <div class="st-fim-stats" id="st-fim-stats"></div>
               <button type="button" class="st-btn" onclick="_stComecar()">Jogar de novo</button>
               <button type="button" class="jogo-btn-skins" onclick="lojaJogoAbrir('speedtap')">🎨 Skins</button>
+              <div class="rank-slot" id="st-rank-slot" style="display:none;"></div>
             </div>
           </div>
         </div>

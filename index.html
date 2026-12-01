@@ -1275,17 +1275,19 @@
       <div id="jogo-piano" class="jogo-tela" style="display:none;">
         <button type="button" class="jogo-voltar" onclick="_voltarAoMenu()"><i class="fa fa-chevron-left"></i> Voltar aos jogos</button>
         <div class="pn-card">
-          <div class="pn-hud">
-            <div class="pn-hud-item"><span class="pn-hud-label">Notas</span><span class="pn-hud-valor" id="pn-pontos">0</span></div>
-            <div class="pn-hud-item"><span class="pn-hud-label" id="pn-rotulo2">Recorde</span><span class="pn-hud-valor" id="pn-recorde">0</span></div>
+          <!-- Faixa da música: nome + batida e, embaixo, o andamento
+               (Sobrevivência) ou o quanto da música já foi (Normal). O
+               número grande de notas é desenhado no canvas (piano.js). -->
+          <div class="pn-musica">
+            <div class="pn-musica-linha">&#127925; <span class="pn-musica-nome" id="pn-musica">&mdash;</span><button type="button" class="pn-batida-btn" id="pn-batida-btn" onclick="_pnAlternarBatida()" aria-pressed="true" aria-label="Ligar ou desligar a batida" title="Batida">&#129345;</button></div>
+            <div class="pn-ritmo" id="pn-ritmo" style="display:none;"><span id="pn-ritmo-txt"></span><i class="pn-progresso"><i id="pn-progresso"></i></i></div>
           </div>
-          <div class="pn-musica">&#127925; <span class="pn-musica-nome" id="pn-musica">&mdash;</span><button type="button" class="pn-batida-btn" id="pn-batida-btn" onclick="_pnAlternarBatida()" aria-pressed="true" aria-label="Ligar ou desligar a batida" title="Batida">&#129345;</button></div>
           <div class="pn-arena" id="pn-arena">
             <canvas id="pn-canvas"></canvas>
             <!-- Tela inicial -->
             <div class="pn-overlay" id="pn-inicio">
               <img loading="lazy" src="/webp/owl-highlight.webp" alt="" class="pn-overlay-owl" onerror="this.style.display='none'">
-              <div class="pn-overlay-titulo">&#127929; Piano da Coruja</div>
+              <div class="pn-overlay-titulo">Piano da Coruja</div>
               <div class="pn-overlay-desc">Toque sempre no <b>azulejo mais baixo</b> &mdash; o que está marcado.</div>
               <label class="pn-sel-wrap" for="pn-musica-sel">Música
                 <select class="pn-sel" id="pn-musica-sel"></select>
@@ -1309,11 +1311,14 @@
               <div class="pn-overlay-titulo" id="pn-fim-titulo">Nota errada!</div>
               <div class="pn-overlay-pontos" id="pn-fim-pontos">0 notas</div>
               <div class="pn-overlay-desc" id="pn-fim-msg"></div>
-              <div class="pn-overlay-moedas" id="pn-fim-moedas" style="display:none; margin:-8px 0 14px; font-size:15px; font-weight:800; color:#ffd740;"></div>
-              <div class="rank-slot" id="pn-rank-slot" style="display:none;"></div>
+              <!-- Sobrevivência: os 5 andamentos como teclas (acesas até onde
+                   chegou). Normal: as estrelas da precisão. -->
+              <div class="pn-escada" id="pn-escada"></div>
+              <div class="pn-fim-stats" id="pn-fim-stats"></div>
               <button type="button" class="pn-play" onclick="_pnComecar()">Tocar de novo</button>
               <button type="button" class="jogo-btn-skins" onclick="lojaJogoAbrir('piano')">🎨 Skins</button>
               <button type="button" class="pn-link" onclick="_pnVoltarInicio()">Trocar música ou modo</button>
+              <div class="rank-slot" id="pn-rank-slot" style="display:none;"></div>
             </div>
           </div>
         </div>

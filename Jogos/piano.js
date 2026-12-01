@@ -256,6 +256,26 @@
   ══════════════════════════════════════════════════════════════ */
   var _PN_BAT_KEY = 'angatuba_piano_batida';
   var _PN_BPM_MIN = 100, _PN_BPM_MAX = 160;
+  // Andamento da batida pela velocidade da esteira (100 → 160 BPM).
+  function _pnBpm() {
+    var prog = (_pnVel - _PN_VEL_INI) / (_PN_VEL_MAX - _PN_VEL_INI);
+    if (prog < 0) prog = 0; else if (prog > 1) prog = 1;
+    return _PN_BPM_MIN + (_PN_BPM_MAX - _PN_BPM_MIN) * prog;
+  }
+  // Os marcos da Sobrevivência com nome de andamento de partitura: é o
+  // que aparece no HUD, no aviso de "acelerou" e nas teclas do fim.
+  var _PN_ANDAMENTOS = [
+    { de: 0,   nome: 'Andante' },
+    { de: 50,  nome: 'Allegro' },
+    { de: 100, nome: 'Vivace' },
+    { de: 200, nome: 'Presto' },
+    { de: 350, nome: 'Prestissimo' }
+  ];
+  function _pnAndIdx(notas) {
+    var i = _PN_ANDAMENTOS.length - 1;
+    while (i > 0 && notas < _PN_ANDAMENTOS[i].de) i--;
+    return i;
+  }
   var _pnBatOn = null;                  // null = ainda não lido do storage
   var _pnBatMaster = null, _pnRuidoBuf = null;
   var _pnBatFase = 0, _pnBatStep = -1;
@@ -357,10 +377,7 @@
     if (!_pnBatidaAtiva() || !_pnSomLigado()) return;
     var ac = _pnAudio();
     if (!ac || ac.state !== 'running') return;
-    var prog = (_pnVel - _PN_VEL_INI) / (_PN_VEL_MAX - _PN_VEL_INI);
-    if (prog < 0) prog = 0; else if (prog > 1) prog = 1;
-    var bpm = _PN_BPM_MIN + (_PN_BPM_MAX - _PN_BPM_MIN) * prog;
-    _pnBatFase += dt * (bpm / 60) * 4;
+    _pnBatFase += dt * (_pnBpm() / 60) * 4;
     // O teto de 8 evita rajada de percussão quando a aba volta do
     // segundo plano com um dt gigante acumulado.
     var guarda = 0;
@@ -466,6 +483,10 @@
   var _pnCombo = 0;          // acertos seguidos (retenção)
   var _pnComboMax = 0;       // maior combo da partida
   var _pnComboFlash = 0;     // tempo restante do texto de combo na tela
+  // Recorde no começo da partida (Sobrevivência). O azulejo de número
+  // _pnRecIni (o que faz passar do recorde) desce DOURADO.
+  var _pnRecIni = 0;
+  var _pnSprOuro = null;     // sprites do azulejo dourado { k, tecla, alvo }
 
   /* ══════════════════════════════════════════════════════════════
      MODOS
@@ -530,27 +551,33 @@
     try { localStorage.setItem(_PN_REC_KEY, String(_pnRecCache)); } catch (e) {}
   }
 
-  /* ── HUD (só escreve quando o valor muda) ─────────────────────── */
-  var _pnElPontos = null, _pnElRec = null, _pnElRot = null, _pnElMusica = null;
-  var _pnHudUlt = { p: -1, r: -1, rot: '', m: '' };
+  /* ── HUD (só escreve quando o valor muda) ─────────────────────────
+     O número de notas é desenhado no canvas. Aqui fica a faixa da
+     música: nome e, embaixo, o andamento (Sobrevivência) ou o quanto
+     da música já foi, com os erros (Normal). */
+  var _pnElMusica = null, _pnElRitmo = null, _pnElRitmoTxt = null, _pnElProg = null;
+  var _pnHudUlt = { m: '', r: '', pr: -1, modo: '' };
   function _pnAtualizarHUD(forcar) {
-    if (forcar || !_pnElPontos) {
-      _pnElPontos = document.getElementById('pn-pontos');
-      _pnElRec    = document.getElementById('pn-recorde');
-      _pnElRot    = document.getElementById('pn-rotulo2');
+    if (forcar || !_pnElMusica) {
       _pnElMusica = document.getElementById('pn-musica');
+      _pnElRitmo = document.getElementById('pn-ritmo');
+      _pnElRitmoTxt = document.getElementById('pn-ritmo-txt');
+      _pnElProg = document.getElementById('pn-progresso');
     }
-    if (_pnElPontos && (forcar || _pnPontos !== _pnHudUlt.p)) { _pnElPontos.textContent = _pnPontos; _pnHudUlt.p = _pnPontos; }
-    // O segundo quadro troca de sentido conforme o modo: mostrar
-    // recorde de sobrevivência durante uma partida tranquila só
-    // confunde, porque não é isso que está em jogo ali.
-    var normal = (_pnModo === 'normal');
-    var rv  = normal ? _pnErros : _pnRec();
-    var rot = normal ? 'Erros' : 'Recorde';
-    if (_pnElRec && (forcar || rv !== _pnHudUlt.r)) { _pnElRec.textContent = rv; _pnHudUlt.r = rv; }
-    if (_pnElRot && (forcar || rot !== _pnHudUlt.rot)) { _pnElRot.textContent = rot; _pnHudUlt.rot = rot; }
     var mn = _pnMelodia ? _pnMelodia.nome : '—';
     if (_pnElMusica && (forcar || mn !== _pnHudUlt.m)) { _pnElMusica.textContent = mn; _pnHudUlt.m = mn; }
+    var normal = (_pnModo === 'normal');
+    if (_pnElRitmo && (forcar || _pnModo !== _pnHudUlt.modo)) {
+      _pnElRitmo.classList.toggle('pn-normal', normal);
+      _pnHudUlt.modo = _pnModo;
+    }
+    var txt = normal ? (_pnErros ? _pnErros + (_pnErros === 1 ? ' erro' : ' erros') : '')
+      : _PN_ANDAMENTOS[_pnAndIdx(_pnPontos)].nome + ' · ' + Math.round(_pnBpm()) + ' bpm';
+    if (_pnElRitmoTxt && (forcar || txt !== _pnHudUlt.r)) { _pnElRitmoTxt.textContent = txt; _pnHudUlt.r = txt; }
+    if (normal && _pnElProg && _pnTotalAzulejos) {
+      var pr = Math.round(1000 * (_pnPontos + _pnPerdidas) / _pnTotalAzulejos) / 1000;
+      if (forcar || pr !== _pnHudUlt.pr) { _pnElProg.style.transform = 'scaleX(' + pr + ')'; _pnHudUlt.pr = pr; }
+    }
   }
 
   /* ── Dimensionamento ──────────────────────────────────────────── */
@@ -616,6 +643,7 @@
     _pnMovendo = false;
     _pnBatFase = 0; _pnBatStep = -1;   // próximo passo será o 0 (bumbo)
     _pnMelodia = _pnEscolherMelodia();
+    _pnRecIni = (_pnModo === 'normal') ? 0 : _pnRec();
     if (_pnModo === 'normal') {
       _pnVel = _PN_VEL_NORMAL;
       // Melodia curta repete até dar uma partida de duração decente —
@@ -724,9 +752,16 @@
       var ang = Math.random() * Math.PI * 2, vel = cw * (0.9 + Math.random() * 1.6);
       _pnParts.push({ x: cx, y: cy, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel - cw * 0.6, r: cw * (0.03 + Math.random() * 0.04), t0: agora, dur: 380 + Math.random() * 220 });
     }
-    // marcos de velocidade (só Sobrevivência)
-    if (_pnModo !== 'normal' && (_pnPontos === 50 || _pnPontos === 100 || _pnPontos === 200 || _pnPontos === 350)) {
-      _pnAviso = { txt: _pnPontos >= 200 ? 'VELOCIDADE MÁXIMA!' : 'ACELEROU!', t0: agora };
+    if (_pnModo === 'normal') return;
+    // Tocou o azulejo dourado: passou do recorde.
+    if (_pnRecIni > 0 && _pnPontos === _pnRecIni + 1) {
+      _pnAviso = { txt: 'NOVO RECORDE!', sub: 'passou de ' + _pnRecIni, cor: '#ffd54a', t0: agora };
+      return;
+    }
+    // marcos de velocidade: cada um é um andamento novo
+    var ai = _pnAndIdx(_pnPontos);
+    if (ai > 0 && _PN_ANDAMENTOS[ai].de === _pnPontos) {
+      _pnAviso = { txt: _PN_ANDAMENTOS[ai].nome.toUpperCase() + '!', sub: 'acelerou · ' + Math.round(_pnBpm()) + ' bpm', t0: agora };
       var SA = window.AngatubaGames && window.AngatubaGames.som; if (SA && SA.tocar) SA.tocar('piano-acelerou', null, 0.6);
     }
   }
@@ -845,6 +880,15 @@
     } catch (e) { _pnSpr = null; }
     return _pnSpr;
   }
+  // Azulejo do recorde: o mesmo relevo, em dourado (vale pra qualquer skin).
+  function _pnSpritesOuro(bw, bh, raio) {
+    var k = Math.round(bw) + 'x' + Math.round(bh) + '|' + _pnDpr;
+    if (_pnSprOuro && _pnSprOuro.k === k) return _pnSprOuro;
+    try {
+      _pnSprOuro = { k: k, tecla: _pnSpriteTecla(bw, bh, raio, '#f5b301', false), alvo: _pnSpriteTecla(bw, bh, raio, '#f5b301', true) };
+    } catch (e) { _pnSprOuro = null; }
+    return _pnSprOuro;
+  }
   // Cone de luz (holofote) e coluna acesa — gradientes desenhados 1x.
   function _pnSpritesPalco() {
     if (_pnLuz && _pnLane) return;
@@ -951,6 +995,18 @@
           ctx.fillStyle = 'rgba(' + _pnSkin.tocada + ',' + (0.16 + f * 0.5).toFixed(3) + ')';
           _pnRoundRect(ctx, bx + bw * 0.04, by + bh * 0.04, bw * 0.92, bh * 0.92, raio); ctx.fill();
         }
+      } else if (_pnRecIni > 0 && az.nota === _pnRecIni && _pnSpritesOuro(bwT, bhT, raio)) {
+        // O azulejo que passa do recorde desce dourado, com a marca dele.
+        ctx.drawImage(az === alvo ? _pnSprOuro.alvo : _pnSprOuro.tecla, bx, by, bw, bh);
+        ctx.save();
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#5a3a00';
+        var fsR = Math.round(Math.min(bw * 0.17, 18));
+        ctx.font = '800 ' + fsR + "px 'Syne','DM Sans',sans-serif";
+        ctx.fillText('★', bx + bw / 2, by + bh * 0.36);
+        ctx.font = '800 ' + Math.round(fsR * 0.72) + "px 'DM Sans',sans-serif";
+        ctx.fillText('RECORDE', bx + bw / 2, by + bh * 0.36 + fsR * 1.1);
+        ctx.restore();
       } else if (_pnAzImg && _pnImgOk(_pnAzImg.tecla)) {
         ctx.drawImage(_pnAzImg.tecla, bx, by, bw, bh);
         if (az === alvo) {
@@ -1057,7 +1113,7 @@
       ctx.strokeStyle = 'rgba(10,6,20,0.75)';
       var yP = H * 0.13;
       ctx.strokeText(String(_pnPontos), W / 2, yP);
-      ctx.fillStyle = _pnCombo >= 20 ? '#ffd54a' : '#ffffff';
+      ctx.fillStyle = (_pnModo === 'normal' ? _pnCombo >= 20 : (_pnRecIni > 0 && _pnPontos > _pnRecIni)) ? '#ffd54a' : '#ffffff';
       ctx.fillText(String(_pnPontos), W / 2, yP);
       ctx.restore();
     }
@@ -1104,8 +1160,16 @@
         if (lgA > W * 0.86) { fa = Math.floor(fa * W * 0.86 / lgA); ctx.font = '800 ' + fa + "px 'Syne','DM Sans',sans-serif"; }
         ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(5, fa * 0.24); ctx.strokeStyle = 'rgba(10,6,20,0.85)';
         ctx.strokeText(_pnAviso.txt, 0, 0);
-        ctx.fillStyle = '#ff5470';
+        ctx.fillStyle = _pnAviso.cor || '#ff5470';
         ctx.fillText(_pnAviso.txt, 0, 0);
+        if (_pnAviso.sub) {   // "acelerou · 124 bpm" / "passou de 120"
+          var fsub = Math.round(fa * 0.55);
+          ctx.font = '700 ' + fsub + "px 'DM Sans',sans-serif";
+          ctx.lineWidth = Math.max(3, fsub * 0.3);
+          ctx.strokeText(_pnAviso.sub, 0, fa * 0.95);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(_pnAviso.sub, 0, fa * 0.95);
+        }
         ctx.restore();
       }
     }
@@ -1155,20 +1219,21 @@
       var total = _pnPontos + _pnPerdidas;
       var perfeito = (_pnPerdidas === 0 && _pnErros === 0);
       if (window.AngatubaGames && window.AngatubaGames.som) window.AngatubaGames.som.fim(perfeito);
+      // Precisão: notas acertadas de quantas a música tinha, menos um
+      // pouquinho por toque errado. Vira as estrelas (3 = sem errar).
+      // (O Normal não paga moeda: nenhum chip de moedas aqui.)
+      var prec = total ? Math.max(0, Math.round(100 * (_pnPontos - _pnErros * 0.5) / total)) : 0;
+      var estrelas = perfeito ? 3 : (prec >= 90 ? 2 : (prec >= 70 ? 1 : 0));
       if (owlEl) { owlEl.src = perfeito ? '/webp/owl-celebrate-flying.webp' : '/webp/owl-thumbsup.webp'; owlEl.style.display = ''; }
-      if (titEl) titEl.textContent = perfeito ? '🎵 Tocou sem errar!' : '🎵 Fim da música!';
-      if (ptsEl) ptsEl.textContent = _pnPontos + ' de ' + total + ' notas';
-      var comboExtra = _pnComboMax >= 8 ? ' Combo máximo: ' + _pnComboMax + '.' : '';
-      if (msgEl) msgEl.textContent = perfeito
-        ? (_pnMelodia.nome + ' inteirinha, nota por nota. 🦉' + comboExtra)
-        : (_pnErros > 0 ? 'Você tocou ' + _pnMelodia.nome + ' com ' + _pnErros + (_pnErros === 1 ? ' erro' : ' erros') + '.' + comboExtra + ' Sem pressa, tenta de novo!'
-                        : 'Você tocou ' + _pnMelodia.nome + '.' + comboExtra + ' Sem pressa, tenta de novo!');
+      if (titEl) titEl.textContent = perfeito ? 'Tocou sem errar!' : 'Fim da música!';
+      if (ptsEl) ptsEl.textContent = prec + '%';
+      if (msgEl) msgEl.innerHTML = '<b>' + _pnPontos + ' de ' + total + '</b> notas de ' + _pnMelodia.nome;
+      _pnFimEscada('<b>★</b>'.repeat(estrelas) + '★'.repeat(3 - estrelas), true);
       if (slot) { slot.style.display = 'none'; slot.innerHTML = ''; }
-      _pnFimStats([[_pnErros, _pnErros === 1 ? 'erro' : 'erros'], [_pnComboMax, 'melhor combo']]);
-      // P2-2: modo normal não paga moeda — some com o "+N 🪙" que podia
-      // ter ficado visível de uma partida anterior de sobrevivência.
-      var moedasElNormal = document.getElementById('pn-fim-moedas');
-      if (moedasElNormal) moedasElNormal.style.display = 'none';
+      var itensN = [[_pnErros, _pnErros === 1 ? 'erro' : 'erros']];
+      if (_pnPerdidas) itensN.push([_pnPerdidas, _pnPerdidas === 1 ? 'passou' : 'passaram']);
+      itensN.push([_pnComboMax, 'melhor combo']);
+      _pnFimStats(itensN);
       _pnMostrarOverlay('fim');
       _pnAtualizarHUD(true);
       if (perfeito && window.AngatubaGames && window.AngatubaGames.efeitos) window.AngatubaGames.efeitos.confete('pn-fim', 90);
@@ -1203,20 +1268,24 @@
         window.AngatubaGames.statsRegistrarPartida('piano', { segundos: segundos, score: score });
       }
     }
-    var moedasEl = document.getElementById('pn-fim-moedas');
-    if (moedasEl) {
-      if (moedasGanhas > 0) { moedasEl.textContent = '+' + moedasGanhas + ' 🪙'; moedasEl.style.display = ''; }
-      else moedasEl.style.display = 'none';
+    // Na Sobrevivência qualquer erro acaba a partida, então "melhor
+    // combo" seria sempre igual às notas: os números são a música, o
+    // tempo tocando e as moedas. O andamento vai nas teclas.
+    var mm = Math.floor(segundos / 60), ss = segundos % 60;
+    var itensS = [['♫', _pnMelodia.nome], [mm + ':' + (ss < 10 ? '0' : '') + ss, 'tocando']];
+    if (moedasGanhas > 0) itensS.push(['+' + moedasGanhas, moedasGanhas === 1 ? 'moeda' : 'moedas', 'pn-chip-moedas']);
+    _pnFimStats(itensS);
+    var ai = _pnAndIdx(score), ar = rec > 0 ? _pnAndIdx(rec) : -1, teclas = '';
+    for (var k = 0; k < _PN_ANDAMENTOS.length; k++) {
+      teclas += '<span class="pn-tecla' + (k < ai ? ' pn-acesa' : (k === ai ? ' pn-aqui' : '')) + (k === ar && !recorde ? ' pn-rec' : '') + '">' + _PN_ANDAMENTOS[k].nome + '</span>';
     }
-
-    _pnFimStats([[_pnComboMax, 'melhor combo'], [Math.max(score, rec), 'recorde']]);
+    _pnFimEscada(teclas, false);
     if (owlEl) { owlEl.src = recorde ? '/webp/owl-trophy.webp' : '/webp/owl-surprised.webp'; owlEl.style.display = ''; }
-    if (titEl) titEl.textContent = recorde ? '🎉 Novo recorde!' : (motivo === 'passou' ? 'Deixou passar!' : 'Nota errada!');
+    if (titEl) titEl.textContent = recorde ? 'Novo recorde!' : (motivo === 'passou' ? 'Deixou passar!' : 'Nota errada!');
     var fimBox = document.getElementById('pn-fim'); if (fimBox) fimBox.classList.toggle('pn-fim-recorde', !!recorde);
     if (ptsEl) ptsEl.textContent = score + (score === 1 ? ' nota' : ' notas');
-    var comboTxt = _pnComboMax >= 10 ? ' Melhor combo: ' + _pnComboMax + '!' : '';
-    if (msgEl) msgEl.textContent = recorde ? ('Você nunca tocou tão longe! 🦉' + comboTxt)
-      : (rec > 0 ? 'Seu recorde: ' + rec + '.' + comboTxt + ' Bora de novo?' : 'Toque sempre no azulejo mais baixo!' + comboTxt);
+    if (msgEl) msgEl.innerHTML = recorde ? (rec > 0 ? '<b>+' + (score - rec) + '</b> além do recorde, no ' + _PN_ANDAMENTOS[ai].nome : 'Seu primeiro recorde, no ' + _PN_ANDAMENTOS[ai].nome)
+      : 'Chegou ao <b>' + _PN_ANDAMENTOS[ai].nome + '</b>' + (rec > 0 ? ' · faltaram <b>' + (rec - score) + '</b> pro recorde' : '');
     _pnAtualizarHUD(true);
     // A tela de fim entra meio segundo depois: dá pra ver a coluna do erro
     // (vermelha) e o toque seguinte de quem vinha tocando rápido não cai
@@ -1232,18 +1301,17 @@
     }, 950);
   }
 
-  // Números da partida na tela de fim (criados 1x, sem mexer no index.html).
+  // Números da partida na tela de fim: [valor, rótulo, classe extra].
   function _pnFimStats(itens) {
-    var fim = document.getElementById('pn-fim');
-    if (!fim) return;
     var el = document.getElementById('pn-fim-stats');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'pn-fim-stats'; el.className = 'pn-fim-stats';
-      var ref = document.getElementById('pn-fim-moedas');
-      fim.insertBefore(el, ref || null);
-    }
-    el.innerHTML = itens.map(function (it) { return '<span class="pn-chip"><b>' + it[0] + '</b> ' + it[1] + '</span>'; }).join('');
+    if (el) el.innerHTML = itens.map(function (it) { return '<span class="pn-chip' + (it[2] ? ' ' + it[2] : '') + '"><b>' + it[0] + '</b> ' + it[1] + '</span>'; }).join('');
+  }
+  // Teclas dos andamentos (Sobrevivência) ou estrelas (Normal).
+  function _pnFimEscada(html, estrelas) {
+    var el = document.getElementById('pn-escada');
+    if (!el) return;
+    el.classList.toggle('pn-estrelas', !!estrelas);
+    el.innerHTML = html;
   }
 
   /* ── Controles ────────────────────────────────────────────────
@@ -1516,7 +1584,7 @@
     var tem = _pnPadLista().length > 0;
     var el = document.getElementById('pn-pad');
     if (!el && tem) {
-      var hud = document.querySelector('#jogo-piano .pn-hud');
+      var hud = document.querySelector('#jogo-piano .pn-musica-linha');
       if (!hud) return;
       el = document.createElement('span');
       el.id = 'pn-pad';
@@ -1716,6 +1784,8 @@
     var fim = document.getElementById('pn-fim');
     if (ini) ini.style.display = (qual === 'inicio') ? '' : 'none';
     if (fim) fim.style.display = (qual === 'fim') ? '' : 'none';
+    var rt = document.getElementById('pn-ritmo');
+    if (rt) rt.style.display = (qual === 'inicio') ? 'none' : '';   // andamento/progresso só na partida e no fim
   }
 
   /* ── Tela parada (antes de começar) ───────────────────────────── */

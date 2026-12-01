@@ -3,14 +3,16 @@
    ═══════════════════════════════════════════════════════════════ */
 .gc-piano .gc-owl-glow{background:radial-gradient(circle,rgba(255,77,99,.55),transparent 70%);}
 .pn-card{background:var(--card,#151d2b);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:12px;}
-.pn-hud{display:flex;gap:10px;justify-content:center;margin-bottom:10px;}
-.pn-hud-item{display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.04);border-radius:12px;padding:6px 16px;min-width:88px;}
-.pn-hud-label{font-size:11px;color:var(--muted,#8794a8);text-transform:uppercase;letter-spacing:.04em;}
-.pn-hud-valor{font-size:22px;font-weight:800;color:#fff;font-family:'Syne',sans-serif;}
-/* A faixa da música fica sozinha embaixo do HUD: o nome é longo e
-   não cabe numa caixinha de número sem quebrar o alinhamento. */
-.pn-musica{display:flex;align-items:center;justify-content:center;gap:6px;margin:-4px 0 10px;font-size:12px;color:var(--muted,#8794a8);}
+/* Faixa da música: nome + batida e, embaixo, o andamento da
+   Sobrevivência (Allegro · 124 bpm) ou o progresso da música no Normal. */
+.pn-musica{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin:0 auto 10px;width:max-content;font-size:12px;color:var(--muted,#8794a8);}
+.pn-musica-linha{display:flex;align-items:center;justify-content:flex-end;gap:6px;}
 .pn-musica-nome{color:#fff;font-weight:700;}
+.pn-ritmo{display:flex;align-items:center;justify-content:flex-end;gap:8px;font-size:11.5px;font-weight:700;color:#ffb3c0;font-variant-numeric:tabular-nums;}
+.pn-progresso{display:none;flex:1;min-width:70px;height:4px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden;font-style:normal;}
+.pn-progresso i{display:block;height:100%;width:100%;background:#2dd496;transform-origin:left center;transform:scaleX(0);transition:transform .25s linear;}
+.pn-ritmo.pn-normal{color:#a7f3d0;}
+.pn-ritmo.pn-normal .pn-progresso{display:block;}
 /* Liga/desliga a batida. Some pra 35% quando desligada em vez de
    trocar de ícone: o estado fica óbvio sem precisar de legenda. */
 .pn-batida-btn{margin-left:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);border-radius:999px;padding:3px 9px;font-size:13px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .15s,background .15s;}
@@ -127,10 +129,6 @@
    O tabuleiro (azulejos com relevo, holofotes, placar grande, efeitos)
    é desenhado no canvas — ver piano.js. Aqui ficam as telas por cima. */
 
-/* Em tela cheia o número grande de notas está no canvas; o quadrinho
-   "Notas" do HUD sai (o de Recorde/Erros fica). */
-body.games-fs-open #games-hub.jogo-ativo #jogo-piano .pn-hud > .pn-hud-item:first-child { display: none; }
-
 .pn-overlay {
   /* teclas de piano no rodapé (2 camadas: pretas por cima das brancas) + palco */
   background:
@@ -167,11 +165,25 @@ body.games-fs-open #games-hub.jogo-ativo #jogo-piano .pn-hud > .pn-hud-item:firs
   background: rgba(0,0,0,.36); border: 1px solid rgba(255,255,255,.16);
 }
 .pn-chip b { font-family: 'Syne', sans-serif; font-size: 14px; color: #fff; }
-.pn-overlay-moedas {
-  padding: 5px 16px; border-radius: 999px;
-  background: rgba(255,215,64,.15); border: 1px solid rgba(255,215,64,.5);
-  box-shadow: 0 0 14px rgba(255,215,64,.25);
+.pn-chip-moedas { background: rgba(255,215,64,.15); border-color: rgba(255,215,64,.5); color: #ffe7a0; }
+.pn-chip-moedas b { color: #ffd740; }
+/* Fim da Sobrevivência: os 5 andamentos como teclas de piano, acesas
+   até onde você chegou; o pontinho dourado marca o do recorde. */
+.pn-escada { display: flex; gap: 3px; width: 100%; max-width: 360px; margin: 2px 0 16px; }
+.pn-escada:empty { display: none; }
+.pn-tecla {
+  position: relative; flex: 1 1 0; min-width: 0; padding: 26px 2px 7px; border-radius: 4px 4px 9px 9px;
+  background: linear-gradient(180deg, #2a2236, #1b1624); border: 1px solid rgba(255,255,255,.1);
+  font-size: 10px; font-weight: 700; color: rgba(255,255,255,.38); text-align: center;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.pn-tecla.pn-acesa { background: linear-gradient(180deg, #fff 0, #f2ecf4 70%, #d9cfdf); color: #3b1430; border-color: #fff; box-shadow: 0 3px 0 #9f1239; }
+.pn-tecla.pn-aqui { background: linear-gradient(180deg, #ff8fa0, #ff3355 60%, #c81e3c); color: #fff; box-shadow: 0 3px 0 #7f1028, 0 0 16px rgba(255,51,85,.6); }
+.pn-tecla.pn-rec::before { content: ''; position: absolute; top: 8px; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: #ffd740; box-shadow: 0 0 8px rgba(255,215,64,.9); }
+/* Fim do Normal: estrelas da precisão. */
+.pn-escada.pn-estrelas { justify-content: center; gap: 6px; font-size: 34px; line-height: 1; color: rgba(255,255,255,.18); }
+.pn-escada.pn-estrelas b { color: #ffd740; text-shadow: 0 0 14px rgba(255,215,64,.7); font-weight: 400; }
+#pn-fim .pn-overlay-desc b { color: #ffd740; }
 /* Modos: cartões com relevo */
 .pn-btn-modo {
   position: relative; padding: 13px 16px 13px 16px; border-radius: 16px;

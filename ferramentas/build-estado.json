@@ -1,5 +1,5 @@
 {
- "versaoSW": 631,
+ "versaoSW": 632,
  "hashes": {
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
@@ -41,8 +41,8 @@
   "Jogos/negocios.js": "098c57c12dd72a2c",
   "Jogos/party.css": "e0a63480691e7c3f",
   "Jogos/party.js": "e0e1b366a33be295",
-  "Jogos/piano.css": "9b928245855f2360",
-  "Jogos/piano.js": "bc878c0982f38665",
+  "Jogos/piano.css": "4fb0e4ed4865ad10",
+  "Jogos/piano.js": "65a8fe2e718947df",
   "Jogos/pingpong.css": "d00ff37d691aeac0",
   "Jogos/pingpong.js": "a803bf06adc934a9",
   "Jogos/puff.css": "6f9b1a780d8f1eb3",
@@ -66,12 +66,12 @@
   "admin.html": "6773cc5bbc4011ac",
   "app.js": "5222dc147cb089c2",
   "fonts/icones/icones.css": "1c017e6046dd1862",
-  "index.html": "847e0cfaf77ce711",
+  "index.html": "dc0e2521c6280de1",
   "lojista.js": "42af4985434e866b",
   "offline.html": "b710016856bc3225",
   "privacidade.html": "be26a48acd997c2c",
   "social.js": "13e63d1900b1705f",
-  "styles.css": "139ae9e55f9d5203",
+  "styles.css": "bd5f8b174b8a2f87",
   "termos.html": "d89a3d33d6264e38"
  }
 }

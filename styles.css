@@ -7847,10 +7847,9 @@ body.games-fs-open #games-hub.jogo-ativo #jogo-corrida .jogo-voltar {
 /* O HUD da Corrida fica dentro do palco (gira junto com o jogo): estilos em Jogos/corrida.css. */
 
 /* ── PIANO: arena ocupando a TELA INTEIRA ────────────────────────
-   Mesma filosofia do Voo: a arena preenche 100% da tela, HUD e botão
-   Voltar viram overlays flutuantes. Diferença: o Piano tem uma faixa
-   extra entre o HUD e a arena (nome da música + toggle de batida) —
-   ela também flutua, logo abaixo do HUD. Sem isto, o .pn-card ficava
+   Mesma filosofia do Voo: a arena preenche 100% da tela, a faixa da
+   música e o botão Voltar viram overlays flutuantes (o número de notas
+   é desenhado no canvas). Sem isto, o .pn-card ficava
    com a altura do conteúdo (regra normal, não-imersiva) e sobrava um
    pedaço preto sem jogo no fim da tela. */
 body.games-fs-open #games-hub.jogo-ativo #jogo-piano {
@@ -7902,50 +7901,22 @@ body.games-fs-open #games-hub.jogo-ativo #jogo-piano .jogo-voltar {
   -webkit-backdrop-filter: blur(6px);
   font-size: 13px;
 }
-/* HUD (Notas/Recorde) flutua no topo à direita, compacto e translúcido */
-body.games-fs-open #games-hub.jogo-ativo #jogo-piano .pn-hud {
+/* Faixa da música (nome + batida, e embaixo o andamento ou o
+   progresso): flutua no canto superior direito, translúcida — largura
+   limitada pra não invadir a arena quando o nome da música é longo. */
+body.games-fs-open #games-hub.jogo-ativo #jogo-piano .pn-musica {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 8px);
   right: 10px;
   left: auto;
   z-index: 6;
   margin: 0;
-  padding: 0;
-  gap: 6px;
-  background: transparent;
-  justify-content: flex-end;
-}
-body.games-fs-open #games-hub.jogo-ativo #jogo-piano .pn-hud-item {
-  background: rgba(9, 14, 22, 0.55);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  padding: 5px 12px;
-  min-width: 0;
-  border-radius: 12px;
-}
-body.games-fs-open #games-hub.jogo-ativo #jogo-piano .pn-hud-label {
-  font-size: 9px;
-  opacity: 0.85;
-}
-body.games-fs-open #games-hub.jogo-ativo #jogo-piano .pn-hud-valor {
-  font-size: 17px;
-}
-/* Faixa da música (nome + toggle de batida): flutua logo abaixo do
-   HUD, mesmo tratamento translúcido — largura limitada pra não
-   invadir a arena quando o nome da música é longo. */
-body.games-fs-open #games-hub.jogo-ativo #jogo-piano .pn-musica {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 48px);
-  right: 10px;
-  left: auto;
-  z-index: 6;
-  margin: 0;
   max-width: 62vw;
-  padding: 5px 10px;
+  padding: 6px 10px;
   background: rgba(9, 14, 22, 0.55);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  border-radius: 999px;
+  border-radius: 14px;
   font-size: 11px;
 }
 body.games-fs-open #games-hub.jogo-ativo #jogo-piano .pn-musica-nome {

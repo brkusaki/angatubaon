@@ -1312,8 +1312,16 @@
     partida: 'partida', sorte: 'sorte', azar: 'azar', imposto: 'imposto', imposto_renda: 'imposto',
     delegacia: 'delegacia', vadelegacia: 'vadelegacia', livre: 'livre', estacao: 'onibus', utilidade: 'luz'
   };
+  // Marcos da cidade em arte 3D (marco-<nome>-v2.webp) nas casas que
+  // representam um lugar de verdade; o emoji é a reserva se a arte falhar.
+  var MARCOS = {
+    23: ['cachoeira', '🏞️'], 26: ['santacasa', '🏥'], 27: ['camara', '🏛️'],
+    29: ['forum', '⚖️'], 31: ['polenghi', '🥛'], 32: ['klabin', '🏭'],
+    34: ['confeccao', '👗'], 37: ['comercial', '🏪'], 39: ['prefeitura', '🏢']
+  };
   function iconeImgDaCasa(casa) {
     var n;
+    if (MARCOS[casa.id]) return '/Jogos/assets/negocios/marco-' + MARCOS[casa.id][0] + '-v2.webp';
     if (casa.id === 5 || casa.id === 35) n = 'estrada';
     else if (casa.id === 15) n = 'trem';
     else if (casa.id === 25) n = 'onibus';
@@ -1325,6 +1333,7 @@
   UI.iconeImgDaCasa = iconeImgDaCasa;
 
   function iconeDaCasa(casa) {
+    if (MARCOS[casa.id]) return MARCOS[casa.id][1];
     if (casa.id === 5 || casa.id === 35) return '🛣️';
     if (casa.id === 15) return '🚂';
     if (casa.id === 25) return '🚌';
@@ -1494,7 +1503,7 @@
       // Casa com preço (estradas, trem, ônibus, luz, água) só ganha ícone
       // quando tem arte — aí ele toma o lugar da sigla (ver negocios.css).
       if (ico && (!casa.preco || icoSrc)) {
-        var icoEl = el('div', { class: 'icone' + (icoSrc ? ' icone-img' : '') + (casa.preco ? ' icone-preco' : ''), texto: icoSrc ? '' : ico });
+        var icoEl = el('div', { class: 'icone' + (icoSrc ? ' icone-img' : '') + (casa.preco ? ' icone-preco' : '') + (MARCOS[casa.id] ? ' icone-marco' : ''), texto: icoSrc ? '' : ico });
         if (icoSrc) {
           var icoImg = el('img', { src: icoSrc, alt: '', draggable: 'false' });
           icoImg.addEventListener('error', function () {
@@ -1956,6 +1965,7 @@
       : el('div', { class: 'corpo-modal' }, [opt.corpo]);
 
     var topo = el('div', { class: 'topo-modal' }, [
+      opt.coruja ? el('img', { class: 'coruja-modal', src: CFG.TOKENS_BASE + 'coruja-magnata-' + opt.coruja + '-v2.webp', alt: '', draggable: 'false' }) : null,
       el('h3', { texto: opt.titulo || '' }),
       opt.fechavel === false ? null : el('button', {
         class: 'fechar', type: 'button', 'aria-label': 'Fechar', texto: '×',
@@ -2059,6 +2069,7 @@
 
     return UI.modal({
       titulo: casa.nome,
+      coruja: casa.preco && est.dono === null ? 5 : 0,
       cor: grupo ? grupo.cor : 'var(--ndc-linha)',
       corpo: html,
       acoes: acoes || [{ texto: 'Fechar', classe: 'btn-fantasma' }]
@@ -2329,6 +2340,7 @@
 
     UI.modal({
       titulo: 'Aluguel de ' + d.casa.curto,
+      coruja: 4,
       cor: corDaCasa(d.casa),
       fechavel: false,
       corpo: '<p>Esta propriedade é de <strong style="color:' + d.dono.cor + '">' + textoSeguro(d.dono.nome) + '</strong>.</p>' +
@@ -2360,6 +2372,7 @@
 
     UI.modal({
       titulo: d.casa.nome,
+      coruja: 4,
       cor: 'var(--ndc-perigo)',
       fechavel: false,
       corpo: '<p>' + (d.casa.desc || '') + '</p>' +
@@ -2384,6 +2397,7 @@
 
     UI.modal({
       titulo: ehSorte ? '🍀 Sorte' : '⚡ Azar',
+      coruja: ehSorte ? 6 : 7,
       cor: ehSorte ? 'var(--ndc-acc)' : 'var(--ndc-perigo)',
       fechavel: false,
       corpo: el('div', { class: 'carta ' + d.baralho }, [
@@ -3112,7 +3126,7 @@
     '</section>' +
 
     '<section id="ndc-tela-fim" class="ndc-tela">' +
-      '<div class="ndc-trofeu">🏆</div>' +
+      '<div class="ndc-trofeu"><img src="' + CFG.TOKENS_BASE + 'coruja-magnata-8-v2.webp" alt="🏆" draggable="false"></div>' +
       '<h2>Fim de partida</h2>' +
       '<div class="ndc-campeao" id="ndc-campeao-nome">—</div>' +
       '<div class="ndc-ranking" id="ndc-ranking"></div>' +

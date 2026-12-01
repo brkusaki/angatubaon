@@ -1786,7 +1786,25 @@
       '/Jogos/assets/negocios/token-carrinho-preto.webp',
       '/Jogos/assets/negocios/token-onibus.webp',
       '/Jogos/assets/negocios/token-trator-azul.webp',
-      '/Jogos/assets/negocios/token-trator-branco.webp'
+      '/Jogos/assets/negocios/token-trator-branco.webp',
+      '/Jogos/assets/negocios/coruja-magnata-4-v2.webp',
+      '/Jogos/assets/negocios/coruja-magnata-5-v2.webp',
+      '/Jogos/assets/negocios/coruja-magnata-6-v2.webp',
+      '/Jogos/assets/negocios/coruja-magnata-7-v2.webp',
+      '/Jogos/assets/negocios/coruja-magnata-8-v2.webp',
+      '/Jogos/assets/negocios/obj-casa-v2.webp',
+      '/Jogos/assets/negocios/obj-hotel-v2.webp',
+      '/Jogos/assets/negocios/obj-cadeado-v2.webp',
+      '/Jogos/assets/negocios/mesa-fundo-v2.webp',
+      '/Jogos/assets/negocios/marco-santacasa-v2.webp',
+      '/Jogos/assets/negocios/marco-camara-v2.webp',
+      '/Jogos/assets/negocios/marco-forum-v2.webp',
+      '/Jogos/assets/negocios/marco-prefeitura-v2.webp',
+      '/Jogos/assets/negocios/marco-comercial-v2.webp',
+      '/Jogos/assets/negocios/marco-polenghi-v2.webp',
+      '/Jogos/assets/negocios/marco-klabin-v2.webp',
+      '/Jogos/assets/negocios/marco-confeccao-v2.webp',
+      '/Jogos/assets/negocios/marco-cachoeira-v2.webp'
     ]
   };
 

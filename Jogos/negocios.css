@@ -347,6 +347,13 @@
 
 /* ========================= 5. TABULEIRO E CASAS ========================= */
 #jogo-negocios .ndc-arena { padding: 0 10px; }
+/* Mesa de madeira com feltro verde atrás de tudo na tela de jogo; o véu
+   escuro mantém o texto legível. */
+#jogo-negocios #ndc-tela-jogo {
+  background:
+    linear-gradient(rgba(7,12,24,.55), rgba(7,12,24,.55)),
+    url('/Jogos/assets/negocios/mesa-fundo-v2.webp') center / cover no-repeat;
+}
 
 #jogo-negocios .ndc-tabuleiro-wrap {
   position: relative;
@@ -457,6 +464,8 @@
    então herda todos os font-size dos layouts abaixo sem regra nova. */
 #jogo-negocios .ndc-casa .ndc-icone.ndc-icone-img img { display: block; width: 1.25em; height: 1.25em; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
 #jogo-negocios .ndc-casa .ndc-icone.ndc-icone-preco { font-size: 3.3cqw; }
+/* Marcos da cidade são mais largos que altos: ganham mais espaço. */
+#jogo-negocios .ndc-casa .ndc-icone.ndc-icone-marco img { width: 1.7em; height: 1.35em; }
 #jogo-negocios .ndc-casa .ndc-icone-preco ~ .ndc-sigla { display: none; }
 
 /* Cantos: no tabuleiro compacto o ícone diz tudo (🏁 🚓 🅿️ 🚨) e o nome
@@ -488,22 +497,22 @@
   pointer-events: none;
 }
 #jogo-negocios .ndc-casa .ndc-construcoes i {
-  width: 12%; aspect-ratio: 1;
-  min-width: 4px;
-  background: var(--ndc-ok);
-  border-radius: 1px;
-  box-shadow: 0 0 3px rgba(81,207,102,.7);
+  width: 22%; aspect-ratio: 1;
+  min-width: 5px;
+  background: url('/Jogos/assets/negocios/obj-casa-v2.webp') center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.55));
 }
 #jogo-negocios .ndc-casa .ndc-construcoes i.ndc-hotel {
-  width: 27%;
-  background: var(--ndc-perigo);
-  box-shadow: 0 0 4px rgba(255,93,115,.8);
+  width: 52%;
+  background-image: url('/Jogos/assets/negocios/obj-hotel-v2.webp');
 }
 #jogo-negocios .ndc-casa.ndc-hipotecada .ndc-miolo { opacity: .32; }
 #jogo-negocios .ndc-casa.ndc-hipotecada::after {
   content: "";
   position: absolute; inset: 0;
-  background: repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,93,115,.28) 4px 8px);
+  background:
+    url('/Jogos/assets/negocios/obj-cadeado-v2.webp') center / 42% no-repeat,
+    repeating-linear-gradient(45deg, transparent 0 4px, rgba(255,93,115,.28) 4px 8px);
   pointer-events: none;
 }
 
@@ -845,6 +854,7 @@
   align-items: flex-start;
   gap: 10px;
 }
+#jogo-negocios .ndc-modal .ndc-coruja-modal { height: 58px; width: auto; flex: none; margin-top: -6px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
 #jogo-negocios .ndc-modal .ndc-topo-modal h3 { font-size: 18px; font-weight: 800; line-height: 1.2; flex: 1; }
 #jogo-negocios .ndc-modal .ndc-fechar {
   border: 0; background: var(--ndc-sup2); color: var(--ndc-txt2);
@@ -980,6 +990,7 @@
   text-align: center;
 }
 #jogo-negocios #ndc-tela-fim .ndc-trofeu { font-size: 62px; line-height: 1; animation: pulsa 1.7s ease-in-out infinite; }
+#jogo-negocios #ndc-tela-fim .ndc-trofeu img { height: 190px; width: auto; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
 @keyframes pulsa { 0%,100% { transform: scale(1); } 50% { transform: scale(1.09); } }
 #jogo-negocios #ndc-tela-fim h2 { font-size: 28px; font-weight: 900; margin: 12px 0 4px; }
 #jogo-negocios #ndc-tela-fim .ndc-campeao { font-size: 21px; color: var(--ndc-acc); font-weight: 800; margin-bottom: 20px; }

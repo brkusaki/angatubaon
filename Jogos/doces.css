@@ -221,12 +221,39 @@
   background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.16);
 }
 .dc-chip b { font-family: var(--font-h); font-size: 14px; color: #fff; }
-/* "+N 🪙" (tem margem/cor inline no index.html) vira uma pílula dourada */
-.dc-overlay-moedas {
-  margin: 4px 0 8px !important; padding: 5px 16px; border-radius: 999px;
-  background: rgba(255,215,64,.15); border: 1px solid rgba(255,215,64,.5);
-  box-shadow: 0 0 14px rgba(255,215,64,.25);
+/* Moedas da fase: pílula dourada no meio dos números */
+.dc-chip-moedas { background: rgba(255,215,64,.15); border-color: rgba(255,215,64,.5); }
+.dc-chip-moedas b { color: #ffd740; }
+/* Estrelas da fase (1 a 3, pelos movimentos que sobraram) */
+.dc-fim-estrelas { display: flex; gap: 4px; margin: 2px 0 4px; }
+.dc-fim-estrelas:empty { display: none; }
+.dc-fim-estrelas i {
+  font-style: normal; font-size: 46px; line-height: 1; color: rgba(255,255,255,.16);
+  text-shadow: 0 3px 0 rgba(0,0,0,.35);
 }
+.dc-fim-estrelas i:nth-child(2) { font-size: 58px; margin-top: -10px; }
+.dc-fim-estrelas i.dc-est-cheia {
+  color: #ffd740; text-shadow: 0 3px 0 #b45309, 0 0 18px rgba(255,215,64,.8);
+  animation: dcEstrela .5s cubic-bezier(.3,1.6,.5,1) both;
+}
+@keyframes dcEstrela { from { transform: scale(0) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Objetivo da fase com a barra (perdeu) ou o da próxima fase (venceu) */
+.dc-fim-obj {
+  width: 100%; max-width: 300px; padding: 12px 14px; border-radius: 16px; text-align: left;
+  background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.16);
+}
+.dc-fim-obj:empty { display: none; }
+.dc-fim-obj-linha { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #fff; }
+.dc-fim-obj-linha img { width: 30px; height: 30px; object-fit: contain; }
+.dc-fim-obj-linha em { font-style: normal; font-size: 22px; }
+.dc-fim-obj-barra { position: relative; height: 18px; margin-top: 10px; border-radius: 9px; background: rgba(255,255,255,.12); overflow: hidden; }
+.dc-fim-obj-barra i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: linear-gradient(90deg, #fbbf24, #fb7185); }
+.dc-fim-obj-barra small { position: relative; display: block; text-align: center; font-family: var(--font-h); font-weight: 800; font-size: 11.5px; line-height: 18px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.dc-fim-falta { margin-top: 8px; font-size: 13.5px; color: rgba(255,255,255,.8); text-align: center; }
+.dc-fim-falta b { color: #fda4af; }
+.dc-fim-prox { display: flex; flex-direction: column; gap: 3px; text-align: center; }
+.dc-fim-prox span { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.66); text-transform: uppercase; letter-spacing: .04em; }
+.dc-fim-prox b { font-size: 14.5px; color: #fff; }
 
 .dc-btn {
   position: relative; overflow: hidden;
@@ -291,7 +318,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dc-decos i, .dc-mascote img, .dc-overlay, .dc-overlay-owl, .dc-btn, .dc-btn::after,
-  .dc-mov-baixo .dc-hud-valor, .dc-fim-venceu .dc-overlay-titulo { animation: none !important; }
+  .dc-mov-baixo .dc-hud-valor, .dc-fim-venceu .dc-overlay-titulo, .dc-fim-estrelas i { animation: none !important; }
 }
 
 /* Efeitos leves (menu de pausa ou automático em aparelho lento): some o

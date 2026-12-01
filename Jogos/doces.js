@@ -1662,21 +1662,44 @@
 
     var owl = document.getElementById('dc-fim-owl');
     var tit = document.getElementById('dc-fim-titulo');
-    var msg = document.getElementById('dc-fim-msg');
     var btn = document.getElementById('dc-fim-btn');
     if (owl) { owl.src = venceu ? _DC_OWL.festa : _DC_OWL.triste; owl.style.display = ''; }
-    if (tit) tit.textContent = venceu ? ('Fase ' + _dcFaseAtual + ' concluída! 🎉') : 'Movimentos esgotados!';
-    if (msg) {
-      msg.textContent = venceu
-        ? 'Mandou bem! Bora pra próxima?'
-        : ('Faltou pouco: ' + _dcObjetivoProgresso() + ' do objetivo. Tenta de novo!');
+    if (tit) tit.textContent = venceu ? ('Fase ' + _dcFaseAtual + ' concluída!') : 'Acabaram os movimentos';
+    // Estrelas (só vencendo): quanto mais movimentos sobraram, mais estrelas.
+    var est = document.getElementById('dc-fim-estrelas');
+    if (est) {
+      var nEst = 0;
+      if (venceu) {
+        var sobra = _dcMovimentosRestantes / Math.max(1, _dcConfigFase(_dcFaseAtual).movimentos);
+        nEst = sobra >= 0.4 ? 3 : (sobra >= 0.2 ? 2 : 1);
+      }
+      est.innerHTML = venceu ? [0, 1, 2].map(function (i) { return '<i class="' + (i < nEst ? 'dc-est-cheia' : '') + '" style="animation-delay:' + (0.25 + i * 0.22) + 's">★</i>'; }).join('') : '';
+    }
+    // Perdeu: o objetivo com a barra parada onde ficou e o que faltou.
+    // Venceu: o que a próxima fase vai pedir.
+    var obj = document.getElementById('dc-fim-obj');
+    if (obj) {
+      if (venceu) {
+        obj.className = 'dc-fim-obj dc-fim-prox';
+        obj.innerHTML = '<span>Próxima: fase ' + (_dcFaseAtual + 1) + '</span><b>' + _dcResumoFase(_dcFaseAtual + 1).replace('🎯 ', '').replace(/^./, function (c) { return c.toUpperCase(); }) + '</b>';
+      } else {
+        var falta = _dcObjetivo.meta - (_dcObjetivo.tipo === 'pontos' ? _dcPontosFase : (_dcObjetivo.tipo === 'cor' ? _dcMatchesCorFase : _dcObstaculosQuebrados));
+        var unid = _dcObjetivo.tipo === 'pontos' ? (falta === 1 ? 'ponto' : 'pontos')
+          : (_dcObjetivo.tipo === 'cor' ? (falta === 1 ? 'combinação' : 'combinações') : (falta === 1 ? 'gelo' : 'gelos'));
+        var ico = _dcObjetivo.tipo === 'cor' ? _dcIconeCor(_dcObjetivo.corAlvo) : (_dcObjetivo.tipo === 'obstaculo' ? _DC_TEX_GELO : '');
+        obj.className = 'dc-fim-obj';
+        obj.innerHTML = '<div class="dc-fim-obj-linha">' + (ico ? '<img src="' + ico + '" alt="">' : '<em>🎯</em>') +
+          '<span>' + _dcObjetivoTexto() + '</span></div>' +
+          '<div class="dc-fim-obj-barra"><i style="width:' + (_dcObjetivoFracao() * 100).toFixed(1) + '%"></i><small>' + _dcObjetivoProgresso() + '</small></div>' +
+          '<div class="dc-fim-falta">Faltaram <b>' + Math.max(0, falta) + ' ' + unid + '</b></div>';
+      }
     }
     var stats = document.getElementById('dc-fim-stats');
     if (stats) {
       stats.innerHTML =
-        '<span class="dc-chip"><b>' + _dcPontosFase + '</b> pontos</span>' +
-        (venceu ? '<span class="dc-chip"><b>' + _dcMovimentosRestantes + '</b> ' + (_dcMovimentosRestantes === 1 ? 'movimento sobrando' : 'movimentos sobrando') + '</span>'
-                : '<span class="dc-chip">Fase <b>' + _dcFaseAtual + '</b></span>');
+        // (perdendo num objetivo de pontos, a barra já mostra os pontos)
+        (venceu || _dcObjetivo.tipo !== 'pontos' ? '<span class="dc-chip"><b>' + _dcPontosFase + '</b> pontos</span>' : '') +
+        (venceu ? '<span class="dc-chip"><b>' + _dcMovimentosRestantes + '</b> ' + (_dcMovimentosRestantes === 1 ? 'movimento sobrando' : 'movimentos sobrando') + '</span>' : '');
     }
     var fimEl = document.getElementById('dc-fim');
     if (fimEl) fimEl.classList.toggle('dc-fim-venceu', !!venceu);
@@ -1709,11 +1732,7 @@
       if (typeof window.AngatubaGames.statsRegistrarPartida === 'function') {
         window.AngatubaGames.statsRegistrarPartida('doces', { segundos: segundos, score: recorde });
       }
-      var moedasEl = document.getElementById('dc-fim-moedas');
-      if (moedasEl) {
-        if (moedasGanhas > 0) { moedasEl.textContent = '+' + moedasGanhas + ' 🪙'; moedasEl.style.display = ''; }
-        else moedasEl.style.display = 'none';
-      }
+      if (moedasGanhas > 0 && stats) stats.insertAdjacentHTML('beforeend', '<span class="dc-chip dc-chip-moedas"><b>+' + moedasGanhas + '</b> moedas</span>');
     }
   }
 
@@ -1786,11 +1805,9 @@
     masc.appendChild(img); masc.appendChild(bal);
     arena.insertBefore(masc, _dcCanvas || arena.firstChild);
     for (var k in _DC_OWL) { var pre = new Image(); pre.src = _DC_OWL[k]; }   // pré-carrega as poses
-    // Início: objetivo da próxima fase. Fim: números da fase.
+    // Início: objetivo da próxima fase.
     var faseIni = document.querySelector('#dc-inicio .dc-overlay-fase');
     if (faseIni && faseIni.parentNode) faseIni.parentNode.insertBefore(novo('div', 'dc-overlay-obj', 'dc-inicio-obj'), faseIni.nextSibling);
-    var moedas = document.getElementById('dc-fim-moedas');
-    if (moedas && moedas.parentNode) moedas.parentNode.insertBefore(novo('div', 'dc-fim-stats', 'dc-fim-stats'), moedas);
     var owlIni = document.querySelector('#dc-inicio .dc-overlay-owl');
     if (owlIni) { owlIni.removeAttribute('loading'); owlIni.src = _DC_OWL.ola; }
   }

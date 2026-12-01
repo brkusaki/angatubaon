@@ -1176,51 +1176,80 @@
       <div id="jogo-corrida" class="jogo-tela" style="display:none;">
         <button type="button" class="jogo-voltar" onclick="_voltarAoMenu()"><i class="fa fa-chevron-left"></i> Voltar aos jogos</button>
         <div class="cor-card">
-          <div class="cor-hud">
-            <div class="cor-hud-item"><span class="cor-hud-label">Distância</span><span class="cor-hud-valor" id="cor-dist">0m</span></div>
-            <div class="cor-hud-item cor-hud-mun"><span class="cor-hud-label">Munição</span><span class="cor-hud-valor" id="cor-mun">12</span></div>
-            <div class="cor-hud-item"><span class="cor-hud-label">Recorde</span><span class="cor-hud-valor" id="cor-recorde">0m</span></div>
-            <div class="cor-hud-item cor-hud-moedas"><span class="cor-hud-label">Moedas</span><span class="cor-hud-valor">🪙 <span id="cor-moedas">0</span></span></div>
-          </div>
           <div class="cor-palco" id="cor-palco">
-            <!-- Wrapper que o JS gira 90° quando o celular está em pé -->
+            <!-- Wrapper que o JS gira 90° quando o celular está em pé (o HUD gira junto com o jogo) -->
             <div class="cor-rot" id="cor-rot" data-rot="0">
               <canvas id="cor-canvas"></canvas>
+              <!-- HUD da partida -->
+              <div class="cor-hud" aria-hidden="true">
+                <div class="cor-hud-topo">
+                  <div class="cor-hud-moedas"><img src="/Jogos/assets/corujinha/sim-moeda-v2.webp" alt=""><span id="cor-moedas">0</span></div>
+                  <div class="cor-hud-dist">
+                    <div class="cor-hud-num"><span id="cor-dist">0</span><small>m</small></div>
+                    <div class="cor-rota cor-rota-mini">
+                      <div class="cor-rota-trilho"><i class="cor-rota-feito" id="cor-hud-feito"></i><i class="cor-rota-parada" style="left:25%"></i><i class="cor-rota-parada" style="left:50%"></i><i class="cor-rota-parada" style="left:75%"></i></div>
+                      <i class="cor-rota-rec" id="cor-hud-rec"></i>
+                    </div>
+                    <div class="cor-hud-zona" id="cor-hud-zona">Floresta Morta</div>
+                  </div>
+                </div>
+                <div class="cor-hud-mun" id="cor-hud-mun">
+                  <div class="cor-hud-arma" id="cor-hud-arma">Munição</div>
+                  <div class="cor-hud-munlinha"><div class="cor-hud-pips" id="cor-hud-pips"></div><span class="cor-hud-munnum" id="cor-mun">8</span></div>
+                </div>
+              </div>
             </div>
             <!-- Dica pra virar o celular (só aparece em retrato) -->
             <div class="cor-gire" id="cor-gire" style="display:none;">
               <span><i class="fa fa-mobile-screen-button"></i> Vire o celular pra jogar deitado</span>
             </div>
             <!-- Tela inicial -->
-            <div class="cor-overlay" id="cor-inicio">
-              <img loading="lazy" src="/webp/owl-flying.webp" alt="" class="cor-overlay-owl" onerror="this.style.display='none'">
-              <div class="cor-overlay-titulo">🧟 Corrida da Coruja</div>
-              <div class="cor-overlay-desc">Em <b>primeira pessoa</b>, corra por uma Angatuba tomada por zumbis. <b>Arraste</b> pra desviar e <b>toque</b> pra atirar no que estiver na mira. Munição limitada — pegue as caixas, as armas especiais e a coruja guardiã. E passe pelas moedas: não tem limite! Melhor jogado com o <b>celular deitado</b>.</div>
-              <div class="cor-dica">
-                <span class="cor-dica-item"><i class="fa fa-arrows-left-right"></i> Arraste pra desviar</span>
-                <span class="cor-dica-item"><i class="fa fa-crosshairs"></i> Toque pra atirar</span>
+            <div class="cor-overlay cor-tela" id="cor-inicio">
+              <div class="cor-tela-principal">
+                <img loading="lazy" src="/webp/owl-flying.webp" alt="" class="cor-overlay-owl" onerror="this.style.display='none'">
+                <div class="cor-titulo">Corrida da Coruja</div>
+                <div class="cor-overlay-desc">Corra por uma Angatuba tomada por zumbis, da Floresta Morta até o Centro. Munição é pouca: pegue as caixas, as armas especiais e a coruja guardiã.</div>
+                <div class="cor-dica">
+                  <span class="cor-dica-item"><i class="fa fa-arrows-left-right"></i> Arraste pra desviar</span>
+                  <span class="cor-dica-item"><i class="fa fa-crosshairs"></i> Toque pra atirar</span>
+                </div>
+                <div class="cor-acoes">
+                  <button type="button" class="cor-play" onclick="_corComecar()">Começar</button>
+                  <div class="cor-extras">
+                    <button type="button" class="cor-extra-btn" onclick="_corMelhoriasAbrir()">🛠 Melhorias</button>
+                    <button type="button" class="cor-extra-btn" id="cor-tilt-btn" onclick="_corControleCiclar()">🎮 Controle: Arrastar</button>
+                  </div>
+                </div>
               </div>
-              <div class="cor-missoes" id="cor-missoes-ini" style="display:none;"></div>
-              <div class="cor-extras">
-                <button type="button" class="cor-extra-btn" onclick="_corMelhoriasAbrir()">🛠 Melhorias</button>
-                <button type="button" class="cor-extra-btn" id="cor-tilt-btn" onclick="_corControleCiclar()">🎮 Controle: Arrastar</button>
+              <div class="cor-tela-lado">
+                <div class="cor-missoes" id="cor-missoes-ini" style="display:none;"></div>
               </div>
-              <button type="button" class="cor-play" onclick="_corComecar()">Começar</button>
             </div>
             <!-- Tela de fim -->
-            <div class="cor-overlay" id="cor-fim" style="display:none;">
-              <img src="" alt="" class="cor-overlay-owl" id="cor-fim-owl" onerror="this.style.display='none'">
-              <div class="cor-overlay-titulo" id="cor-fim-titulo">Fim da linha!</div>
-              <div class="cor-overlay-pontos" id="cor-fim-pontos">0 metros</div>
-              <div class="cor-overlay-desc" id="cor-fim-msg"></div>
-              <div class="cor-overlay-moedas" id="cor-fim-moedas" style="display:none; margin:-8px 0 14px; font-size:15px; font-weight:800; color:#ffd740;"></div>
-              <div class="cor-missoes" id="cor-missoes-fim" style="display:none;"></div>
-              <div class="rank-slot" id="cor-rank-slot" style="display:none;"></div>
-              <div class="cor-extras">
-                <button type="button" class="cor-extra-btn" onclick="_corMelhoriasAbrir()">🛠 Melhorias</button>
+            <div class="cor-overlay cor-tela cor-fim" id="cor-fim" style="display:none;">
+              <div class="cor-tela-principal">
+                <div class="cor-fim-onde" id="cor-fim-titulo">A horda te pegou na Floresta Morta</div>
+                <div class="cor-fim-num" id="cor-fim-pontos">0<small>m</small></div>
+                <div class="cor-fim-msg" id="cor-fim-msg"></div>
+                <div class="cor-rota cor-rota-fim">
+                  <div class="cor-rota-trilho"><i class="cor-rota-feito" id="cor-fim-feito"></i><i class="cor-rota-parada" style="left:25%"></i><i class="cor-rota-parada" style="left:50%"></i><i class="cor-rota-parada" style="left:75%"></i></div>
+                  <i class="cor-rota-rec" id="cor-fim-rec"><b>Recorde</b></i>
+                  <i class="cor-rota-aqui" id="cor-fim-aqui"></i>
+                  <div class="cor-rota-nomes"><span>Floresta</span><span>Sítio</span><span>Entrada</span><span>Centro</span></div>
+                </div>
+                <div class="cor-fim-stats" id="cor-fim-stats"></div>
+                <div class="cor-acoes">
+                  <button type="button" class="cor-play" onclick="_corComecar()">Correr de novo</button>
+                  <div class="cor-extras">
+                    <button type="button" class="cor-extra-btn" onclick="_corMelhoriasAbrir()">🛠 Melhorias</button>
+                  </div>
+                </div>
               </div>
-              <button type="button" class="cor-play" onclick="_corComecar()">Correr de novo</button>
-              <div class="cor-creditos">Música: &ldquo;Dark Ambient Music&rdquo; &mdash; TheoJT (Freesound, CC BY 4.0)</div>
+              <div class="cor-tela-lado">
+                <div class="cor-missoes" id="cor-missoes-fim" style="display:none;"></div>
+                <div class="rank-slot" id="cor-rank-slot" style="display:none;"></div>
+                <div class="cor-creditos">Música: &ldquo;Dark Ambient Music&rdquo; &mdash; TheoJT (Freesound, CC BY 4.0)</div>
+              </div>
             </div>
           </div>
         </div>

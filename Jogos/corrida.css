@@ -7,13 +7,16 @@
    que é bem suportado (não depende de :has()).
    Prefixo .cor-* (espelha o padrão do Voo .vo-*).
    ═══════════════════════════════════════════════════════════════ */
+/* Fontes da Corrida (só este CSS carrega): números em estêncil, como as
+   marcações das caixas de arma, e a Saira Condensed nos textos do jogo. */
+@font-face{font-family:'Saira Stencil One';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/saira-stencil-400-latin.woff2) format('woff2');}
+@font-face{font-family:'Saira Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/saira-condensed-600-latin.woff2) format('woff2');}
+@font-face{font-family:'Saira Condensed';font-style:normal;font-weight:800;font-display:swap;src:url(/fonts/saira-condensed-800-latin.woff2) format('woff2');}
+
+/* Paleta: noite, osso (texto), sangue (perigo e o botão de correr),
+   alerta (munição, moedas, recorde), névoa (texto secundário), musgo (feito). */
+#jogo-corrida{--cor-noite:#0a0e12;--cor-osso:#efe7d4;--cor-sangue:#e23b3b;--cor-alerta:#ffc93c;--cor-nevoa:#93a0ab;--cor-musgo:#8fd18f;}
 .cor-card{background:var(--card,#151d2b);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:12px;}
-.cor-hud{display:flex;gap:6px;justify-content:center;margin-bottom:10px;}
-.cor-hud-item{display:flex;flex-direction:column;align-items:center;background:rgba(255,255,255,.04);border-radius:12px;padding:6px 10px;min-width:64px;}
-.cor-hud-item.cor-hud-moedas .cor-hud-valor{color:#ffd740;white-space:nowrap;}
-.cor-hud-label{font-size:11px;color:var(--muted,#8794a8);text-transform:uppercase;letter-spacing:.04em;}
-.cor-hud-valor{font-size:22px;font-weight:800;color:#fff;font-family:'Syne',sans-serif;}
-.cor-hud-item.cor-hud-mun .cor-hud-valor{color:#ffd24a;}
 
 /* ── Palco: moldura que ocupa a tela. Deitado = 16/9; em pé = alto
    (9/16) pra dar bastante área vertical que, girada, vira paisagem. ── */
@@ -24,8 +27,9 @@
 
 /* ── Wrapper do canvas. Em paisagem nativa: 100% do palco.
    Em retrato: o JS define width/height em px (eixos trocados) e o
-   CSS gira 90° + centraliza. ── */
-.cor-rot{position:absolute;inset:0;}
+   CSS gira 90° + centraliza. É também o "container" do HUD: as medidas
+   em cqh acompanham a altura do jogo deitado, girado ou não. ── */
+.cor-rot{position:absolute;inset:0;container-type:size;}
 .cor-rot #cor-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;background:#0d1210;}
 /* Gráfico 3D (teste): canvas WebGL embaixo do 2D, que fica transparente (ver _cor3Visivel). */
 .cor-rot .cor-canvas-3d{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;}
@@ -37,61 +41,162 @@
   transform-origin:center center;
 }
 
+/* ── HUD da partida (dentro do .cor-rot, por cima do jogo) ──────────
+   Topo à direita: moedas + distância com a rota até o Centro (risco
+   amarelo = seu recorde). Embaixo à direita: munição em cartuchos.
+   O canto de cima à esquerda é do botão ⏸ do hub. */
+.cor-hud{position:absolute;inset:0;z-index:2;pointer-events:none;color:var(--cor-osso);font-family:'Saira Condensed','DM Sans',sans-serif;opacity:0;transition:opacity .25s;}
+.cor-palco.cor-jogando .cor-hud{opacity:1;}
+.cor-hud-topo{position:absolute;top:4cqh;right:3cqw;display:flex;align-items:flex-start;gap:2.2cqh;}
+.cor-hud-dist{display:flex;flex-direction:column;align-items:flex-end;}
+.cor-hud-num{font-family:'Saira Stencil One','Saira Condensed',sans-serif;font-size:11cqh;line-height:.9;font-variant-numeric:tabular-nums;text-shadow:0 .4cqh 0 rgba(0,0,0,.55),0 0 3cqh rgba(0,0,0,.7);}
+.cor-hud-num small{font-size:.42em;margin-left:.15em;color:var(--cor-nevoa);}
+.cor-hud-zona{font-size:3.6cqh;font-weight:600;line-height:1;margin-top:1.1cqh;color:var(--cor-nevoa);text-shadow:0 1px 3px rgba(0,0,0,.8);}
+.cor-hud-moedas{display:flex;align-items:center;gap:.8cqh;margin-top:1.4cqh;padding:.7cqh 1.8cqh .7cqh .8cqh;border-radius:99px;background:rgba(6,9,12,.55);font-size:4.8cqh;font-weight:800;line-height:1;color:var(--cor-alerta);font-variant-numeric:tabular-nums;}
+.cor-hud-moedas img{width:5.4cqh;height:5.4cqh;object-fit:contain;}
+.cor-hud-moedas.cor-pulo{animation:cor-pulo .35s ease-out;}
+@keyframes cor-pulo{0%{transform:scale(1.25);}100%{transform:scale(1);}}
+.cor-hud-mun{position:absolute;right:3cqw;bottom:5cqh;display:flex;flex-direction:column;align-items:flex-end;gap:.8cqh;}
+.cor-hud-arma{font-size:3.6cqh;font-weight:600;line-height:1;color:var(--cor-nevoa);text-shadow:0 1px 3px rgba(0,0,0,.8);}
+.cor-hud-munlinha{display:flex;align-items:center;gap:1.6cqh;}
+.cor-hud-munnum{font-family:'Saira Stencil One','Saira Condensed',sans-serif;font-size:10cqh;line-height:.9;color:var(--cor-alerta);font-variant-numeric:tabular-nums;text-shadow:0 .4cqh 0 rgba(0,0,0,.55),0 0 3cqh rgba(0,0,0,.7);}
+/* Cartuchos: corpo na cor da arma, base de latão. Duas fileiras. */
+.cor-hud-pips{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);gap:.7cqh .6cqh;direction:rtl;}
+.cor-hud-pips i{display:block;width:1.5cqh;height:3.6cqh;border-radius:.75cqh .75cqh .25cqh .25cqh;background:var(--pip,var(--cor-alerta));box-shadow:inset 0 -1cqh 0 #a8772a,0 0 1cqh rgba(0,0,0,.5);}
+.cor-hud-pips i.cor-vazio{background:rgba(239,231,212,.14);box-shadow:none;}
+.cor-hud-mun.cor-baixa .cor-hud-munnum{color:var(--cor-sangue);animation:cor-pisca .8s steps(2,start) infinite;}
+.cor-hud-mun.cor-baixa .cor-hud-arma{color:#ff8a80;}
+@keyframes cor-pisca{50%{opacity:.35;}}
+
+/* ── A rota (Floresta → Sítio → Entrada → Centro): 4 trechos iguais,
+   preenchida até onde você chegou. Pequena no HUD, grande no fim. ── */
+.cor-rota{position:relative;}
+.cor-rota-trilho{position:relative;height:8px;border-radius:4px;background:rgba(239,231,212,.16);}
+.cor-rota-feito{position:absolute;inset:0;border-radius:inherit;background:var(--cor-osso);transform-origin:left center;transform:scaleX(0);}
+.cor-rota-parada{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;background:var(--cor-noite);}
+.cor-rota-rec{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1.5px;background:var(--cor-alerta);border-radius:2px;font-style:normal;}
+.cor-rota-mini{width:36cqh;margin-top:1.4cqh;}
+.cor-rota-mini .cor-rota-trilho{height:1cqh;border-radius:.5cqh;background:rgba(239,231,212,.22);box-shadow:0 0 0 1px rgba(0,0,0,.35);}
+.cor-rota-mini .cor-rota-parada{top:-.4cqh;bottom:-.4cqh;width:.4cqh;margin-left:-.2cqh;background:rgba(6,9,12,.85);}
+.cor-rota-mini .cor-rota-rec{top:-.9cqh;bottom:-.9cqh;width:.5cqh;margin-left:-.25cqh;}
+
 /* ── Dica "gire o celular" (só em retrato; JS controla display) ── */
 .cor-gire{position:absolute;left:0;right:0;bottom:10px;z-index:3;display:flex;justify-content:center;pointer-events:none;}
 .cor-gire span{display:inline-flex;align-items:center;gap:8px;background:rgba(0,0,0,.6);color:#ffd24a;font-size:12px;font-weight:700;padding:7px 14px;border-radius:999px;backdrop-filter:blur(2px);}
 .cor-gire i{animation:cor-rot-hint 1.6s ease-in-out infinite;}
 @keyframes cor-rot-hint{0%,100%{transform:rotate(0deg);}50%{transform:rotate(90deg);}}
 
-/* ── Overlays (início/fim): SOBRE o palco, NÃO rotacionados, texto
-   sempre em pé. ── */
-.cor-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px;background:rgba(9,12,10,.85);backdrop-filter:blur(3px);z-index:4;}
+/* ── Overlays: SOBRE o palco, NÃO rotacionados, texto sempre em pé.
+   .cor-overlay é a base (melhorias, calibração); .cor-tela são as telas
+   de início e fim, em duas colunas quando deitado. ── */
+.cor-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px;background:rgba(9,12,10,.85);backdrop-filter:blur(3px);z-index:4;overflow-y:auto;}
 .cor-overlay-owl{width:124px;height:88px;object-fit:contain;margin-bottom:10px;filter:drop-shadow(0 6px 18px rgba(0,0,0,.5));}
-.cor-overlay-titulo{font-size:21px;font-weight:800;color:#fff;font-family:'Syne',sans-serif;margin-bottom:8px;}
-.cor-overlay-pontos{font-size:28px;font-weight:900;color:var(--red,#ff3355);font-family:'Syne',sans-serif;margin-bottom:6px;}
+.cor-overlay-titulo{font-size:21px;font-weight:800;color:#fff;font-family:'Saira Condensed','Syne',sans-serif;margin-bottom:8px;}
 .cor-overlay-desc{font-size:13.5px;line-height:1.5;color:#c7d1e0;max-width:300px;margin-bottom:16px;}
 .cor-overlay-desc b{color:#fff;}
-.cor-dica{display:flex;gap:14px;justify-content:center;margin-bottom:16px;flex-wrap:wrap;}
-.cor-dica-item{display:flex;align-items:center;gap:6px;font-size:12px;color:#9fb0c4;}
-.cor-dica-item i{color:var(--red,#ff3355);font-size:14px;}
-.cor-play{background:var(--red,#ff3355);color:#fff;border:none;border-radius:999px;padding:12px 34px;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 6px 18px rgba(255,51,85,.35);transition:transform .12s ease,filter .12s ease;}
-.cor-play:hover{filter:brightness(1.08);}
-.cor-play:active{transform:scale(.96);}
 
-/* Crédito da música de fundo (CC BY — obrigatório, discreto). Mesmo
-   tratamento visual do .pn-creditos do Piano da Coruja. */
-/* ── Missões (v6): lista compacta nas telas de início e fim ── */
-.cor-missoes{width:100%;max-width:340px;margin:0 auto 14px;text-align:left;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;}
-.cor-missoes-tit{font-family:'Syne',sans-serif;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#ffd24a;margin-bottom:4px;}
-.cor-missao{display:flex;align-items:center;gap:6px;font-size:12.5px;line-height:1.35;color:#c7d1e0;padding:3px 0;}
-.cor-missao-ic{width:14px;flex-shrink:0;text-align:center;color:#8794a8;}
+.cor-tela{flex-direction:row;align-items:center;justify-content:center;gap:clamp(18px,5vw,64px);text-align:left;overflow:hidden;
+  padding:max(56px,8vh) clamp(18px,5vw,64px) max(14px,4vh);
+  background:linear-gradient(100deg,rgba(7,10,13,.95) 0%,rgba(7,10,13,.9) 46%,rgba(7,10,13,.74) 100%);backdrop-filter:blur(2px);}
+.cor-tela-principal{flex:1 1 52%;max-width:520px;min-width:0;max-height:100%;display:flex;flex-direction:column;align-items:flex-start;}
+.cor-tela-lado{flex:1 1 40%;max-width:400px;min-width:0;max-height:100%;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:14px;padding:2px 4px 2px 0;}
+.cor-tela-lado:not(:has(> :not([style*="none"]))){display:none;}   /* sem missões na abertura: some a coluna */
+.cor-tela .cor-overlay-owl{width:96px;height:64px;margin:0 0 6px -6px;}
+.cor-titulo{font-family:'Saira Stencil One','Saira Condensed',sans-serif;font-size:clamp(34px,9vh,60px);line-height:.95;color:var(--cor-osso);margin-bottom:10px;text-shadow:0 3px 0 rgba(0,0,0,.5);}
+.cor-tela .cor-overlay-desc{max-width:42ch;font-size:14px;color:#c9cfd6;margin-bottom:12px;}
+
+.cor-dica{display:flex;gap:16px;margin-bottom:18px;flex-wrap:wrap;}
+.cor-dica-item{display:flex;align-items:center;gap:7px;font-family:'Saira Condensed',sans-serif;font-weight:600;font-size:15px;color:var(--cor-osso);}
+.cor-dica-item i{color:var(--cor-alerta);font-size:14px;}
+
+/* Botão principal: etiqueta com a ponta pra frente ("segue correndo"). */
+.cor-acoes{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;}
+.cor-acoes .cor-extras{margin:0;}
+.cor-play{font-family:'Saira Condensed',sans-serif;font-weight:800;font-size:clamp(19px,2.6vh + 10px,26px);line-height:1;letter-spacing:.01em;color:#fff;background:var(--cor-sangue,#e23b3b);border:none;cursor:pointer;
+  padding:.62em 1.9em .62em 1.3em;border-radius:6px 0 0 6px;clip-path:polygon(0 0,calc(100% - .9em) 0,100% 50%,calc(100% - .9em) 100%,0 100%);
+  filter:drop-shadow(0 6px 14px rgba(226,59,59,.4));transition:transform .12s ease,background .12s ease;-webkit-tap-highlight-color:transparent;}
+.cor-play:hover{background:#ef4b4b;}
+.cor-play:active{transform:scale(.96);}
+#jogo-corrida .cor-play.cor-foco{outline:none !important;box-shadow:none !important;background:#ff5d5d;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 10px #a78bfa);}
+.cor-extras{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;}
+.cor-extra-btn{background:rgba(239,231,212,.08);color:var(--cor-osso,#e8edf5);border:1px solid rgba(239,231,212,.22);border-radius:8px;padding:8px 13px;font-family:'Saira Condensed',sans-serif;font-size:15px;font-weight:600;cursor:pointer;}
+.cor-extra-btn:active{transform:scale(.97);}
+.cor-extra-btn.cor-extra-on{background:rgba(124,240,160,.16);border-color:rgba(124,240,160,.5);color:#c9f7d8;}
+
+/* ── Tela de fim ── */
+.cor-fim-onde{font-family:'Saira Condensed',sans-serif;font-weight:600;font-size:clamp(15px,1.6vh + 8px,20px);line-height:1.2;color:var(--cor-nevoa);}
+.cor-fim-num{font-family:'Saira Stencil One','Saira Condensed',sans-serif;font-size:clamp(58px,19vh,124px);line-height:.86;color:var(--cor-osso);margin:6px 0 4px;font-variant-numeric:tabular-nums;text-shadow:0 4px 0 rgba(0,0,0,.5);}
+.cor-fim-num small{font-size:.36em;margin-left:.12em;color:var(--cor-nevoa);}
+.cor-fim-msg{font-family:'Saira Condensed',sans-serif;font-weight:600;font-size:16px;color:var(--cor-osso);min-height:1.2em;}
+.cor-fim-msg b{color:var(--cor-alerta);font-weight:800;}
+.cor-fim.cor-recorde .cor-fim-num{color:var(--cor-alerta);}
+.cor-fim.cor-recorde .cor-fim-onde{color:var(--cor-alerta);}
+.cor-rota-fim{width:100%;max-width:440px;margin:22px 0 10px;padding-top:4px;}
+.cor-rota-fim .cor-rota-rec b{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);font-family:'Saira Condensed',sans-serif;font-weight:800;font-size:12px;line-height:1;color:var(--cor-alerta);white-space:nowrap;}
+/* Onde a horda te pegou: X vermelho em cima da rota. */
+.cor-rota-aqui{position:absolute;top:4px;width:22px;height:22px;margin:-7px 0 0 -11px;border-radius:50%;background:var(--cor-sangue);box-shadow:0 0 0 3px var(--cor-noite),0 0 16px rgba(226,59,59,.7);}
+.cor-rota-aqui::before,.cor-rota-aqui::after{content:'';position:absolute;left:50%;top:50%;width:12px;height:2.5px;margin:-1.25px 0 0 -6px;background:#fff;border-radius:2px;transform:rotate(45deg);}
+.cor-rota-aqui::after{transform:rotate(-45deg);}
+.cor-rota-nomes{display:grid;grid-template-columns:repeat(4,1fr);margin-top:9px;font-family:'Saira Condensed',sans-serif;font-weight:600;font-size:13px;color:var(--cor-nevoa);}
+.cor-rota-nomes span{padding-left:2px;}
+.cor-rota-nomes span.cor-chegou{color:var(--cor-osso);}
+.cor-fim-stats{display:flex;flex-wrap:wrap;gap:4px 20px;margin:8px 0 20px;font-family:'Saira Condensed',sans-serif;font-weight:600;font-size:15px;color:var(--cor-nevoa);}
+.cor-fim-stats b{font-weight:800;font-size:19px;color:var(--cor-osso);margin-right:4px;font-variant-numeric:tabular-nums;}
+.cor-fim-stats .cor-st-moedas b{color:var(--cor-alerta);}
+
+/* ── Missões (início e fim) ── */
+.cor-missoes{width:100%;text-align:left;}
+.cor-missoes-tit{font-family:'Saira Condensed',sans-serif;font-size:17px;font-weight:800;color:var(--cor-osso);margin-bottom:6px;}
+.cor-missao{display:flex;align-items:baseline;gap:8px;font-size:13.5px;line-height:1.35;color:#c9cfd6;padding:6px 0;border-top:1px solid rgba(239,231,212,.08);}
+.cor-missao-ic{width:16px;flex-shrink:0;text-align:center;color:var(--cor-nevoa);}
 .cor-missao-txt{flex:1;min-width:0;}
-.cor-missao-prog{flex-shrink:0;font-size:11px;color:#8794a8;}
-.cor-missao-premio{flex-shrink:0;font-weight:800;color:#ffd740;font-size:12px;}
-.cor-missao-feita .cor-missao-ic{color:#7CF0A0;font-weight:900;}
-.cor-missao-feita .cor-missao-txt{color:#e8f9ee;}
-/* Overlay com mais conteúdo: rola se faltar altura; em tela baixa
-   (celular deitado) esconde a coruja e encolhe o texto. */
-.cor-overlay{overflow-y:auto;}
-@media (max-height:520px){
-  #jogo-corrida .cor-overlay{justify-content:flex-start;padding-top:14px;}
-  #jogo-corrida .cor-overlay-owl{display:none;}
-  #jogo-corrida .cor-overlay-desc{font-size:12px;margin-bottom:8px;}
-  #cor-inicio .cor-overlay-desc{display:none;}   /* as dicas de controle logo abaixo já explicam */
-  #jogo-corrida .cor-dica{margin-bottom:8px;}
-  #jogo-corrida .cor-missoes{margin-bottom:10px;padding:6px 10px;}
+.cor-missao-prog{flex-shrink:0;font-size:12px;color:var(--cor-nevoa);font-variant-numeric:tabular-nums;}
+.cor-missao-premio{flex-shrink:0;font-family:'Saira Condensed',sans-serif;font-weight:800;color:var(--cor-alerta);font-size:14px;}
+.cor-missao-feita .cor-missao-ic{color:var(--cor-musgo);font-weight:900;}
+.cor-missao-feita .cor-missao-txt{color:var(--cor-osso);}
+.cor-missao-feita .cor-missao-txt::after{content:' · cumprida';color:var(--cor-musgo);font-size:12px;}
+
+/* ── Top 5 da cidade, compacto, dentro da tela de fim ── */
+#cor-fim .rank-slot{margin:0;gap:0;}
+#cor-fim .rank-fim-titulo{font-family:'Saira Condensed',sans-serif;font-size:17px;font-weight:800;text-align:left;color:var(--cor-osso);margin-bottom:6px;}
+#cor-fim .rank-linha-mini{background:none;border:none;border-top:1px solid rgba(239,231,212,.08);border-radius:0;padding:6px 2px;gap:10px;}
+#cor-fim .rank-linha-mini .rank-medal{width:22px;font-size:15px;font-family:'Saira Condensed',sans-serif;font-weight:800;color:var(--cor-nevoa);}
+#cor-fim .rank-linha-mini .rank-nome{font-size:14px;text-align:left;color:#d9dde2;}
+#cor-fim .rank-linha-mini .rank-score{font-family:'Saira Condensed',sans-serif;font-weight:800;font-size:16px;color:var(--cor-osso);}
+#cor-fim .rank-linha-eu{background:linear-gradient(90deg,rgba(226,59,59,.22),rgba(226,59,59,0));box-shadow:inset 3px 0 0 var(--cor-sangue);padding-left:8px;}
+#cor-fim .rank-voce{color:#ff8a80;}
+#cor-fim .rank-fim-vertudo{width:auto;align-self:flex-start;margin-top:8px;padding:6px 12px;border-radius:8px;font-family:'Saira Condensed',sans-serif;font-weight:600;font-size:14px;color:var(--cor-osso);border-color:rgba(239,231,212,.22);}
+#cor-fim .rank-loading,#cor-fim .rank-vazio-mini{text-align:left;padding:6px 0;}
+#cor-fim .rank-fim-convite{align-items:flex-start;padding:12px;}
+#cor-fim .rank-fim-txt{text-align:left;}
+
+/* ── Em pé (palco alto): uma coluna; o botão de correr fica preso embaixo ── */
+@media (orientation:portrait){
+  .cor-tela{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:18px;overflow-y:auto;padding:max(60px,7vh) 20px 0;background:rgba(7,10,13,.9);}
+  .cor-tela-principal,.cor-tela-lado{flex:0 0 auto;max-width:none;max-height:none;overflow:visible;}
+  .cor-tela .cor-acoes{position:sticky;bottom:0;z-index:1;width:calc(100% + 40px);margin:4px -20px 0;padding:12px 20px max(14px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(7,10,13,0),rgba(7,10,13,.96) 30%);}
+  .cor-tela-lado{padding-bottom:20px;}
+  .cor-fim-num{font-size:clamp(60px,12vh,104px);}
+  .cor-tela-principal{order:0;}
 }
+/* Deitado e baixo (celular): aperta o espaço, sem coruja na abertura. */
+@media (orientation:landscape) and (max-height:520px){
+  .cor-tela{padding-top:52px;padding-bottom:12px;}
+  .cor-tela .cor-overlay-owl{display:none;}
+  .cor-tela .cor-overlay-desc{font-size:13px;margin-bottom:8px;}
+  .cor-dica{margin-bottom:12px;}
+  .cor-rota-fim{margin:16px 0 6px;}
+  .cor-fim-stats{margin-bottom:12px;}
+}
+@media (prefers-reduced-motion:reduce){.cor-hud-mun.cor-baixa .cor-hud-munnum,.cor-hud-moedas.cor-pulo{animation:none;}}
 
 /* ── v6.2: botões extras (melhorias, inclinação), aviso curto, calibração e painel de melhorias ── */
-.cor-extras{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 12px;}
-.cor-extra-btn{background:rgba(255,255,255,.08);color:#e8edf5;border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;}
-.cor-extra-btn.cor-extra-on{background:rgba(124,240,160,.16);border-color:rgba(124,240,160,.5);color:#c9f7d8;}
 .cor-toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:9;background:rgba(8,10,12,.85);color:#fff;font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;pointer-events:none;max-width:90%;text-align:center;}
 .cor-tilt-cal{z-index:7;}
 .cor-tilt-vol{font-size:46px;color:#7CF0A0;margin:4px 0 14px;animation:cor-vol 1.4s ease-in-out infinite;}
 @keyframes cor-vol{0%,100%{transform:rotate(0deg);}50%{transform:rotate(35deg);}}
 .cor-melh{z-index:7;justify-content:flex-start;padding-top:18px;}
-.cor-melh-saldo{font-family:'Syne',sans-serif;font-weight:800;color:#ffd740;font-size:16px;margin:-2px 0 10px;}
+.cor-melh-saldo{font-family:'Saira Stencil One','Syne',sans-serif;font-weight:800;color:#ffd740;font-size:16px;margin:-2px 0 10px;}
 .cor-melh-lista{width:100%;max-width:380px;display:flex;flex-direction:column;gap:6px;margin-bottom:10px;}
 .cor-melh-item{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;text-align:left;}
 .cor-melh-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:12px;color:#9fb0c4;}
@@ -99,7 +204,7 @@
 .cor-melh-pips{display:flex;gap:4px;margin-top:2px;}
 .cor-melh-pip{width:14px;height:5px;border-radius:3px;background:rgba(255,255,255,.15);}
 .cor-melh-pip.on{background:#7CF0A0;}
-.cor-melh-btn{flex-shrink:0;background:#ffd24a;color:#1a1305;border:none;border-radius:10px;padding:8px 10px;font-weight:900;font-size:13px;cursor:pointer;font-family:inherit;}
+.cor-melh-btn{flex-shrink:0;background:#ffd24a;color:#1a1305;border:none;border-radius:10px;padding:8px 10px;font-weight:800;font-size:15px;cursor:pointer;font-family:'Saira Condensed',sans-serif;}
 .cor-melh-btn:disabled{opacity:.4;cursor:default;}
 .cor-melh-max{flex-shrink:0;font-size:12px;font-weight:800;color:#7CF0A0;}
 .cor-melh-sub{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#ffd24a;margin:4px 0 6px;}
@@ -107,12 +212,8 @@
 .cor-melh-arma{background:rgba(255,255,255,.06);color:#e8edf5;border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;}
 .cor-melh-arma.on{background:rgba(255,210,74,.18);border-color:#ffd24a;color:#ffe9a8;}
 .cor-melh-arma:disabled{opacity:.4;cursor:default;}
-@media (max-height:520px){
-  #jogo-corrida .cor-extras{margin-bottom:8px;}
-  #jogo-corrida .cor-extra-btn{padding:6px 12px;font-size:12px;}
-}
 
-.cor-creditos{font-size:11px;line-height:1.5;color:rgba(199,209,224,.55);max-width:300px;margin-top:14px;}
+.cor-creditos{font-size:11px;line-height:1.5;color:rgba(199,209,224,.45);margin-top:4px;}
 
 /* ── Foco do controle nos menus (fases/início, fim, pausa) — mesmo visual do .rt-foco do Ritmo ── */
 #jogo-corrida .cor-foco {

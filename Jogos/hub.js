@@ -1501,6 +1501,7 @@
     ],
     corrida: [
       '/Jogos/corrida.min.js', '/Jogos/corrida.css',
+      '/fonts/saira-stencil-400-latin.woff2', '/fonts/saira-condensed-600-latin.woff2', '/fonts/saira-condensed-800-latin.woff2',
       '/Jogos/assets/corrida/arma-v4.webp',
       '/Jogos/assets/corrida/cenario-floresta.webp',
       '/Jogos/assets/corrida/municao-v2.webp',

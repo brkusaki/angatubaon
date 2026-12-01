@@ -1152,30 +1152,71 @@
      localStorage.getItem A CADA FRAME (180 escritas de DOM por segundo).
      Em Android fraco isso sozinho já engasgava o loop. Agora os elementos
      ficam em cache e só escrevemos quando o valor realmente muda. */
-  var _corElDist = null, _corElMun = null, _corElRec = null, _corElMoe = null, _corElMunLbl = null;
-  var _corHudUlt = { d: -1, m: -1, r: -1, mo: -1, a: null };
+  var _corElDist = null, _corElMun = null, _corElMoe = null, _corElArma = null, _corElPips = null, _corElMunBox = null;
+  var _corElFeito = null, _corElRecTick = null, _corElZona = null;
+  var _corHudUlt = { d: -1, m: -1, r: -1, mo: -1, a: null, z: -1, cap: 0 };
+  // Rota até o Centro em 4 trechos iguais (um por zona); o último vai até
+  // COR_ROTA_FIM metros. Devolve 0..1 — usada no HUD e na tela de fim.
+  var COR_ROTA_FIM = 2400;
+  function _corRotaPos(d) {
+    var lim = [COR_ZONAS[0].ini, COR_ZONAS[1].ini, COR_ZONAS[2].ini, COR_ZONAS[3].ini, COR_ROTA_FIM];
+    for (var i = 0; i < 4; i++) if (d < lim[i + 1]) return (i + Math.max(0, d - lim[i]) / (lim[i + 1] - lim[i])) / 4;
+    return 1;
+  }
   function _corAtualizarHUD(forcar) {
     if (forcar || !_corElDist) {
       _corElDist = document.getElementById('cor-dist');
       _corElMun  = document.getElementById('cor-mun');
-      _corElRec  = document.getElementById('cor-recorde');
       _corElMoe  = document.getElementById('cor-moedas');
-      _corElMunLbl = _corElMun && _corElMun.parentNode ? _corElMun.parentNode.querySelector('.cor-hud-label') : null;
+      _corElArma = document.getElementById('cor-hud-arma');
+      _corElPips = document.getElementById('cor-hud-pips');
+      _corElMunBox = document.getElementById('cor-hud-mun');
+      _corElFeito = document.getElementById('cor-hud-feito');
+      _corElRecTick = document.getElementById('cor-hud-rec');
+      _corElZona = document.getElementById('cor-hud-zona');
     }
-    if (_corElMoe && (forcar || _corMoedasRun !== _corHudUlt.mo)) { _corElMoe.textContent = _corMoedasRun; _corHudUlt.mo = _corMoedasRun; }
+    if (_corElMoe && (forcar || _corMoedasRun !== _corHudUlt.mo)) {
+      _corElMoe.textContent = _corMoedasRun;
+      if (!forcar && _corMoedasRun > _corHudUlt.mo) {   // pulinho a cada moeda
+        var pai = _corElMoe.parentNode;
+        pai.classList.remove('cor-pulo'); void pai.offsetWidth; pai.classList.add('cor-pulo');
+      }
+      _corHudUlt.mo = _corMoedasRun;
+    }
     var dv = Math.floor(_corDist);
-    if (_corElDist && (forcar || dv !== _corHudUlt.d)) { _corElDist.textContent = dv + 'm'; _corHudUlt.d = dv; }
-    // Com arma especial, o quadro de munição mostra a dela (nome + tiros).
-    var munV = _corArma ? _corArmaMun : _corMun;
-    if (_corElMunLbl && (forcar || _corArma !== _corHudUlt.a)) {
-      _corElMunLbl.textContent = _corArma ? _COR_ARMAS[_corArma].nome : 'Munição';
-      if (_corElMun) _corElMun.style.color = _corArma ? _COR_ARMAS[_corArma].cor : '';
-      _corHudUlt.a = _corArma;
+    if (forcar || dv !== _corHudUlt.d) {
+      if (_corElDist) _corElDist.textContent = _corNumBr(dv);
+      if (_corElFeito) _corElFeito.style.transform = 'scaleX(' + _corRotaPos(dv).toFixed(4) + ')';
+      _corHudUlt.d = dv;
     }
-    if (_corElMun && (forcar || munV !== _corHudUlt.m)) { _corElMun.textContent = munV; _corHudUlt.m = munV; }
+    if (_corElZona && (forcar || _corZonaIdx !== _corHudUlt.z)) { _corElZona.textContent = COR_ZONAS[_corZonaIdx].nome; _corHudUlt.z = _corZonaIdx; }
     var rv = _corRec();
-    if (_corElRec && (forcar || rv !== _corHudUlt.r)) { _corElRec.textContent = rv + 'm'; _corHudUlt.r = rv; }
+    if (_corElRecTick && (forcar || rv !== _corHudUlt.r)) {
+      _corElRecTick.style.display = rv > 0 ? '' : 'none';
+      _corElRecTick.style.left = (_corRotaPos(rv) * 100).toFixed(2) + '%';
+      _corHudUlt.r = rv;
+    }
+    // Munição em cartuchos (até 12). Com arma especial, nome e cor dela.
+    var munV = _corArma ? _corArmaMun : _corMun;
+    if (forcar || _corArma !== _corHudUlt.a || munV !== _corHudUlt.m) {
+      if (forcar || _corArma !== _corHudUlt.a) {
+        if (_corElArma) { _corElArma.textContent = _corArma ? _COR_ARMAS[_corArma].nome : 'Munição'; _corElArma.style.color = _corArma ? _COR_ARMAS[_corArma].cor : ''; }
+        if (_corElPips) _corElPips.style.setProperty('--pip', _corArma ? _COR_ARMAS[_corArma].cor : '');
+        _corHudUlt.cap = 0;
+        _corHudUlt.a = _corArma;
+      }
+      _corHudUlt.cap = Math.max(_corHudUlt.cap, munV, _corArma ? 0 : _corMunInicial());
+      if (_corElMun) _corElMun.textContent = munV;
+      if (_corElPips) {
+        var tot = Math.min(12, _corHudUlt.cap), cheios = Math.min(munV, tot), h = '';
+        for (var i = 0; i < tot; i++) h += i < cheios ? '<i></i>' : '<i class="cor-vazio"></i>';
+        _corElPips.innerHTML = h;
+      }
+      if (_corElMunBox) _corElMunBox.classList.toggle('cor-baixa', munV <= 2);
+      _corHudUlt.m = munV;
+    }
   }
+
 
   /* ══════════════════════════════════════════════════════════════
      SPAWN
@@ -1763,7 +1804,7 @@
      DESENHO dos itens novos, da guardiã, do perigo e dos avisos
   ══════════════════════════════════════════════════════════════ */
   function _corRotulo(ctx, txt, x, y, px, cor) {
-    ctx.font = '800 ' + Math.round(px) + 'px Syne, sans-serif';
+    ctx.font = '800 ' + Math.round(px) + 'px "Saira Condensed", Syne, sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = Math.max(2, px * 0.22); ctx.strokeStyle = 'rgba(0,0,0,0.7)';
     ctx.strokeText(txt, x, y);
@@ -1849,7 +1890,7 @@
   function _corDrawAvisos(ctx, W, H) {
     if (_corGuardT > 0) {
       var bx = W * 0.03, by = H * 0.06, bw = W * 0.16, bh = Math.max(5, H * 0.016);
-      ctx.font = '800 ' + Math.round(H * 0.04) + 'px Syne, sans-serif'; ctx.textAlign = 'left';
+      ctx.font = '800 ' + Math.round(H * 0.04) + 'px "Saira Condensed", Syne, sans-serif'; ctx.textAlign = 'left';
       ctx.fillStyle = '#ffd24a'; ctx.fillText('Guardiã', bx, by - bh);
       ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(bx, by, bw, bh);
       ctx.fillStyle = '#ffd24a'; ctx.fillRect(bx, by, bw * Math.min(1, _corGuardT / _corGuardDur()), bh);
@@ -1860,19 +1901,19 @@
     var y = H * 0.2;
     ctx.save();
     ctx.globalAlpha = a;
-    var f1 = Math.round(H * 0.065), f2 = Math.round(H * 0.036);
-    ctx.font = '800 ' + f1 + 'px Syne, sans-serif';
+    var f1 = Math.round(H * 0.075), f2 = Math.round(H * 0.044);   // Saira Condensed (a mesma do HUD) é estreita: um pouco maior
+    ctx.font = '800 ' + f1 + 'px "Saira Condensed", Syne, sans-serif';
     var w1 = ctx.measureText(av.txt).width;
-    ctx.font = '600 ' + f2 + 'px sans-serif';
+    ctx.font = '600 ' + f2 + 'px "Saira Condensed", sans-serif';
     var w2 = av.sub ? ctx.measureText(av.sub).width : 0;
     var pw = Math.max(w1, w2) + H * 0.08, ph = f1 + (av.sub ? f2 * 1.5 : 0) + H * 0.04;
     ctx.fillStyle = 'rgba(8,10,12,0.62)';
     if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(W / 2 - pw / 2, y - f1, pw, ph, H * 0.025); ctx.fill(); }
     else ctx.fillRect(W / 2 - pw / 2, y - f1, pw, ph);
     ctx.textAlign = 'center';
-    ctx.font = '800 ' + f1 + 'px Syne, sans-serif'; ctx.fillStyle = av.cor;
+    ctx.font = '800 ' + f1 + 'px "Saira Condensed", Syne, sans-serif'; ctx.fillStyle = av.cor;
     ctx.fillText(av.txt, W / 2, y + f1 * 0.15);
-    if (av.sub) { ctx.font = '600 ' + f2 + 'px sans-serif'; ctx.fillStyle = '#e8edf5'; ctx.fillText(av.sub, W / 2, y + f1 * 0.15 + f2 * 1.35); }
+    if (av.sub) { ctx.font = '600 ' + f2 + 'px "Saira Condensed", sans-serif'; ctx.fillStyle = '#e8edf5'; ctx.fillText(av.sub, W / 2, y + f1 * 0.15 + f2 * 1.35); }
     ctx.restore();
   }
   function _corAvisosAtualizar(dt) {
@@ -3048,7 +3089,7 @@
 
     // "+1" das moedas pegas: por cima da arma (a moeda some atrás dela).
     if (_corMoedaFx.length) {
-      ctx.font = '800 ' + Math.round(H * 0.06) + 'px Syne, sans-serif';
+      ctx.font = '800 ' + Math.round(H * 0.06) + 'px "Saira Condensed", Syne, sans-serif';
       ctx.textAlign = 'center';
       for (i = 0; i < _corMoedaFx.length; i++) {
         var mf = _corMoedaFx[i], kf = mf.t / 0.6;
@@ -4138,20 +4179,34 @@
       }
     }
 
-    var owlEl = document.getElementById('cor-fim-owl');
+    // Tela de fim: onde a horda te pegou, a distância, a rota (com o X de
+    // onde você caiu e o risco do recorde) e os números da corrida.
+    var fimEl = document.getElementById('cor-fim');
     var titEl = document.getElementById('cor-fim-titulo');
     var ptsEl = document.getElementById('cor-fim-pontos');
     var msgEl = document.getElementById('cor-fim-msg');
-    var moedasEl = document.getElementById('cor-fim-moedas');
-    if (moedasEl) {
-      if (moedasGanhas > 0) { moedasEl.textContent = '+' + moedasGanhas + ' 🪙'; moedasEl.style.display = ''; }
-      else moedasEl.style.display = 'none';
+    var zona = COR_ZONAS[_corZonaIdx] || COR_ZONAS[0];
+    var prep = { floresta: 'na', sitio: 'no', estrada: 'na', centro: 'no' }[zona.id] || 'em';
+    if (fimEl) fimEl.classList.toggle('cor-recorde', recorde);
+    if (titEl) titEl.textContent = recorde ? 'Novo recorde! Você chegou ' + (prep === 'na' ? 'à ' : 'ao ') + zona.nome
+      : (doAgarrao ? 'A horda te pegou ' : 'Você bateu num obstáculo ') + prep + ' ' + zona.nome;
+    if (ptsEl) ptsEl.innerHTML = _corNumBr(score) + '<small>m</small>';
+    if (msgEl) msgEl.innerHTML = recorde ? (rec > 0 ? '<b>+' + _corNumBr(score - rec) + ' m</b> além do recorde anterior' : 'Seu primeiro recorde')
+      : (rec > 0 ? 'Faltaram <b>' + _corNumBr(rec - score) + ' m</b> pro seu recorde' : '');
+    var fFeito = document.getElementById('cor-fim-feito'), fRec = document.getElementById('cor-fim-rec'), fAqui = document.getElementById('cor-fim-aqui');
+    var pAqui = _corRotaPos(score);
+    if (fFeito) fFeito.style.transform = 'scaleX(' + pAqui.toFixed(4) + ')';
+    if (fAqui) fAqui.style.left = (pAqui * 100).toFixed(2) + '%';
+    if (fRec) { fRec.style.display = (!recorde && rec > 0) ? '' : 'none'; fRec.style.left = (_corRotaPos(rec) * 100).toFixed(2) + '%'; }
+    var nomes = fimEl ? fimEl.querySelectorAll('.cor-rota-nomes span') : [];
+    for (var ni = 0; ni < nomes.length; ni++) nomes[ni].classList.toggle('cor-chegou', ni <= _corZonaIdx);
+    var stEl = document.getElementById('cor-fim-stats');
+    if (stEl) {
+      var ab = _corRun ? _corRun.abates : 0, mm = Math.floor(segundos / 60), ss = segundos % 60;
+      stEl.innerHTML = '<span><b>' + ab + '</b>' + (ab === 1 ? 'zumbi abatido' : 'zumbis abatidos') + '</span>' +
+        '<span><b>' + mm + ':' + (ss < 10 ? '0' : '') + ss + '</b>de corrida</span>' +
+        (moedasGanhas > 0 ? '<span class="cor-st-moedas"><b>+' + moedasGanhas + '</b>moedas</span>' : '');
     }
-    if (owlEl) { owlEl.src = recorde ? '/webp/owl-celebrate-flying.webp' : '/webp/owl-surprised.webp'; owlEl.style.display = ''; }
-    if (titEl) titEl.textContent = recorde ? '🎉 Novo recorde!' : 'Fim da linha!';
-    if (ptsEl) ptsEl.textContent = score + ' metros';
-    if (msgEl) msgEl.textContent = recorde ? 'Você correu mais longe que nunca! 🦉'
-      : (rec > 0 ? 'Seu recorde: ' + rec + 'm. Bora de novo?' : 'Arraste pra desviar, toque pra atirar!');
     _corMostrarOverlay('fim');
     _corAtualizarHUD(true);
     if (recorde && window.AngatubaGames && window.AngatubaGames.efeitos) window.AngatubaGames.efeitos.confete('cor-fim', 90, _corOpcoesFx());
@@ -4424,7 +4479,8 @@
         '<button type="button" class="jpad-btn" data-jpad="padrao">Usar padrão</button>';
       el.querySelector('[data-jpad="cfg"]').addEventListener('click', function (ev) { ev.currentTarget.blur(); _corPadCalAbrir(); });
       el.querySelector('[data-jpad="padrao"]').addEventListener('click', function (ev) { ev.currentTarget.blur(); _corPadUsarPadrao(); });
-      cx.insertBefore(el, cx.querySelector('.cor-play'));
+      var ref = cx.querySelector('.cor-acoes');
+      if (ref) ref.parentNode.insertBefore(el, ref); else cx.appendChild(el);
     }
     el.style.display = pads.length ? '' : 'none';
     el.querySelector('[data-jpad="padrao"]').style.display = _corPadCfg ? '' : 'none';
@@ -4621,7 +4677,7 @@
     var tem = _corPadLista().length > 0;
     var el = document.getElementById('cor-pad');
     if (!el && tem) {
-      var hud = document.querySelector('#jogo-corrida .cor-hud');
+      var hud = document.querySelector('#jogo-corrida .cor-hud-topo');
       if (!hud) return;
       el = document.createElement('span');
       el.id = 'cor-pad';
@@ -4954,6 +5010,8 @@
     var fim = document.getElementById('cor-fim');
     if (ini) ini.style.display = (qual === 'inicio') ? '' : 'none';
     if (fim) fim.style.display = (qual === 'fim') ? '' : 'none';
+    var palco = document.getElementById('cor-palco');
+    if (palco) palco.classList.toggle('cor-jogando', !qual);   // o HUD só aparece correndo
   }
 
   /* Diagnóstico de assets. No console do celular/desktop:

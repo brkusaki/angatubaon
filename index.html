@@ -1430,11 +1430,11 @@
         <button type="button" class="jogo-voltar" onclick="_voltarAoMenu()"><i class="fa fa-chevron-left"></i> Voltar aos jogos</button>
         <div class="t48-card" id="t48-card">
           <div class="t48-hud">
+            <!-- As 11 fases da coruja (2 até 2048): acesas até a melhor peça. -->
             <div class="t48-hud-item t48-hud-objetivo">
-              <span class="t48-hud-label">Objetivo</span>
-              <span class="t48-hud-valor t48-hud-obj-txt">Chegue ao 2048!</span>
+              <span class="t48-hud-label">Evolução até o 2048</span>
+              <div class="t48-evo" id="t48-evo" aria-hidden="true"></div>
             </div>
-            <div class="t48-hud-item"><span class="t48-hud-label">Melhor peça</span><span class="t48-hud-valor" id="t48-objetivo-progresso">0/2048</span></div>
             <div class="t48-hud-item"><span class="t48-hud-label">Pontos</span><span class="t48-hud-valor" id="t48-pontos">0</span></div>
             <div class="t48-hud-item"><span class="t48-hud-label">Recorde</span><span class="t48-hud-valor" id="t48-recorde">0</span></div>
           </div>
@@ -1446,7 +1446,7 @@
             <!-- Tela inicial -->
             <div class="t48-overlay" id="t48-inicio">
               <img loading="lazy" src="/webp/owl-idea.webp" alt="" class="t48-overlay-owl" onerror="this.style.display='none'">
-              <div class="t48-overlay-titulo">🔢 2048 da Coruja</div>
+              <div class="t48-overlay-titulo">2048 da Coruja</div>
               <div class="t48-overlay-desc">Deslize (arraste) as peças pra juntar dois números iguais e formar peças cada vez maiores. Chegue ao 2048 antes que o tabuleiro lote!</div>
               <div class="t48-overlay-rec">Recorde: <span id="t48-recorde-inicio">0</span> pontos</div>
               <button type="button" class="t48-btn" onclick="_t48Comecar()">Jogar</button>
@@ -1454,15 +1454,20 @@
             </div>
 
             <!-- Tela de fim (chegou ao 2048 OU sem jogadas — conteúdo trocado por JS) -->
-            <div class="t48-overlay" id="t48-fim" style="display:none;">
-              <img src="" alt="" class="t48-overlay-owl" id="t48-fim-owl" onerror="this.style.display='none'">
+            <!-- Fim: até onde a coruja evoluiu (arte da melhor peça; a linha
+                 da evolução segue no placar, logo acima), os pontos e quanto
+                 faltou pro recorde. -->
+            <div class="t48-overlay t48-fim" id="t48-fim" style="display:none;">
               <div class="t48-overlay-titulo" id="t48-fim-titulo">Fim</div>
-              <div class="t48-overlay-desc" id="t48-fim-msg"></div>
-              <div class="t48-overlay-moedas" id="t48-fim-moedas" style="display:none; margin:-8px 0 14px; font-size:15px; font-weight:800; color:#ffd740;"></div>
-              <div class="rank-slot" id="t48-rank-slot" style="display:none;"></div>
+              <div class="t48-fim-peca"><img src="" alt="" id="t48-fim-owl" onerror="this.style.display='none'"><span id="t48-fim-peca-num"></span></div>
+              <div class="t48-fim-evo-txt" id="t48-fim-msg"></div>
+              <div class="t48-fim-pontos" id="t48-fim-pontos"></div>
+              <div class="t48-fim-rec" id="t48-fim-rec"></div>
+              <div class="t48-fim-stats" id="t48-fim-stats"></div>
               <button type="button" class="t48-btn" onclick="_t48Retry()">Tentar de novo</button>
               <button type="button" class="jogo-btn-skins" onclick="lojaJogoAbrir('2048')">🎨 Skins</button>
               <button type="button" class="t48-link" onclick="_voltarAoMenu()">Voltar aos jogos</button>
+              <div class="rank-slot" id="t48-rank-slot" style="display:none;"></div>
             </div>
           </div>
         </div>

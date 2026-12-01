@@ -51,6 +51,8 @@
   var _t48ProxId = 1;
   var _t48Pontos = 0;
   var _t48Melhor = 0;             // maior peça já formada NESTA partida (pra HUD/objetivo)
+  var _t48Jogadas = 0;            // jogadas válidas na partida (tela de fim)
+  var _t48EvoUlt = -1;            // última melhor peça desenhada na linha da evolução
   var _t48Rodando = false;
   var _t48Pausado = false;        // menu unificado do hub (ver _t48RegistrarMenu)
   var _t48InicioMs = 0;           // Date.now() no início da partida (segundos reais — P1-2)
@@ -364,6 +366,7 @@
   // (2048 pela 1ª vez — comemora mas não para o jogo) e derrota
   // (sem jogada válida — aí sim encerra a partida). ──────────────
   function _t48DepoisDaJogada() {
+    _t48Jogadas++;
     _t48Spawn();
     var maiorAtual = _t48MaiorPeca();
     if (maiorAtual > _t48Melhor) _t48Melhor = maiorAtual;
@@ -389,7 +392,22 @@
   function _t48AtualizarHud() {
     var pontosEl = document.getElementById('t48-pontos'); if (pontosEl) pontosEl.textContent = _t48Pontos;
     var recEl = document.getElementById('t48-recorde'); if (recEl) recEl.textContent = Math.max(_t48RecordeGet(), _t48Pontos);
-    var progEl = document.getElementById('t48-objetivo-progresso'); if (progEl) progEl.textContent = Math.min(_t48Melhor, 2048) + '/2048';
+    if (_t48Melhor !== _t48EvoUlt) { _t48EvoDesenhar('t48-evo', _t48Melhor); _t48EvoUlt = _t48Melhor; }
+  }
+  // Linha da evolução: as 11 artes (2 → 2048), coloridas até a melhor peça,
+  // a melhor com destaque, as que faltam em silhueta.
+  function _t48EvoDesenhar(id, melhor) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (!el.children.length) {
+      var h = '';
+      for (var v = 2; v <= 2048; v *= 2) h += '<img src="/Jogos/assets/2048/evo-' + v + '.webp" alt="" draggable="false" data-v="' + v + '">';
+      el.innerHTML = h;
+    }
+    for (var i = 0; i < el.children.length; i++) {
+      var im = el.children[i], vv = +im.getAttribute('data-v');
+      im.className = vv < melhor ? 't48-evo-feito' : (vv === melhor || (melhor > 2048 && vv === 2048) ? 't48-evo-agora' : '');
+    }
   }
 
   function _t48MostrarOverlay(nome) {
@@ -420,8 +438,10 @@
     _t48Animando = false;
     _t48Rodando = true;
     _t48InicioMs = Date.now(); _t48PausaTotalMs = 0; _t48PausaInicioMs = 0;
+    _t48Jogadas = 0;
     _t48Spawn();
     _t48Spawn();
+    _t48Melhor = _t48MaiorPeca();
     _t48AtualizarHud();
   }
 
@@ -435,15 +455,25 @@
     if (bateuRecorde) _t48RecordeSet(_t48Pontos);
     var recorde = _t48RecordeGet();
 
+    // Até onde a coruja evoluiu: arte da melhor peça e quantas fases
+    // faltaram pro 2048.
     var owl = document.getElementById('t48-fim-owl');
     var tit = document.getElementById('t48-fim-titulo');
     var msg = document.getElementById('t48-fim-msg');
-    if (owl) { owl.src = venceu ? '/Jogos/assets/2048/coruja-trofeu.webp' : '/webp/owl-angry.webp'; owl.style.display = ''; }
-    if (tit) tit.textContent = venceu ? 'Você chegou ao 2048! 🎉' : 'Sem jogadas! 😵';
-    if (msg) {
-      msg.textContent = 'Você fez ' + _t48Pontos + ' pontos' + (bateuRecorde ? ' — novo recorde!' : '') +
-        '. Melhor peça: ' + _t48Melhor + '. ' + (venceu ? 'Bora bater esse recorde de novo?' : 'Tenta de novo!');
-    }
+    var pv = Math.min(_t48Melhor, 4096) > 2048 ? 'super' : _t48Melhor;
+    if (owl) { owl.src = '/Jogos/assets/2048/evo-' + pv + '.webp'; owl.style.display = ''; }
+    var numPeca = document.getElementById('t48-fim-peca-num'); if (numPeca) numPeca.textContent = _t48Melhor;
+    if (tit) tit.textContent = venceu ? 'Chegou ao 2048!' : 'Sem jogadas!';
+    var faltam = _t48Melhor >= 2048 ? 0 : Math.round(Math.log(2048 / Math.max(2, _t48Melhor)) / Math.LN2);
+    if (msg) msg.innerHTML = 'Sua coruja chegou ao <b>' + _t48Melhor + '</b>' +
+      (faltam ? ' · ' + (faltam === 1 ? 'faltou <b>1 fase</b>' : 'faltaram <b>' + faltam + ' fases</b>') + ' pro 2048' : '');
+    var fimEl = document.getElementById('t48-fim'); if (fimEl) fimEl.classList.toggle('t48-fim-recorde', bateuRecorde);
+    var ptsEl = document.getElementById('t48-fim-pontos');
+    if (ptsEl) ptsEl.innerHTML = _t48Pontos + '<small>pontos</small>';
+    var recTxt = document.getElementById('t48-fim-rec');
+    if (recTxt) recTxt.innerHTML = bateuRecorde ? (recordeAnterior > 0 ? 'Novo recorde! <b>+' + (_t48Pontos - recordeAnterior) + '</b>' : 'Seu primeiro recorde!')
+      : (recordeAnterior > 0 ? 'Faltaram <b>' + (recordeAnterior - _t48Pontos) + '</b> pro recorde' : '');
+    var stEl = document.getElementById('t48-fim-stats');
     var recEl = document.getElementById('t48-recorde'); if (recEl) recEl.textContent = recorde;
 
     _t48MostrarOverlay('fim');
@@ -461,11 +491,10 @@
         var segundos = Math.max(0, Math.round((Date.now() - _t48InicioMs - _t48PausaTotalMs) / 1000));
         window.AngatubaGames.statsRegistrarPartida('2048', { segundos: segundos, score: _t48Pontos });
       }
-      var moedasEl = document.getElementById('t48-fim-moedas');
-      if (moedasEl) {
-        if (moedasGanhas > 0) { moedasEl.textContent = '+' + moedasGanhas + ' 🪙'; moedasEl.style.display = ''; }
-        else moedasEl.style.display = 'none';
-      }
+      var seg = Math.max(0, Math.round((Date.now() - _t48InicioMs - _t48PausaTotalMs) / 1000));
+      if (stEl) stEl.innerHTML = '<span><b>' + _t48Jogadas + '</b> jogadas</span>' +
+        '<span><b>' + Math.floor(seg / 60) + ':' + ('0' + seg % 60).slice(-2) + '</b> de jogo</span>' +
+        (moedasGanhas > 0 ? '<span class="t48-st-moedas"><b>+' + moedasGanhas + '</b> moedas</span>' : '');
 
       window.AngatubaGames.rankFimDeJogo('2048', 't48-rank-slot', _t48Pontos);
     }

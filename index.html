@@ -1049,8 +1049,12 @@
               <img src="" alt="" class="rl-overlay-owl" id="rl-fim-owl" onerror="this.style.display='none'">
               <div class="rl-overlay-titulo" id="rl-fim-titulo">Fim!</div>
               <div class="rl-overlay-desc" id="rl-fim-msg"></div>
-              <div class="rank-slot" id="rl-rank-slot" style="display:none;"></div>
+              <!-- Os 20 raios da partida: acesos nos acertos, o vermelho é onde parou -->
+              <div class="rl-fim-raios" id="rl-fim-raios" aria-hidden="true"></div>
+              <!-- A pergunta que encerrou, com a resposta certa -->
+              <div class="rl-fim-pegou" id="rl-fim-pegou"></div>
               <button type="button" class="rl-play" onclick="_rlComecar()">Jogar de novo</button>
+              <div class="rank-slot" id="rl-rank-slot" style="display:none;"></div>
             </div>
           </div>
         </div>

@@ -5842,6 +5842,22 @@ body.light-mode .rc-evento-chip { color: #b45309; }
 }
 .rl-play:active { transform: scale(0.96); box-shadow: 0 3px 10px rgba(234,179,8,0.4); }
 .rl-play:hover { filter: brightness(1.08); }
+/* Fim do Relâmpago: os raios da partida e a pergunta que encerrou */
+.rl-overlay-desc b { color: #fbbf24; }
+.rl-fim-raios { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 300px; margin-top: 4px; }
+.rl-fim-raios i { font-style: normal; font-size: 16px; line-height: 1; filter: grayscale(1) opacity(.25); }
+.rl-fim-raios i.rl-raio-ok { filter: drop-shadow(0 0 4px rgba(250,204,21,.7)); }
+.rl-fim-raios i.rl-raio-parou { filter: hue-rotate(-50deg) saturate(2) drop-shadow(0 0 5px rgba(239,68,68,.9)); }
+.rl-fim-pegou {
+  width: 100%; max-width: 320px; margin-top: 8px; padding: 12px 14px; border-radius: 14px; text-align: left;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
+}
+.rl-fim-pegou:empty { display: none; }
+.rl-fim-pegou > span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.rl-fim-pegou p { margin: 6px 0 10px; font-size: 14px; line-height: 1.4; color: var(--text); font-weight: 600; }
+.rl-fim-resp { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(74,222,128,.12); border: 1px solid rgba(74,222,128,.5); }
+.rl-fim-resp em { font-style: normal; flex-shrink: 0; width: 24px; height: 24px; border-radius: 7px; display: flex; align-items: center; justify-content: center; background: #4ade80; color: #052e16; font-family: var(--font-h); font-weight: 800; font-size: 13px; }
+.rl-fim-resp b { font-size: 13.5px; color: var(--text); font-weight: 600; }
 
 /* ═════ "Quanto você conhece de..." (quiz temático, sem timer) ══
    Reaproveita as classes .quiz-coruja/.quiz-inner/.quiz-head/.quiz-pergunta/

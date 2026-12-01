@@ -241,6 +241,8 @@
   var _rlPontos = 0, _rlAcertos = 0;
   var _rlTravado = false;
   var _rlTimerBarra = null, _rlTimerFim = null, _rlInicioPergunta = 0;
+  var _rlTempoSoma = 0;   // ms somados das respostas certas (média na tela de fim)
+  var _rlParou = null;    // { pergunta, escolha } — a que encerrou (escolha null = tempo)
 
   function _rlRecordeGet() {
     try { return Number(localStorage.getItem('angatuba_relampago_rec')) || 0; } catch(e) { return 0; }
@@ -298,6 +300,7 @@
     _rlLimparTimers();
     _rlFila = _rlEmbaralhar(_quizBancoCompleto).slice(0, _RL_MAX);
     _rlIdx = 0; _rlPontos = 0; _rlAcertos = 0; _rlTravado = false;
+    _rlTempoSoma = 0; _rlParou = null;
     var pEl = document.getElementById('rl-pontos'); if (pEl) pEl.textContent = '0';
     var aEl = document.getElementById('rl-acertos'); if (aEl) aEl.textContent = '0';
     var recEl = document.getElementById('rl-recorde'); if (recEl) { recEl.textContent = _rlRecordeGet(); recEl.classList.remove('rl-recorde-novo'); }
@@ -371,6 +374,7 @@
       var passou = Date.now() - _rlInicioPergunta;
       var restante = Math.max(0, 1 - passou / _RL_TEMPO);
       var ganho = 100 + Math.round(restante * 100);
+      _rlTempoSoma += passou;
       _rlPontos += ganho;
       _rlAcertos++;
       var pEl = document.getElementById('rl-pontos'); if (pEl) pEl.textContent = _rlPontos;
@@ -379,6 +383,7 @@
       if (navigator.vibrate) { try { navigator.vibrate(30); } catch(e) {} }
       setTimeout(function(){ _rlIdx++; _rlRenderPergunta(); }, 700);
     } else {
+      _rlParou = { pergunta: pergunta, escolha: escolha };
       AngatubaGames.som.erro();
       if (navigator.vibrate) { try { navigator.vibrate(150); } catch(e) {} }
       setTimeout(function(){ _rlFim(false); }, 900);
@@ -388,6 +393,7 @@
   // Chamado no timeout (sem resposta): revela a certa e encerra.
   function _rlRevelarErro() {
     var pergunta = _rlFila[_rlIdx];
+    _rlParou = { pergunta: pergunta, escolha: null };
     var opcoesEl = document.getElementById('rl-opcoes');
     var botoes = opcoesEl ? opcoesEl.querySelectorAll('.rl-opt') : [];
     var letras = ['A','B','C'];
@@ -414,11 +420,32 @@
     var fimTit = document.getElementById('rl-fim-titulo');
     var fimMsg = document.getElementById('rl-fim-msg');
     if (fimOwl) { fimOwl.src = bateu ? '/webp/owl-celebrate-pro.webp' : '/webp/owl-thumbsup.webp'; fimOwl.style.display = ''; }
-    if (fimTit) fimTit.textContent = bateu ? 'Novo recorde! 🏆' : (venceuBanco ? 'Você zerou o banco! 🎓' : 'Fim de jogo ⚡');
+    if (fimTit) fimTit.textContent = bateu ? 'Novo recorde!' : (venceuBanco ? 'Zerou as ' + _RL_MAX + ' perguntas!' : _rlPontos + ' pontos');
     if (fimMsg) {
-      var base = _rlAcertos + (_rlAcertos === 1 ? ' acerto' : ' acertos') + ' • ' + _rlPontos + ' pontos';
-      if (bateu) fimMsg.textContent = base + '. Melhor marca!';
-      else fimMsg.textContent = base + '.';
+      var media = _rlAcertos ? (_rlTempoSoma / _rlAcertos / 1000).toFixed(1).replace('.', ',') : '';
+      fimMsg.innerHTML = '<b>' + _rlAcertos + '</b> ' + (_rlAcertos === 1 ? 'acerto' : 'acertos') +
+        (media ? ' · média de <b>' + media + ' s</b> por resposta' : '') +
+        (bateu ? '' : (rec > 0 ? '<br>Recorde: ' + rec + ' pontos' : ''));
+    }
+    // Os raios da partida: um por pergunta possível, acesos até onde foi.
+    var raios = document.getElementById('rl-fim-raios');
+    if (raios) {
+      var hr = '';
+      for (var ri = 0; ri < _rlFila.length; ri++) hr += '<i class="' + (ri < _rlAcertos ? 'rl-raio-ok' : (ri === _rlAcertos && !venceuBanco ? 'rl-raio-parou' : '')) + '">⚡</i>';
+      raios.innerHTML = hr;
+    }
+    // A pergunta que encerrou: o enunciado e a resposta certa (e a escolhida).
+    var pegou = document.getElementById('rl-fim-pegou');
+    if (pegou) {
+      var pp = _rlParou && _rlParou.pergunta, idxL = { A: 0, B: 1, C: 2 };
+      if (pp && !venceuBanco) {
+        var certaTxt = pp.opcoes[idxL[pp.correta]];
+        pegou.innerHTML = '<span>' + (_rlParou.escolha ? 'A pergunta que te pegou' : 'O tempo acabou nesta') + '</span>' +
+          '<p></p><div class="rl-fim-resp"><em>' + pp.correta + '</em><b></b></div>';
+        pegou.querySelector('p').textContent = pp.pergunta;
+        pegou.querySelector('.rl-fim-resp b').textContent = certaTxt;
+        pegou.style.display = '';
+      } else { pegou.innerHTML = ''; pegou.style.display = 'none'; }
     }
     if (bateu && recEl) recEl.classList.add('rl-recorde-novo');
     if (fim) fim.style.display = 'flex';

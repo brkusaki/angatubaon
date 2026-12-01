@@ -352,11 +352,27 @@
   background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.16);
 }
 .bb-chip b { font-family: var(--font-h); font-size: 14px; color: #fff; }
-.bb-overlay-moedas {
-  margin: 4px 0 8px !important; padding: 5px 16px; border-radius: 999px;
-  background: rgba(255,215,64,.15); border: 1px solid rgba(255,215,64,.5);
-  box-shadow: 0 0 14px rgba(255,215,64,.25);
-}
+.bb-chip-moedas { background: rgba(255,215,64,.15); border-color: rgba(255,215,64,.5); }
+.bb-chip-moedas b { color: #ffd740; }
+/* Fim: destaque (peças que não couberam / melhor jogada) */
+.bb-fim-destaque { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 2px 0 4px; }
+.bb-fim-destaque:empty { display: none; }
+.bb-fim-destaque > span { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.66); text-transform: uppercase; letter-spacing: .04em; }
+.bb-fim-destaque > b { font-family: var(--font-h); font-size: 19px; color: #fde68a; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.bb-fim-pecas { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 12px 18px; border-radius: 16px; background: rgba(0,0,0,.3); border: 1px dashed rgba(251,113,133,.55); }
+.bb-fim-pecas .bb-peca-mini { animation: none; filter: drop-shadow(0 3px 3px rgba(0,0,0,.45)) saturate(.85); }
+/* Fim: objetivo com a barra (perdeu) ou o da próxima fase (venceu) */
+.bb-fim-obj { width: 100%; max-width: 300px; padding: 12px 14px; border-radius: 16px; text-align: left; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.16); }
+.bb-fim-obj:empty { display: none; }
+.bb-fim-obj-txt { font-size: 14px; font-weight: 700; color: #fff; }
+.bb-fim-obj-barra { position: relative; height: 18px; margin-top: 10px; border-radius: 9px; background: rgba(255,255,255,.12); overflow: hidden; }
+.bb-fim-obj-barra i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: linear-gradient(90deg, #22d3ee, #6366f1); }
+.bb-fim-obj-barra small { position: relative; display: block; text-align: center; font-family: var(--font-h); font-weight: 800; font-size: 11.5px; line-height: 18px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.bb-fim-falta { margin-top: 8px; font-size: 13.5px; color: rgba(255,255,255,.8); text-align: center; }
+.bb-fim-falta b { color: #67e8f9; }
+.bb-fim-prox { display: flex; flex-direction: column; gap: 3px; text-align: center; }
+.bb-fim-prox span { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.66); text-transform: uppercase; letter-spacing: .04em; }
+.bb-fim-prox b { font-size: 14.5px; color: #fff; }
 
 .bb-btn {
   position: relative; overflow: hidden;

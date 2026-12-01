@@ -1352,7 +1352,7 @@
             <!-- Tela inicial -->
             <div class="bb-overlay" id="bb-inicio">
               <img loading="lazy" src="/webp/owl-idea.webp" alt="" class="bb-overlay-owl" onerror="this.style.display='none'">
-              <div class="bb-overlay-titulo">🧱 Blocos da Coruja</div>
+              <div class="bb-overlay-titulo">Blocos da Coruja</div>
               <div class="bb-overlay-desc">Encaixe as peças na grade e complete linhas ou colunas pra pontuar. Cumpra o objetivo antes que o espaço acabe!</div>
               <div class="bb-overlay-fase">Fase <b id="bb-fase-inicio">1</b></div>
               <div class="bb-overlay-rec">Recorde: fase <span id="bb-recorde-inicio">0</span></div>
@@ -1364,12 +1364,15 @@
             <div class="bb-overlay" id="bb-fim" style="display:none;">
               <img src="" alt="" class="bb-overlay-owl" id="bb-fim-owl" onerror="this.style.display='none'">
               <div class="bb-overlay-titulo" id="bb-fim-titulo">Fim</div>
-              <div class="bb-overlay-desc" id="bb-fim-msg"></div>
-              <div class="bb-overlay-moedas" id="bb-fim-moedas" style="display:none; margin:-8px 0 14px; font-size:15px; font-weight:800; color:#ffd740;"></div>
-              <div class="rank-slot" id="bb-rank-slot" style="display:none;"></div>
+              <!-- Perdeu: as peças que não couberam. Venceu: a melhor jogada. -->
+              <div class="bb-fim-destaque" id="bb-fim-destaque"></div>
+              <!-- Objetivo com a barra (perdeu) ou o da próxima fase (venceu). -->
+              <div class="bb-fim-obj" id="bb-fim-obj"></div>
+              <div class="bb-fim-stats" id="bb-fim-stats"></div>
               <button type="button" class="bb-btn" id="bb-fim-btn" onclick="_bbBotaoPrincipal()">Continuar</button>
               <button type="button" class="jogo-btn-skins" onclick="lojaJogoAbrir('blocos')">🎨 Skins</button>
               <button type="button" class="bb-link" onclick="_voltarAoMenu()">Voltar aos jogos</button>
+              <div class="rank-slot" id="bb-rank-slot" style="display:none;"></div>
             </div>
           </div>
         </div>

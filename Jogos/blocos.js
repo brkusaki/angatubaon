@@ -143,6 +143,7 @@
   var _bbPontosFase = 0;
   var _bbLinhasFase = 0;
   var _bbRodadasFase = 0;
+  var _bbMelhorJogada = 0;        // mais linhas/colunas limpas numa peça só (tela de fim)
   var _bbTray = [null, null, null];
   var _bbRng = null;
   var _bbRodando = false;
@@ -582,6 +583,7 @@
     var s = _som();
     if (qtdLimpas > 0) {
       _bbLinhasFase += qtdLimpas;
+      if (qtdLimpas > _bbMelhorJogada) _bbMelhorJogada = qtdLimpas;
       _bbPontosFase += qtdLimpas * qtdLimpas * 10;
       if (s) { if (s.tocar) s.tocar(qtdLimpas >= 2 ? 'blocos-linha-dupla' : 'blocos-linha', function () { s.combo(qtdLimpas); }, 0.8); else s.combo(qtdLimpas); }
       if (navigator.vibrate) { try { navigator.vibrate(qtdLimpas >= 2 ? [20, 30, 20] : 15); } catch (e) {} }
@@ -650,7 +652,7 @@
     var cfg = _bbConfigFase(_bbFaseAtual);
     _bbAplicarTema(_bbFaseAtual);
     _bbObjetivo = { tipo: cfg.tipo, meta: cfg.meta };
-    _bbPontosFase = 0; _bbLinhasFase = 0; _bbRodadasFase = 0;
+    _bbPontosFase = 0; _bbLinhasFase = 0; _bbRodadasFase = 0; _bbMelhorJogada = 0;
     _bbRng = _bbMulberry32(1000 + _bbFaseAtual * 97);
     _bbInicioFaseMs = Date.now();
     _bbGrid = new Array(_BB_TAM * _BB_TAM).fill(0);
@@ -697,19 +699,47 @@
 
     var owl = document.getElementById('bb-fim-owl');
     var tit = document.getElementById('bb-fim-titulo');
-    var msg = document.getElementById('bb-fim-msg');
     var btn = document.getElementById('bb-fim-btn');
     if (owl) { owl.src = venceu ? _BB_OWL.vitoria : _BB_OWL.triste; owl.style.display = ''; }
-    if (tit) tit.textContent = venceu ? ('Fase ' + _bbFaseAtual + ' concluída! 🎉') : 'Não coube mais!';
-    if (msg) {
-      msg.textContent = venceu
-        ? 'Mandou bem! Bora pra próxima?'
-        : ('Faltou pouco: ' + _bbObjetivoProgresso() + ' do objetivo. Tenta de novo!');
+    if (tit) tit.textContent = venceu ? ('Fase ' + _bbFaseAtual + ' concluída!') : 'Não coube mais!';
+    // Destaque: perdeu → as peças da bandeja que não acharam lugar (as
+    // mesmas miniaturas da bandeja); venceu → a melhor jogada da fase.
+    var dest = document.getElementById('bb-fim-destaque');
+    if (dest) {
+      dest.innerHTML = '';
+      if (!venceu && _bbTrayEls) {
+        var caixa = document.createElement('div'); caixa.className = 'bb-fim-pecas';
+        _bbTrayEls.forEach(function (sl) { var m = sl.querySelector('.bb-peca-mini'); if (m) caixa.appendChild(m.cloneNode(true)); });
+        if (caixa.children.length) {
+          dest.innerHTML = '<span>' + (caixa.children.length === 1 ? 'Esta peça não coube' : 'Estas peças não couberam') + '</span>';
+          dest.appendChild(caixa);
+        }
+      } else if (venceu && _bbMelhorJogada >= 2) {
+        dest.innerHTML = '<span>Melhor jogada</span><b>' + _bbMelhorJogada + ' linhas de uma vez</b>';
+      }
+    }
+    // Objetivo: perdeu → a barra parada onde ficou e quanto faltou;
+    // venceu → o que a próxima fase pede.
+    var obj = document.getElementById('bb-fim-obj');
+    if (obj) {
+      if (venceu) {
+        obj.className = 'bb-fim-obj bb-fim-prox';
+        obj.innerHTML = '<span>Próxima: fase ' + (_bbFaseAtual + 1) + '</span><b>' + _bbResumoFase(_bbFaseAtual + 1).replace('🎯 ', '').replace(/^./, function (c) { return c.toUpperCase(); }) + '</b>';
+      } else {
+        var feito = _bbObjetivo.tipo === 'pontos' ? _bbPontosFase : (_bbObjetivo.tipo === 'linhas' ? _bbLinhasFase : _bbRodadasFase);
+        var falta = Math.max(0, _bbObjetivo.meta - feito);
+        var unid = _bbObjetivo.tipo === 'pontos' ? (falta === 1 ? 'ponto' : 'pontos')
+          : (_bbObjetivo.tipo === 'linhas' ? (falta === 1 ? 'linha' : 'linhas') : (falta === 1 ? 'rodada' : 'rodadas'));
+        obj.className = 'bb-fim-obj';
+        obj.innerHTML = '<div class="bb-fim-obj-txt">🎯 ' + _bbObjetivoTexto() + '</div>' +
+          '<div class="bb-fim-obj-barra"><i style="width:' + (_bbObjetivoFracao() * 100).toFixed(1) + '%"></i><small>' + _bbObjetivoProgresso() + '</small></div>' +
+          '<div class="bb-fim-falta">Faltaram <b>' + falta + ' ' + unid + '</b></div>';
+      }
     }
     var stats = document.getElementById('bb-fim-stats');
     if (stats) {
-      stats.innerHTML = '<span class="bb-chip"><b>' + _bbPontosFase + '</b> pontos</span>' +
-        '<span class="bb-chip"><b>' + _bbLinhasFase + '</b> ' + (_bbLinhasFase === 1 ? 'linha limpa' : 'linhas limpas') + '</span>';
+      stats.innerHTML = (venceu || _bbObjetivo.tipo !== 'pontos' ? '<span class="bb-chip"><b>' + _bbPontosFase + '</b> pontos</span>' : '') +
+        (venceu || _bbObjetivo.tipo !== 'linhas' ? '<span class="bb-chip"><b>' + _bbLinhasFase + '</b> ' + (_bbLinhasFase === 1 ? 'linha limpa' : 'linhas limpas') + '</span>' : '');
     }
     var fimEl = document.getElementById('bb-fim');
     if (fimEl) fimEl.classList.toggle('bb-fim-venceu', !!venceu);
@@ -743,11 +773,7 @@
       if (typeof window.AngatubaGames.statsRegistrarPartida === 'function') {
         window.AngatubaGames.statsRegistrarPartida('blocos', { segundos: segundos, score: recorde });
       }
-      var moedasEl = document.getElementById('bb-fim-moedas');
-      if (moedasEl) {
-        if (moedasGanhas > 0) { moedasEl.textContent = '+' + moedasGanhas + ' 🪙'; moedasEl.style.display = ''; }
-        else moedasEl.style.display = 'none';
-      }
+      if (moedasGanhas > 0 && stats) stats.insertAdjacentHTML('beforeend', '<span class="bb-chip bb-chip-moedas"><b>+' + moedasGanhas + '</b> moedas</span>');
     }
   }
 
@@ -798,8 +824,6 @@
     arena.appendChild(fx);
     var faseIni = document.querySelector('#bb-inicio .bb-overlay-fase');
     if (faseIni && faseIni.parentNode) faseIni.parentNode.insertBefore(novo('div', 'bb-overlay-obj', 'bb-inicio-obj'), faseIni.nextSibling);
-    var moedas = document.getElementById('bb-fim-moedas');
-    if (moedas && moedas.parentNode) moedas.parentNode.insertBefore(novo('div', 'bb-fim-stats', 'bb-fim-stats'), moedas);
     var owlIni = document.querySelector('#bb-inicio .bb-overlay-owl');
     if (owlIni) { owlIni.removeAttribute('loading'); owlIni.src = _BB_OWL.ola; }
   }

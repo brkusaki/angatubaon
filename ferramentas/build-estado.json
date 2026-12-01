@@ -1,5 +1,5 @@
 {
- "versaoSW": 636,
+ "versaoSW": 637,
  "hashes": {
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
@@ -49,8 +49,8 @@
   "Jogos/puff.js": "620adef30cd9ffa4",
   "Jogos/ritmo.css": "ae541ef99d491dfb",
   "Jogos/ritmo.js": "fcd8d756f98f3b0b",
-  "Jogos/sequencia.css": "fc7743429df94134",
-  "Jogos/sequencia.js": "ac20a999e4bb4662",
+  "Jogos/sequencia.css": "18aa79e03f5bcc36",
+  "Jogos/sequencia.js": "ff6538dcd908fcbd",
   "Jogos/sinalbranco.css": "a052ee3cb8494488",
   "Jogos/sinalbranco.js": "33f21e2b85c3f45a",
   "Jogos/speedtap.css": "6d76aa2c45c1ce26",
@@ -66,7 +66,7 @@
   "admin.html": "6773cc5bbc4011ac",
   "app.js": "5222dc147cb089c2",
   "fonts/icones/icones.css": "1c017e6046dd1862",
-  "index.html": "b38870b5725b47b4",
+  "index.html": "cb9460f481baefc0",
   "lojista.js": "42af4985434e866b",
   "offline.html": "b710016856bc3225",
   "privacidade.html": "be26a48acd997c2c",

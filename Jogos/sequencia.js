@@ -229,11 +229,11 @@
       }
     } else {
       // errou: fim de jogo
-      _sqErrou();
+      _sqErrou(idx);
     }
   }
 
-  function _sqErrou() {
+  function _sqErrou(tocou) {
     _sqMenuPartida(false);
     _sqAceitando = false;
     _sqTocando = false;
@@ -297,15 +297,34 @@
       fimOwl.src = bateu ? '/webp/owl-celebrate-pro.webp' : '/webp/owl-thumbsup.webp';
       fimOwl.style.display = '';
     }
-    if (fimTit) fimTit.textContent = bateu ? 'Novo recorde! 🏆' : 'Ops! Errou 🦉';
-    if (fimMsg) {
-      if (alcancado <= 0) fimMsg.textContent = 'Você chegou na rodada 1. Bora tentar de novo!';
-      else fimMsg.textContent = 'Você memorizou ' + alcancado + (alcancado === 1 ? ' rodada' : ' rodadas') + '!' + (bateu ? ' Melhor marca!' : '');
+    if (fimTit) fimTit.textContent = bateu ? 'Novo recorde!' : (alcancado === 1 ? '1 sequência certa' : alcancado + ' sequências certas');
+    if (fimMsg) fimMsg.innerHTML = bateu ? (rec > 0 ? '<b>+' + (alcancado - rec) + '</b> acima do recorde de ' + rec : 'Seu primeiro recorde')
+      : (rec > 0 ? 'Faltaram <b>' + (rec - alcancado) + '</b> pro recorde de ' + rec : '');
+    // A sequência da rodada em que errou: os passos já acertados, o passo
+    // do erro com a coruja certa (e a que foi tocada) e os que faltavam.
+    var seqEl = document.getElementById('sq-fim-seq');
+    if (seqEl) {
+      var btns = _sqBotoes(), h = '';
+      var bola = function (i, cls) {
+        var b = btns[i], cor = b ? getComputedStyle(b).getPropertyValue('--sqc').trim() : '';
+        var im = b ? b.querySelector('.sq-img-cor') : null;
+        var src = (im && im.style.display !== 'none' && !(document.getElementById('sq-grade') || {}).classList.contains('sq-com-paleta')) ? im.getAttribute('src') : '/webp/owl-portrait.webp';
+        return '<i class="' + cls + '" style="--c:' + (cor || '#a855f7') + '"><img src="' + src + '" alt=""></i>';
+      };
+      for (var k = 0; k < _sqSeq.length; k++) {
+        if (k < _sqPasso) h += bola(_sqSeq[k], 'sq-ok');
+        else if (k === _sqPasso && tocou != null) h += '<span class="sq-erro-passo">' + bola(_sqSeq[k], 'sq-certa') + bola(tocou, 'sq-tocou') + '</span>';
+        else h += bola(_sqSeq[k], 'sq-faltou');
+      }
+      seqEl.innerHTML = tocou != null && _sqSeq.length
+        ? '<div class="sq-fim-seq-tit">Rodada ' + _sqRodada + ' · errou no passo ' + (_sqPasso + 1) + ' de ' + _sqSeq.length + '</div><div class="sq-fim-seq-fila">' + h + '</div>'
+        : '';
     }
-    var fimMoedas = document.getElementById('sq-fim-moedas');
-    if (fimMoedas) {
-      if (moedasGanhas > 0) { fimMoedas.textContent = '+' + moedasGanhas + ' 🪙'; fimMoedas.style.display = ''; }
-      else fimMoedas.style.display = 'none';
+    var stEl = document.getElementById('sq-fim-stats');
+    if (stEl) {
+      var segF = Math.max(0, Math.round((Date.now() - _sqInicioMs - _sqPausaTotalMs) / 1000));
+      stEl.innerHTML = '<span><b>' + Math.floor(segF / 60) + ':' + ('0' + segF % 60).slice(-2) + '</b> de jogo</span>' +
+        (moedasGanhas > 0 ? '<span class="sq-st-moedas"><b>+' + moedasGanhas + '</b> moedas</span>' : '');
     }
     var st = document.getElementById('sq-status');
     if (st) st.textContent = 'Fim de jogo';

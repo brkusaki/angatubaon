@@ -1,5 +1,5 @@
 {
- "versaoSW": 627,
+ "versaoSW": 628,
  "hashes": {
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
@@ -19,8 +19,8 @@
   "Jogos/caca-folclore/index.html": "009938858db1b324",
   "Jogos/cacafolclore.css": "2a0ed7107612f280",
   "Jogos/cacafolclore.js": "207839d4811d35ec",
-  "Jogos/corrida.css": "2ca54eacf6e853e7",
-  "Jogos/corrida.js": "144471077b6da745",
+  "Jogos/corrida.css": "5daa634e277f2749",
+  "Jogos/corrida.js": "26d8560b1fd22191",
   "Jogos/corujinha.css": "910a442c95e78e6a",
   "Jogos/corujinha.js": "07500b1fc3c39728",
   "Jogos/doces.css": "e97b66c05f13d093",
@@ -65,7 +65,7 @@
   "Jogos/voo.js": "95c4d76666520ced",
   "admin.html": "6773cc5bbc4011ac",
   "app.js": "5222dc147cb089c2",
-  "fonts/icones/icones.css": "6911159a5458b68c",
+  "fonts/icones/icones.css": "1c017e6046dd1862",
   "index.html": "48d5b25bba643ecb",
   "lojista.js": "42af4985434e866b",
   "offline.html": "b710016856bc3225",

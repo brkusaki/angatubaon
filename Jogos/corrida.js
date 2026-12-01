@@ -1056,6 +1056,7 @@
   // Projeção pseudo-3D em 1a pessoa. z:0(perto)..1(longe); faixa:-1..1.
   // Devolve o ponto onde a entidade TOCA O CHÃO (x,y) e a escala s.
   function _corProj(z, faixa) {
+    if (_cor3Ativo()) return _cor3Proj(z, faixa);   // gráfico 3D: a projeção é a da câmera 3D
     var W = _corW, H = _corH;
     var zc = _corClamp(z, 0, _COR_Z_FAR) / _COR_Z_FAR;
     // Head-bob empurra o horizonte pra baixo quando a câmera "sobe" no
@@ -1106,6 +1107,7 @@
     _corCanvas.height = Math.round(cssH * _corDpr);
     _corW = cssW; _corH = cssH;
     if (_corCtx) _corCtx.setTransform(_corDpr, 0, 0, _corDpr, 0, 0);
+    _cor3Dimensionar();
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -2087,11 +2089,11 @@
     inclinar: 'Gire o celular pra desviar, toque pra atirar.'
   };
   var _corOpc = (function () {
-    var o = { lados: false, auto: false, sens: 1, musica: true, vibrar: true, leve: false, leveManual: false };
+    var o = { lados: false, auto: false, sens: 1, musica: true, vibrar: true, leve: false, leveManual: false, g3d: false };
     try {
       var d = JSON.parse(localStorage.getItem(COR_OPC_KEY) || 'null');
       if (d && typeof d === 'object') {
-        o.lados = !!d.lados; o.auto = !!d.auto; o.leve = !!d.leve; o.leveManual = !!d.leveManual;
+        o.lados = !!d.lados; o.auto = !!d.auto; o.leve = !!d.leve; o.leveManual = !!d.leveManual; o.g3d = !!d.g3d;
         o.musica = d.musica !== false; o.vibrar = d.vibrar !== false;
         if (d.sens === 0 || d.sens === 2) o.sens = d.sens;
       }
@@ -2118,6 +2120,11 @@
     _corOpcSalvar();
     if (k === 'leve') { _corDimensionar(); if (_corEstado !== 'jogando') _corDrawIdle(); }
     if (k === 'vibrar' && _corOpc.vibrar) _corVibrar(40);
+    if (k === 'g3d') {
+      if (_corOpc.g3d) _cor3Iniciar();
+      _cor3Visivel();
+      if (_corEstado === 'jogando') _corDraw();
+    }
   }
   // Aparelho sofrendo (média < ~40 fps nos primeiros segundos da corrida):
   // liga os gráficos leves sozinho, uma vez, e avisa. Quem escolheu no
@@ -2158,6 +2165,7 @@
     l.push({ icone: _corOpc.musica ? 'fa-music' : 'fa-volume-xmark', rotulo: 'Música: ' + (_corOpc.musica ? 'sim' : 'não'), ativo: _corOpc.musica, acao: function () { _corOpcTrocar('musica'); } });
     if (navigator.vibrate) l.push({ icone: 'fa-mobile', rotulo: 'Vibração: ' + (_corOpc.vibrar ? 'sim' : 'não'), ativo: _corOpc.vibrar, acao: function () { _corOpcTrocar('vibrar'); } });
     l.push({ icone: 'fa-bolt', rotulo: 'Gráficos leves: ' + (_corOpc.leve ? 'sim' : 'não'), ativo: _corOpc.leve, acao: function () { _corOpcTrocar('leve'); } });
+    if (!_cor3Falhou) l.push({ icone: 'fa-cube', rotulo: 'Gráfico 3D (teste): ' + (_corOpc.g3d ? 'sim' : 'não'), ativo: _corOpc.g3d, acao: function () { _corOpcTrocar('g3d'); } });
     return l;
   }
   function _corRecomecar() {
@@ -2958,22 +2966,28 @@
   function _corDraw() {
     if (!_corCtx) return;
     var ctx = _corCtx, W = _corW, H = _corH, horizonY = H * _COR_HORIZ + _corBobY * H + _corShakeY() * H;
+    // Gráfico 3D: o cenário e as entidades saem no canvas WebGL de baixo;
+    // este canvas fica transparente e só desenha o que vai por cima.
+    var g3 = _cor3Ativo();
+    if (g3) { ctx.clearRect(0, 0, W, H); _cor3Inicio(); }
+    else {
 
-    // ── Chão (campo) — do horizonte pra baixo, tom escuro esverdeado ──
-    // (pintado ANTES do céu/imagem: a imagem desvanece por cima dele perto
-    // do horizonte, ver comentário em _corDrawCeuFundo.)
-    var gCh = ctx.createLinearGradient(0, horizonY, 0, H);
-    gCh.addColorStop(0, '#2f3830'); gCh.addColorStop(0.5, '#232a24'); gCh.addColorStop(1, '#141813');
-    ctx.fillStyle = gCh; ctx.fillRect(0, horizonY, W, H - horizonY);
+      // ── Chão (campo) — do horizonte pra baixo, tom escuro esverdeado ──
+      // (pintado ANTES do céu/imagem: a imagem desvanece por cima dele perto
+      // do horizonte, ver comentário em _corDrawCeuFundo.)
+      var gCh = ctx.createLinearGradient(0, horizonY, 0, H);
+      gCh.addColorStop(0, '#2f3830'); gCh.addColorStop(0.5, '#232a24'); gCh.addColorStop(1, '#141813');
+      ctx.fillStyle = gCh; ctx.fillRect(0, horizonY, W, H - horizonY);
 
-    // Textura sutil do campo correndo (linhas de perspectiva suaves, campo
-    // aberto — sem estrada estreita).
-    _corDrawCampo(ctx, W, H, horizonY);
+      // Textura sutil do campo correndo (linhas de perspectiva suaves, campo
+      // aberto — sem estrada estreita).
+      _corDrawCampo(ctx, W, H, horizonY);
 
-    // ── Céu/horizonte: imagem do cenário (lua + árvores mortas + névoa),
-    // com fallback vetorial embutido enquanto ela carrega. ──
-    _corDrawCeuFundo(ctx, W, H, horizonY);
-    _corDrawChao(ctx, W, H);   // v6.2: chão correndo (com a textura da zona)
+      // ── Céu/horizonte: imagem do cenário (lua + árvores mortas + névoa),
+      // com fallback vetorial embutido enquanto ela carrega. ──
+      _corDrawCeuFundo(ctx, W, H, horizonY);
+      _corDrawChao(ctx, W, H);   // v6.2: chão correndo (com a textura da zona)
+    }
 
     // ── Entidades (zumbis + itens) do fundo pra frente ──
     var render = [];
@@ -2986,6 +3000,7 @@
     for (i = 0; i < _corBeira.length; i++) render.push({ k: 'beira', o: _corBeira[i], z: _corBeira[i].z });
     for (i = 0; i < _corGuardItens.length; i++) render.push({ k: 'guard', o: _corGuardItens[i], z: _corGuardItens[i].z });
     render.sort(function (a, b) { return b.z - a.z; });
+    if (g3) { _cor3Entidades(render); _cor3Fim(); render.length = 0; }
     for (i = 0; i < render.length; i++) {
       if (render[i].k === 'zumbi') _corDrawZumbi(ctx, render[i].o);
       else if (render[i].k === 'obst') _corDrawObstaculo(ctx, render[i].o);
@@ -3000,9 +3015,11 @@
     // Degradê em "morro" (sobe de 0 e desce pra 0 nas duas pontas) — com
     // stop inicial já em 0.55 dava uma linha reta bem visível onde o
     // fillRect começava (nada de névoa acima, 55% de repente ali embaixo).
-    var gFog = ctx.createLinearGradient(0, horizonY - H * 0.08, 0, horizonY + H * 0.30);
-    gFog.addColorStop(0, 'rgba(150,155,150,0)'); gFog.addColorStop(0.25, 'rgba(150,155,150,0.55)'); gFog.addColorStop(0.6, 'rgba(140,148,142,0.28)'); gFog.addColorStop(1, 'rgba(140,148,142,0)');
-    ctx.fillStyle = gFog; ctx.fillRect(0, horizonY - H * 0.08, W, H * 0.4);
+    if (!g3) {   // no 3D a névoa é de verdade
+      var gFog = ctx.createLinearGradient(0, horizonY - H * 0.08, 0, horizonY + H * 0.30);
+      gFog.addColorStop(0, 'rgba(150,155,150,0)'); gFog.addColorStop(0.25, 'rgba(150,155,150,0.55)'); gFog.addColorStop(0.6, 'rgba(140,148,142,0.28)'); gFog.addColorStop(1, 'rgba(140,148,142,0)');
+      ctx.fillStyle = gFog; ctx.fillRect(0, horizonY - H * 0.08, W, H * 0.4);
+    }
 
     // ── Respingos de sangue ──
     for (i = 0; i < _corSangue.length; i++) {
@@ -3017,8 +3034,9 @@
     // Dead) — desenhado ANTES da arma, atrás dela. ──
     _corDrawMato(ctx, W, H);
 
-    // v6.2: noite fechada (a lanterna ilumina em volta da mira).
-    _corDrawNoite(ctx, W, H);
+    // v6.2: noite fechada (a lanterna ilumina em volta da mira). No 3D quem
+    // escurece são as luzes da cena.
+    if (!g3) _corDrawNoite(ctx, W, H);
 
     // ── Coruja guardiã (na frente dos zumbis, atrás da arma) ──
     _corDrawGuardia(ctx, W, H);
@@ -3564,6 +3582,505 @@
     ctx.moveTo(cx, cy + g); ctx.lineTo(cx, cy + r);
     ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, cy, 1.5, 0, Math.PI * 2); ctx.fillStyle = cor; ctx.fill();
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     GRÁFICO 3D (Three.js) — protótipo, opção "Gráfico 3D" no menu ⏸.
+     Mesma base do Ping Pong e do Não Pare: o pacote enxuto
+     /Jogos/vendor/three-naopare.min.js (window.NPTHREE), baixado sob
+     demanda. Enquanto baixa, ou sem WebGL, segue o desenho 2D de sempre.
+
+     Só o DESENHO muda. A lógica continua em z (0 = perto, 1 = longe) e
+     faixa; aqui z vira profundidade em metros (COR3_D0 + z·COR3_ZF) e a
+     faixa vira metros de lado (_cor3.lw). Com o 3D ligado, o _corProj
+     devolve a projeção da câmera 3D, então a mira, o tiro, a guardiã e os
+     rótulos continuam batendo com o que aparece na tela.
+
+     Zumbis, obstáculos, itens e a beira usam as MESMAS funções de desenho
+     do 2D: elas recebem um contexto "espião" (_cor3CtxEspiao) que, em vez
+     de pintar cada imagem, transforma o retângulo dela num cartaz em pé
+     no mundo, na profundidade da entidade. Recorte do sheet, espelhamento,
+     giro da queda e transparência vêm de graça; a subida do zumbi que sai
+     da terra fica atrás do chão de verdade. O resto (rótulos, desenho
+     vetorial de reserva) vai pro canvas 2D por cima. A elipse preta da
+     sombra e os brilhos em degradê ficam de fora: no 3D a sombra vem da
+     lua e o aviso de perigo vira uma mancha vermelha no chão.
+     Chão com a textura da zona correndo, névoa de verdade, o cenário da
+     zona ao fundo, lanterna (spot) presa na câmera, clarão do tiro e do
+     relâmpago iluminando a cena.
+  ══════════════════════════════════════════════════════════════ */
+  var COR3_THREE_URL = '/Jogos/vendor/three-naopare.min.js?v=187b';   // mesmo arquivo (e cache) do Não Pare
+  var COR3_FOV = 62;          // campo de visão vertical (graus)
+  var COR3_CAM_Y = 1.6;       // altura dos olhos (m)
+  var COR3_D0 = 2.3;          // profundidade de z = 0 (onde o zumbi te pega)
+  var COR3_ZF = 14;           // metros de z = 0 até z = 1 (perspectiva de verdade: de longe tudo fica menor que no 2D)
+  var COR3_S0 = 1.09;         // escala do 2D em z = 0 (0.14 + 0.95)
+  var COR3_PITCH = Math.atan(0.08 * Math.tan(COR3_FOV * Math.PI / 360));   // horizonte em 46% da altura, como no 2D
+  var COR3_TX = 4.6, COR3_TZ = 3.5;   // um ladrilho da textura do chão, em metros (largura × fundo)
+  var COR3_FUNDO_Z = 70;      // distância do painel do cenário
+  var COR3_CORTE = 0.56;      // parte de cima da imagem do cenário que vai pro painel (o resto é chão)
+  var COR3_HORIZ_IMG = 0.48;  // altura do horizonte na imagem do cenário
+  var COR3_SEM_LUZ = { item: 1, moeda: 1, caixa: 1, guard: 1 };   // itens sem iluminação: precisam saltar aos olhos
+  var _cor3 = null, _cor3Carregando = false, _cor3Falhou = false;
+
+  function _cor3Ativo() { return !!(_cor3 && _corOpc.g3d); }
+
+  function _cor3CarregarThree() {
+    if (window.NPTHREE) return Promise.resolve(window.NPTHREE);
+    return new Promise(function (ok, erro) {
+      var s = document.createElement('script');
+      s.src = COR3_THREE_URL; s.async = true;
+      s.onload = function () { window.NPTHREE ? ok(window.NPTHREE) : erro(new Error('three')); };
+      s.onerror = function () { erro(new Error('three')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function _cor3Iniciar() {
+    if (_cor3 || _cor3Carregando || _cor3Falhou || !_corCanvas) return;
+    _cor3Carregando = true;
+    _cor3CarregarThree().then(function (T) {
+      _cor3Carregando = false;
+      try { _cor3Montar(T); } catch (e) {
+        _cor3Falhou = true;
+        if (_cor3 && _cor3.cv && _cor3.cv.parentNode) _cor3.cv.parentNode.removeChild(_cor3.cv);
+        _cor3 = null;
+        _corAvisoDom('Este aparelho não roda o gráfico 3D');
+        return;
+      }
+      _cor3Visivel();
+      if (_corEstado === 'jogando') _corDraw();
+    }, function () { _cor3Carregando = false; _cor3Falhou = true; });
+  }
+
+  // Liga/desliga o canvas 3D e a transparência do 2D por cima dele.
+  function _cor3Visivel() {
+    var on = _cor3Ativo() && _corEstado !== 'inicio';
+    if (_cor3) _cor3.cv.style.display = on ? '' : 'none';
+    if (_corCanvas) _corCanvas.style.background = on ? 'transparent' : '';
+  }
+
+  function _cor3Canvas(w, h, desenhar) {
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    desenhar(c.getContext('2d'), w, h);
+    return c;
+  }
+  // Mancha radial (sombra de contato e aviso de perigo).
+  function _cor3TexMancha(T, cor) {
+    var t = new T.CanvasTexture(_cor3Canvas(64, 64, function (g, w) {
+      var r = w / 2, gr = g.createRadialGradient(r, r, 0, r, r, r);
+      gr.addColorStop(0, 'rgba(' + cor + ',1)'); gr.addColorStop(0.55, 'rgba(' + cor + ',0.55)'); gr.addColorStop(1, 'rgba(' + cor + ',0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    }));
+    return t;
+  }
+
+  function _cor3Montar(T) {
+    var cv = document.createElement('canvas');
+    cv.className = 'cor-canvas-3d';
+    cv.setAttribute('aria-hidden', 'true');
+    cv.style.display = 'none';
+    _corCanvas.parentNode.insertBefore(cv, _corCanvas);
+    var c = _cor3 = { T: T, cv: cv, v: new T.Vector3(), v2: new T.Vector3(), nrm: new T.Vector3(),
+                      t0: Math.tan(COR3_FOV * Math.PI / 360), lw: 2.3, ordem: 0, nCartaz: 0, nMancha: 0,
+                      tex: new Map(), mats: new Map(), matsB: new Map(), fundos: {}, chaoTex: {},
+                      kind: '', ent: null, bbW: 0, depUlt: 1, zUlt: 0, xUlt: 0, zwUlt: 0,
+                      inclina: 0, camXAnt: 0, zonaFundo: -1, zonaChao: -1 };
+    var r = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+    r.outputColorSpace = T.SRGBColorSpace;
+    r.shadowMap.enabled = true;
+    c.r = r;
+
+    var cena = new T.Scene();
+    c.corNevoa = new T.Color(0x4a4f4c);
+    cena.background = c.corNevoa.clone();
+    cena.fog = new T.FogExp2(0x4a4f4c, 0.06);
+    c.cena = cena;
+    var cam = new T.PerspectiveCamera(COR3_FOV, 16 / 9, 0.1, 120);
+    cam.rotation.order = 'YXZ';
+    cena.add(cam);
+    c.cam = cam;
+
+    // Luz: céu noturno (hemisfério), lua com sombra (vem da frente, do lado
+    // dela na imagem, então as sombras correm na sua direção), lanterna presa
+    // na câmera apontando pra mira e o clarão do tiro.
+    c.hemi = new T.HemisphereLight(0x9aaccf, 0x3a3222, 1.0);
+    cena.add(c.hemi);
+    // Preenchimento fraco vindo de trás da câmera (a lua bate nas costas dos
+    // cartazes). O grosso da leitura deles vem do "brilho próprio" do
+    // material (_cor3Material); luz forte aqui lavava a sombra da lua no chão.
+    c.frente = new T.DirectionalLight(0xb8c4dc, 0.45);
+    c.frente.position.set(0, 6, 12); c.frente.target.position.set(0, 0, -10);
+    cena.add(c.frente, c.frente.target);
+    var lua = new T.DirectionalLight(0xc6d4ff, 4.4);
+    lua.position.set(9, 16, -34); lua.target.position.set(0, 0, -11);
+    lua.shadow.mapSize.set(1024, 1024);
+    lua.shadow.camera.left = -18; lua.shadow.camera.right = 18;
+    lua.shadow.camera.top = 18; lua.shadow.camera.bottom = -18;
+    lua.shadow.camera.near = 1; lua.shadow.camera.far = 70;
+    lua.shadow.bias = -0.0006;
+    lua.shadow.camera.updateProjectionMatrix();
+    cena.add(lua, lua.target);
+    c.lua = lua;
+    var lanterna = new T.SpotLight(0xffe4b8, 45, 30, 0.44, 0.6, 1.3);
+    lanterna.position.set(0.3, -0.35, 0);
+    lanterna.target.position.set(0, -1.3, -10);
+    cam.add(lanterna, lanterna.target);
+    c.lanterna = lanterna;
+    c.clarao = new T.PointLight(0xffc878, 0, 16, 1.4);
+    c.clarao.position.set(0.1, -0.25, -0.8);
+    cam.add(c.clarao);
+
+    // Chão: dois planos (zona atual por cima, a anterior por baixo durante a
+    // fusão). Vão de +5 m a -68 m; andam no máximo um ladrilho e voltam.
+    var CL = 73, CW = COR3_TX * 22;
+    c.chaoGeo = new T.PlaneGeometry(CW, CL);
+    c.chaoW = CW; c.chaoL = CL;
+    c.chao = [];
+    for (var i = 0; i < 2; i++) {
+      var mt = new T.MeshLambertMaterial({ color: 0x2e352e, transparent: true });
+      var m = new T.Mesh(c.chaoGeo, mt);
+      m.rotation.x = -Math.PI / 2;
+      m.receiveShadow = true;
+      m.renderOrder = -10 + i;
+      m.position.y = i * 0.004;
+      cena.add(m);
+      c.chao.push(m);
+    }
+
+    // Cenário da zona ao fundo (atual + anterior), sem névoa nem luz.
+    c.fundo = [];
+    for (i = 0; i < 2; i++) {
+      var mf = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x000000, fog: false, transparent: true, depthWrite: false }));
+      mf.renderOrder = -20 + i;
+      mf.visible = false;
+      cena.add(mf);
+      c.fundo.push(mf);
+    }
+
+    // Manchas no chão (sombra de contato e aviso de perigo).
+    c.texSombra = _cor3TexMancha(T, '0,0,0');
+    c.texPerigo = _cor3TexMancha(T, '255,40,30');
+    c.manchaGeo = new T.PlaneGeometry(1, 1);
+    c.manchas = [];
+
+    c.cartazes = [];
+    c.matVazio = new T.MeshBasicMaterial({ visible: false });
+    c.ctx = _cor3CtxEspiao(_corCtx);
+    _cor3Dimensionar();
+    _cor3Camera();
+  }
+
+  function _cor3Dimensionar() {
+    var c = _cor3;
+    if (!c) return;
+    var W = _corW, H = _corH;
+    c.r.setPixelRatio(_corDpr);
+    c.r.setSize(W, H, false);
+    c.cam.aspect = W / H;
+    c.cam.updateProjectionMatrix();
+    // Metros por unidade de faixa: em z = 0 uma faixa ocupa 0.42·W, igual ao 2D.
+    c.lw = (W / H) * 0.42 * 2 * c.t0 * COR3_D0;
+    c.r.shadowMap.enabled = !_corOpc.leve;
+    c.lua.castShadow = !_corOpc.leve;
+  }
+
+  // Câmera: passada (balanço e inclinação), tremor do esbarrão e um leve
+  // inclinar ao desviar. Sem mexer no x de verdade: o mundo é que anda.
+  function _cor3Camera() {
+    var c = _cor3, cam = c.cam, t = Math.tan(cam.fov * Math.PI / 360);
+    var fx = _corSwayX + _corShakeX(), fy = _corBobY + _corShakeY();
+    var dx = _corCamX - c.camXAnt; c.camXAnt = _corCamX;
+    c.inclina += (_corClamp(dx * 0.9, -0.06, 0.06) - c.inclina) * 0.15;
+    cam.position.set(-fx * cam.aspect * 2 * t * COR3_D0, COR3_CAM_Y, 0);
+    cam.rotation.set(-COR3_PITCH + fy * 2 * t, 0, _corSwayX * 0.7 - c.inclina);
+    // Leve abertura do campo de visão com a velocidade.
+    var fov = COR3_FOV + 5 * _corClamp((_corVel - _COR_VEL_INI) / (_COR_VEL_MAX - _COR_VEL_INI), 0, 1);
+    if (Math.abs(fov - cam.fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    cam.updateMatrixWorld();
+    c.nrm.set(0, 0, 1).applyQuaternion(cam.quaternion);
+  }
+
+  // _corProj do 3D: mesmo contrato do 2D (ponto em que pisa no chão e escala).
+  function _cor3Proj(z, faixa) {
+    var c = _cor3, v = c.v, cam = c.cam;
+    var x = (faixa - _corCamX) * c.lw, zw = -(COR3_D0 + z * COR3_ZF);
+    v.set(x, 0, zw).applyMatrix4(cam.matrixWorldInverse);
+    var dep = Math.max(0.3, -v.z);
+    v.applyMatrix4(cam.projectionMatrix);
+    c.depUlt = dep; c.zUlt = z; c.xUlt = x; c.zwUlt = zw;
+    var s = COR3_S0 * COR3_D0 / dep * (c.t0 / Math.tan(cam.fov * Math.PI / 360));
+    return { x: (v.x + 1) * 0.5 * _corW, y: (1 - v.y) * 0.5 * _corH, s: s, t: 1 - _corClamp(z, 0, _COR_Z_FAR) / _COR_Z_FAR };
+  }
+
+  /* Contexto espião: repassa tudo pro canvas 2D, menos o drawImage (vira
+     cartaz 3D) e o fill de sombra preta / degradê (o 3D faz do seu jeito). */
+  function _cor3CtxEspiao(real) {
+    var o = {};
+    ['save', 'restore', 'translate', 'scale', 'rotate', 'transform', 'setTransform', 'resetTransform', 'getTransform',
+     'beginPath', 'closePath', 'moveTo', 'lineTo', 'arc', 'arcTo', 'ellipse', 'rect', 'roundRect', 'quadraticCurveTo',
+     'bezierCurveTo', 'stroke', 'clip', 'fillRect', 'strokeRect', 'clearRect', 'fillText', 'strokeText', 'measureText',
+     'createLinearGradient', 'createRadialGradient', 'createPattern', 'setLineDash', 'getLineDash'].forEach(function (k) {
+      if (typeof real[k] === 'function') o[k] = function () { return real[k].apply(real, arguments); };
+    });
+    ['globalAlpha', 'globalCompositeOperation', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin',
+     'miterLimit', 'font', 'textAlign', 'textBaseline', 'shadowBlur', 'shadowColor', 'filter',
+     'imageSmoothingEnabled', 'canvas'].forEach(function (k) {
+      Object.defineProperty(o, k, { get: function () { return real[k]; }, set: function (v) { real[k] = v; } });
+    });
+    o.fill = function () {
+      var f = real.fillStyle;
+      if (typeof f !== 'string' || f === '#000000') return;
+      real.fill.apply(real, arguments);
+    };
+    o.drawImage = function () { _cor3Cartaz(real, arguments); };
+    return o;
+  }
+
+  function _cor3Material(img) {
+    var c = _cor3, T = c.T, semLuz = !!COR3_SEM_LUZ[c.kind];
+    var mapa = semLuz ? c.matsB : c.mats;
+    var m = mapa.get(img);
+    if (m) return m;
+    var tex = c.tex.get(img);
+    if (!tex) {
+      tex = new T.CanvasTexture(img);   // o pacote enxuto não traz Texture; CanvasTexture aceita imagem também
+      tex.colorSpace = T.SRGBColorSpace;
+      tex.needsUpdate = true;
+      c.tex.set(img, tex);
+    }
+    var p = { map: tex, transparent: true, alphaTest: 0.12, vertexColors: true, shadowSide: T.DoubleSide };
+    if (!semLuz) { p.emissiveMap = tex; p.emissive = new T.Color(0.3, 0.3, 0.32); }   // brilho próprio: nunca some no escuro
+    m = semLuz ? new T.MeshBasicMaterial(p) : new T.MeshLambertMaterial(p);
+    mapa.set(img, m);
+    return m;
+  }
+
+  function _cor3NovoCartaz() {
+    var T = _cor3.T, g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(new Float32Array(12), 3));
+    g.setAttribute('normal', new T.BufferAttribute(new Float32Array(12), 3));
+    g.setAttribute('uv', new T.BufferAttribute(new Float32Array(8), 2));
+    g.setAttribute('color', new T.BufferAttribute(new Float32Array(16), 4));
+    g.setIndex([0, 2, 1, 2, 3, 1]);
+    var m = new T.Mesh(g, _cor3.matVazio);
+    m.frustumCulled = false;
+    _cor3.cena.add(m);
+    return m;
+  }
+
+  // Um drawImage do 2D → cartaz em pé na profundidade da entidade atual.
+  function _cor3Cartaz(real, a) {
+    var c = _cor3, img = a[0];
+    var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return;
+    var sx = 0, sy = 0, sw = iw, sh = ih, dx, dy, dw, dh;
+    if (a.length >= 9) { sx = a[1]; sy = a[2]; sw = a[3]; sh = a[4]; dx = a[5]; dy = a[6]; dw = a[7]; dh = a[8]; }
+    else if (a.length >= 5) { dx = a[1]; dy = a[2]; dw = a[3]; dh = a[4]; }
+    else { dx = a[1]; dy = a[2]; dw = iw; dh = ih; }
+    var mt = real.getTransform(), k = 1 / _corDpr;
+    var cx = [dx, dx + dw, dx, dx + dw], cy = [dy, dy, dy + dh, dy + dh];
+    var u0 = sx / iw, u1 = (sx + sw) / iw, vT = 1 - sy / ih, vB = 1 - (sy + sh) / ih;
+    var us = [u0, u1, u0, u1], vs = [vT, vT, vB, vB];
+    // Espelhado (flip): troca esquerda/direita pros triângulos continuarem de frente.
+    var ordem = ((mt.a * mt.d - mt.b * mt.c) * dw * dh < 0) ? [1, 0, 3, 2] : [0, 1, 2, 3];
+    if (c.nCartaz >= c.cartazes.length) c.cartazes.push(_cor3NovoCartaz());
+    var m = c.cartazes[c.nCartaz++], g = m.geometry;
+    var pos = g.attributes.position.array, nr = g.attributes.normal.array, uv = g.attributes.uv.array, cor = g.attributes.color.array;
+    var cam = c.cam, t = Math.tan(cam.fov * Math.PI / 360), ta = t * cam.aspect, dep = c.depUlt, v = c.v;
+    var W = _corW, H = _corH, yMin = 1e9, yMax = -1e9, xMin = 1e9, xMax = -1e9;
+    var alfa = real.globalAlpha * _corClamp((1 - c.zUlt) / 0.14, 0, 1);
+    for (var i = 0; i < 4; i++) {
+      var j = ordem[i], X = (mt.a * cx[j] + mt.c * cy[j] + mt.e) * k, Y = (mt.b * cx[j] + mt.d * cy[j] + mt.f) * k;
+      v.set((X / W * 2 - 1) * dep * ta, (1 - Y / H * 2) * dep * t, -dep).applyMatrix4(cam.matrixWorld);
+      pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+      nr[i * 3] = c.nrm.x; nr[i * 3 + 1] = c.nrm.y; nr[i * 3 + 2] = c.nrm.z;
+      uv[i * 2] = us[j]; uv[i * 2 + 1] = vs[j];
+      cor[i * 4] = 1; cor[i * 4 + 1] = 1; cor[i * 4 + 2] = 1; cor[i * 4 + 3] = alfa;
+      if (Y < yMin) yMin = Y; if (Y > yMax) yMax = Y; if (X < xMin) xMin = X; if (X > xMax) xMax = X;
+    }
+    g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true;
+    g.attributes.uv.needsUpdate = true; g.attributes.color.needsUpdate = true;
+    m.material = _cor3Material(img);
+    m.renderOrder = c.ordem++;
+    m.visible = true;
+    var alt = (yMax - yMin) / H * 2 * dep * t, larg = (xMax - xMin) / W * 2 * dep * ta;
+    m.castShadow = alt > 0.8 && !COR3_SEM_LUZ[c.kind];
+    if (larg > c.bbW) c.bbW = larg;
+  }
+
+  function _cor3Mancha(tex, x, z, rx, rz, alfa, aditiva) {
+    var c = _cor3, T = c.T;
+    if (alfa < 0.01) return;
+    if (c.nMancha >= c.manchas.length) {
+      var mm = new T.Mesh(c.manchaGeo, new T.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+      mm.rotation.x = -Math.PI / 2;
+      mm.renderOrder = -5;
+      mm.frustumCulled = false;
+      c.cena.add(mm);
+      c.manchas.push(mm);
+    }
+    var m = c.manchas[c.nMancha++], mt = m.material, bl = aditiva ? T.AdditiveBlending : T.NormalBlending;
+    if (mt.map !== tex || mt.blending !== bl) { mt.map = tex; mt.blending = bl; mt.needsUpdate = true; }
+    mt.opacity = alfa;
+    m.position.set(x, 0.02 + (aditiva ? 0.005 : 0), z);
+    m.scale.set(rx * 2, rz * 2, 1);
+    m.visible = true;
+  }
+
+  // Antes/depois de desenhar cada entidade (pelo espião).
+  function _cor3EntIni(kind, o) { _cor3.kind = kind; _cor3.ent = o; _cor3.bbW = 0; }
+  function _cor3EntFim() {
+    var c = _cor3, o = c.ent, k = c.kind;
+    if (!c.bbW || k === 'beira' && c.bbW < 0.25) return;
+    var fade = _corClamp((1 - c.zUlt) / 0.14, 0, 1);
+    var rx = c.bbW * (k === 'moeda' ? 0.35 : 0.55);
+    _cor3Mancha(c.texSombra, c.xUlt, c.zwUlt, rx, rx * 0.8, (_corOpc.leve ? 0.8 : 0.6) * fade * (o.morto ? 1 - _corClamp(o.cai / 0.6, 0, 1) : 1), false);
+    // Aviso de perigo: a mesma conta do _corDrawZumbi, como mancha no chão.
+    if (k === 'zumbi' && !o.morto) {
+      var perto = _corClamp(1 - o.z / 0.35, 0, 1);
+      if (perto > 0 && Math.abs(o.faixa - _corCamX) < _corMeiaColisao(o.tipo)) {
+        var pulso = 0.55 + 0.45 * Math.sin(_corRelogio * 0.012);
+        var hW = 0.47 * COR3_S0 * COR3_D0 * 2 * c.t0;   // hpx do 2D, em metros
+        var r = hW * 0.62 * (_COR_TIPOS[o.tipo].w / 0.16) * 1.3;
+        _cor3Mancha(c.texPerigo, c.xUlt, c.zwUlt, r, r * 0.7, perto * 0.75 * pulso, true);
+      }
+    }
+  }
+
+  // Textura de um registro de imagem (chão), em cache.
+  function _cor3TexChao(reg) {
+    var c = _cor3, T = c.T, t = c.chaoTex[reg.nomeOk || 'x'];
+    if (t) return t;
+    t = new T.CanvasTexture(reg.img);
+    t.colorSpace = T.SRGBColorSpace;
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.repeat.set(c.chaoW / COR3_TX, c.chaoL / COR3_TZ);
+    t.anisotropy = Math.min(4, c.r.capabilities.getMaxAnisotropy ? c.r.capabilities.getMaxAnisotropy() : 1);
+    t.needsUpdate = true;
+    c.chaoTex[reg.nomeOk || 'x'] = t;
+    return t;
+  }
+
+  // Painel do cenário: a parte de cima da imagem, com a base se desfazendo
+  // na cor da névoa (tirada da própria imagem, na linha do horizonte).
+  function _cor3Fundo(reg) {
+    var c = _cor3, T = c.T, nome = reg.nomeOk || 'x', f = c.fundos[nome];
+    if (f) return f;
+    var w = reg.w, h = Math.round(reg.h * COR3_CORTE), cor = new T.Color(0x4a4f4c);
+    try {
+      var amostra = _cor3Canvas(64, 64, function (g) { g.drawImage(reg.img, 0, 0, 64, 64); });
+      var px = amostra.getContext('2d').getImageData(0, Math.round(64 * COR3_HORIZ_IMG) - 2, 64, 4).data, rr = 0, gg = 0, bb = 0, n = px.length / 4;
+      for (var i = 0; i < px.length; i += 4) { rr += px[i]; gg += px[i + 1]; bb += px[i + 2]; }
+      cor.setRGB(rr / n / 255 * 0.8, gg / n / 255 * 0.8, bb / n / 255 * 0.8, T.SRGBColorSpace);
+    } catch (e) {}
+    var cssCor = '#' + cor.getHexString(T.SRGBColorSpace);
+    var cv = _cor3Canvas(w, h, function (g) {
+      g.drawImage(reg.img, 0, 0, w, reg.h);
+      var gr = g.createLinearGradient(0, h * 0.72, 0, h);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, cssCor);
+      g.fillStyle = gr; g.fillRect(0, h * 0.72, w, h * 0.28);
+    });
+    var tex = new T.CanvasTexture(cv);
+    tex.colorSpace = T.SRGBColorSpace;
+    f = { tex: tex, cor: cor, asp: w / h };
+    c.fundos[nome] = f;
+    return f;
+  }
+  function _cor3FundoReg(zi) {
+    var z = COR_ZONAS[zi] || COR_ZONAS[0];
+    var reg = zi > 0 ? _corAssetNovo(z.cen) : null;
+    if (_corImgPronta(reg)) return reg;
+    reg = _corAsset('cenario-floresta.webp');
+    return _corImgPronta(reg) ? reg : null;
+  }
+  // Tamanho do painel: o topo da imagem no topo da tela (a lua aparece) e,
+  // em tela mais larga, largo o bastante pra cobrir tudo com a folga do
+  // deslocamento lateral (como o "cover" do 2D).
+  function _cor3PosFundo(m, f) {
+    var cam = _cor3.cam, t = Math.tan(cam.fov * Math.PI / 360), D = COR3_FUNDO_Z;
+    var acima = D * Math.tan(Math.atan(t) - COR3_PITCH) + 2;          // do horizonte ao topo da tela
+    var PH = Math.max(acima / (COR3_HORIZ_IMG / COR3_CORTE), (2 * D * t * cam.aspect + 30) / f.asp);
+    m.scale.set(PH * f.asp, PH, 1);
+    var topo = COR3_CAM_Y + (COR3_HORIZ_IMG / COR3_CORTE) * PH;
+    m.position.set(-_corClamp(_corCamX, -_COR_CAM_LIM, _COR_CAM_LIM) * 2.4, topo - PH / 2, -D);
+  }
+
+  // Começo do quadro 3D: câmera e contadores.
+  function _cor3Inicio() {
+    var c = _cor3;
+    _cor3Camera();
+    c.ordem = 0; c.nCartaz = 0; c.nMancha = 0;
+    _cor3Visivel();
+  }
+
+  // Fim do quadro 3D: chão, fundo, névoa, luzes e o render.
+  function _cor3Fim() {
+    var c = _cor3, i, fade = (_corZonaFade < 1 && _corZonaAnt >= 0) ? _corZonaFade : 1;
+    for (i = c.nCartaz; i < c.cartazes.length; i++) c.cartazes[i].visible = false;
+    for (i = c.nMancha; i < c.manchas.length; i++) c.manchas[i].visible = false;
+
+    // Chão correndo: anda o que o mundo andou (mesmo _corChaoRolo do 2D).
+    var rolo = _corChaoRolo * COR3_ZF, lat = _corCamX * c.lw;
+    var oz = ((rolo % COR3_TZ) + COR3_TZ) % COR3_TZ, ox = ((lat % COR3_TX) + COR3_TX) % COR3_TX;
+    var zonas = [_corZonaIdx, fade < 1 ? _corZonaAnt : -1];
+    for (i = 0; i < 2; i++) {
+      var ch = c.chao[1 - i], reg = zonas[i] >= 0 ? _corChaoTex(zonas[i]) : null;
+      ch.visible = i === 0 || zonas[i] >= 0;
+      if (!ch.visible) continue;
+      var tx = reg ? _cor3TexChao(reg) : null;
+      if (ch.material.map !== tx) { ch.material.map = tx; ch.material.color.set(tx ? 0xffffff : 0x2e352e); ch.material.needsUpdate = true; }
+      ch.material.opacity = i === 0 ? fade : 1;
+      ch.position.set(-ox, ch.position.y, -c.chaoL / 2 + 5 + oz);
+    }
+    // Quem está por cima tem que ser a zona atual.
+    c.chao[1].renderOrder = -9; c.chao[0].renderOrder = -10;
+
+    // Fundo e cor da névoa.
+    var regA = _cor3FundoReg(_corZonaIdx), regB = fade < 1 ? _cor3FundoReg(_corZonaAnt) : null;
+    var fa = regA ? _cor3Fundo(regA) : null, fb = regB ? _cor3Fundo(regB) : null;
+    var mA = c.fundo[1], mB = c.fundo[0];
+    mA.visible = !!fa; mB.visible = !!fb;
+    if (fa) { if (mA.material.map !== fa.tex) { mA.material.map = fa.tex; mA.material.color.set(0xffffff); mA.material.needsUpdate = true; } mA.material.opacity = fb ? fade : 1; _cor3PosFundo(mA, fa); }
+    if (fb) { if (mB.material.map !== fb.tex) { mB.material.map = fb.tex; mB.material.color.set(0xffffff); mB.material.needsUpdate = true; } mB.material.opacity = 1; _cor3PosFundo(mB, fb); }
+    if (fa) { c.corNevoa.copy(fa.cor); if (fb) c.corNevoa.lerpColors(fb.cor, fa.cor, fade); }
+
+    // Clima: noite fechada apaga o céu e a lua (sobra a lanterna), chuva
+    // engrossa a névoa e o relâmpago acende tudo por um instante.
+    var cl = _corClima || { noite: 0, chuva: 0, flash: 0 };
+    var noite = cl.noite || 0, flash = cl.flash || 0, escuro = 1 - 0.78 * noite;
+    c.cena.fog.color.copy(c.corNevoa).multiplyScalar(escuro * (1 - 0.25 * (cl.chuva || 0)) + flash * 0.8);
+    c.cena.background.copy(c.cena.fog.color);
+    c.cena.fog.density = 0.065 + 0.025 * (cl.chuva || 0) + 0.02 * noite;
+    c.hemi.intensity = 1.0 * escuro + 6 * flash;
+    c.frente.intensity = 0.45 * escuro + 2 * flash;
+    c.lua.intensity = 4.4 * (1 - 0.85 * noite) + 3 * flash;
+    var fundoLuz = escuro + flash * 0.6;
+    if (mA.visible) mA.material.color.setScalar(Math.min(1.3, fundoLuz));
+    if (mB.visible) mB.material.color.setScalar(Math.min(1.3, fundoLuz));
+    c.lanterna.intensity = 45 * (1 + 0.5 * noite);
+    c.clarao.intensity = _corFlashT > 0 ? 40 * _corClamp(_corFlashT / 0.09, 0, 1) * (_corArma === 'escopeta' ? 1.8 : 1) : 0;
+
+    c.r.render(c.cena, c.cam);
+  }
+
+  // Entidades do quadro pelo espião (mesma ordem do 2D: do fundo pra frente).
+  function _cor3Entidades(render) {
+    var ctx = _cor3.ctx;
+    for (var i = 0; i < render.length; i++) {
+      var e = render[i];
+      _cor3EntIni(e.k, e.o);
+      if (e.k === 'zumbi') _corDrawZumbi(ctx, e.o);
+      else if (e.k === 'obst') _corDrawObstaculo(ctx, e.o);
+      else if (e.k === 'moeda') _corDrawMoeda(ctx, e.o);
+      else if (e.k === 'caixa') _corDrawCaixa(ctx, e.o);
+      else if (e.k === 'beira') _corDrawBeira(ctx, e.o);
+      else if (e.k === 'guard') _corDrawGuardItem(ctx, e.o);
+      else _corDrawItem(ctx, e.o);
+      _cor3EntFim();
+    }
+    _corCtx.globalAlpha = 1;
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -4251,6 +4768,8 @@
     _corDist = 0; _corMun = _COR_MUN_INI;
     _corArma = ''; _corZonaIdx = 0; _corZonaAnt = -1; _corZonaFade = 1;
     _corAtualizarHUD(true);
+    _cor3Visivel();
+    if (_corOpc.g3d) _cor3Iniciar();   // adianta o download do Three.js na tela inicial
     // Pré-carrega os spritesheets dos zumbis (imagens únicas; o fallback
     // vetor cobre enquanto não chegam).
     _corSheet('normal');
@@ -4356,6 +4875,7 @@
     _corMelhoriasFechar();
     _corInicioMs = Date.now(); _corPausaTotalMs = 0; _corPausaInicioMs = 0;
     _corEstado = 'jogando'; _corLast = 0;
+    if (_corOpc.g3d) _cor3Iniciar();
     _corMenuPartida(true);
     _corPadSnapshot();
     _corPadIndicador();

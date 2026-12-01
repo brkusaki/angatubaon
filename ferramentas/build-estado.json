@@ -1,5 +1,5 @@
 {
- "versaoSW": 638,
+ "versaoSW": 639,
  "hashes": {
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
@@ -71,7 +71,7 @@
   "offline.html": "b710016856bc3225",
   "privacidade.html": "be26a48acd997c2c",
   "social.js": "13e63d1900b1705f",
-  "styles.css": "3e2c427eedc12059",
+  "styles.css": "b6f58c75f2c865ae",
   "termos.html": "d89a3d33d6264e38"
  }
 }

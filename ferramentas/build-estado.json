@@ -1,5 +1,5 @@
 {
- "versaoSW": 639,
+ "versaoSW": 640,
  "hashes": {
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
@@ -64,7 +64,7 @@
   "Jogos/voo.css": "6698ecf86741edfb",
   "Jogos/voo.js": "0a17235a74e7064e",
   "admin.html": "6773cc5bbc4011ac",
-  "app.js": "5222dc147cb089c2",
+  "app.js": "50bba43c2dc09758",
   "fonts/icones/icones.css": "1c017e6046dd1862",
   "index.html": "dbe40eed2cc400dd",
   "lojista.js": "42af4985434e866b",

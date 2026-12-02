@@ -4696,7 +4696,8 @@
       const btnFechar   = document.getElementById('pwa-install-dismiss');
       if (banner && btnInstalar) {
         banner.style.display = 'flex';
-        btnInstalar.textContent = '📱 Como instalar no iPhone';
+        // Texto curto: o longo espremia o título do banner em várias linhas
+        btnInstalar.textContent = '📱 Como instalar';
         btnInstalar.onclick = () => {
           banner.style.display = 'none';
           adiarBanner(7);

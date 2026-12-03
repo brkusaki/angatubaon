@@ -2567,6 +2567,17 @@
     if (img.parentElement) img.parentElement.textContent = img.dataset.emoji || '';
   };
 
+  /* ── Miniatura do Cloudinary ─────────────────────────────────
+     Pede a foto já no tamanho em que aparece (w = px reais da tela), em vez
+     da original de até 1280px. Decodificar dezenas de fotos grandes durante
+     a rolagem deixava a lista em branco no Android. Outro host: URL intacta. */
+  function cldMini(url, w) {
+    const u = String(url || '');
+    return /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(u)
+      ? u.replace('/image/upload/', '/image/upload/f_auto,q_auto,c_limit,w_' + w + '/')
+      : u;
+  }
+
   /* ── Thumb ───────────────────────────────────────────────── */
   function thumbHTML(loja) {
     const bg    = CAT_BG[loja.categoria] || 'rgba(255,255,255,0.06)';
@@ -2589,16 +2600,17 @@
 
     // Logo no card: só PRO
     if (isPro && loja.logo && loja.logo.trim()) {
-      const alt = loja.logo.replace(/\.(png)$/i, '.jpg').replace(/\.(jpg|jpeg)$/i, '.png');
+      const logoMini = cldMini(loja.logo, 168);
+      const alt = logoMini.replace(/\.(png)$/i, '.jpg').replace(/\.(jpg|jpeg)$/i, '.png');
       return `${ringOpen}<div class="store-thumb" style="background:${bg}; overflow:hidden;">
-        <img src="${escAttr(loja.logo)}" alt="Logo ${escHTML(loja.nome)}" class="store-logo-img" loading="lazy"
+        <img src="${escAttr(logoMini)}" alt="Logo ${escHTML(loja.nome)}" class="store-logo-img" loading="lazy" decoding="async"
           data-alt="${escAttr(alt)}" data-emoji="${escAttr(emojiLoja(loja))}" onerror="thumbLogoFallback(this)" />
       </div>${ringOpen ? '</div>' : ''}`;
     }
 
     if (!loja.recomendado && loja.foto && loja.foto.trim()) {
       return `${ringOpen}<div class="store-thumb" style="background:${bg};">
-        <img src="${escAttr(loja.foto)}" alt="${escHTML(loja.nome)}" loading="lazy"${fotoPosCss(loja) ? ` style="object-position:${fotoPosCss(loja)}"` : ''} />
+        <img src="${escAttr(cldMini(loja.foto, 168))}" alt="${escHTML(loja.nome)}" loading="lazy" decoding="async"${fotoPosCss(loja) ? ` style="object-position:${fotoPosCss(loja)}"` : ''} />
       </div>${ringOpen ? '</div>' : ''}`;
     }
 
@@ -2743,7 +2755,7 @@
 
     // #3: remove caracteres que poderiam encerrar o url()/atributo antes da hora.
     // URLs de imagem válidas (Cloudinary/ImgBB) não contêm aspas/parênteses/barra invertida.
-    const _fotoCss = hasCover ? String(loja.foto).replace(/['"()\\]/g, '') : '';
+    const _fotoCss = hasCover ? cldMini(loja.foto, 720).replace(/['"()\\]/g, '') : '';
     const bgStyle = hasCover ? `background-image:url('${_fotoCss}');${fotoPosCss(loja) ? `background-position:${fotoPosCss(loja)};` : ''}` : '';
 
     // Todos os cards abrem o modal — pagos com visual completo, grátis simplificado.
@@ -8888,7 +8900,7 @@
       <div class="cc-item-card cc-item-clickable" id="cc-card-${item.id}" role="button" tabindex="0" ${clickAttr} style="margin-bottom:8px;cursor:pointer;${item.destaque==='SIM'?'border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.05);':''}">
         ${temFoto
           ? `<div class="cc-foto-wrap">
-               <img loading="lazy" decoding="async" src="${escAttr(item.foto)}" class="cc-item-foto" onerror="this.parentNode.style.display='none'">
+               <img loading="lazy" decoding="async" src="${escAttr(cldMini(item.foto, 180))}" class="cc-item-foto" onerror="this.parentNode.style.display='none'">
                <button class="cc-foto-zoom" aria-label="Ver foto de ${escAttr(item.nome)}" onclick="event.stopPropagation();ccAbrirFoto('${escJsArg(item.id)}')">🔍</button>
              </div>`
           : `<div class="cc-item-foto-placeholder">${placeholderEmoji}</div>`}
@@ -8912,7 +8924,7 @@
     return `
       <div class="cc-item-card" id="cc-card-${item.id}" aria-disabled="true" style="margin-bottom:8px;opacity:.5;">
         ${item.foto
-          ? `<div class="cc-foto-wrap"><img loading="lazy" decoding="async" src="${escAttr(item.foto)}" class="cc-item-foto" style="filter:grayscale(1);" onerror="this.parentNode.style.display='none'"></div>`
+          ? `<div class="cc-foto-wrap"><img loading="lazy" decoding="async" src="${escAttr(cldMini(item.foto, 180))}" class="cc-item-foto" style="filter:grayscale(1);" onerror="this.parentNode.style.display='none'"></div>`
           : `<div class="cc-item-foto-placeholder">${placeholderEmoji}</div>`}
         <div class="cc-item-info">
           <div class="cc-item-nome">${escHTML(item.nome)}</div>
@@ -8929,7 +8941,7 @@
     return `
       <div class="cc-item-card cc-servico-card" id="cc-card-${item.id}" style="margin-bottom:8px;${item.destaque==='SIM'?'border-color:rgba(245,158,11,0.5);background:rgba(245,158,11,0.05);':''}">
         ${temFoto
-          ? `<img loading="lazy" decoding="async" src="${escAttr(item.foto)}" class="cc-item-foto" onclick="ccAbrirFoto('${escJsArg(item.id)}')" style="cursor:zoom-in;" onerror="this.style.display='none'">`
+          ? `<img loading="lazy" decoding="async" src="${escAttr(cldMini(item.foto, 180))}" class="cc-item-foto" onclick="ccAbrirFoto('${escJsArg(item.id)}')" style="cursor:zoom-in;" onerror="this.style.display='none'">`
           : `<div class="cc-item-foto-placeholder">${placeholderEmoji}</div>`}
         <div class="cc-item-info">
           <div class="cc-item-nome">
@@ -8958,7 +8970,7 @@
         <div class="cc-vitrine-foto-wrap"${zoomAttr}>
           <div class="cc-vitrine-foto-ph">${placeholderEmoji}</div>
           ${temFoto
-            ? `<img loading="lazy" decoding="async" src="${escAttr(item.foto)}" class="cc-vitrine-foto" onerror="this.style.display='none'">`
+            ? `<img loading="lazy" decoding="async" src="${escAttr(cldMini(item.foto, 480))}" class="cc-vitrine-foto" onerror="this.style.display='none'">`
             : ''}
           ${item.destaque === 'SIM' ? '<span class="cc-vitrine-badge">⭐ Destaque</span>' : ''}
         </div>

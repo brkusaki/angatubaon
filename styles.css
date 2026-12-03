@@ -286,9 +286,11 @@
       background: var(--surface); border: 1px solid var(--border);
       border-radius: var(--r-lg); padding: 12px 12px 12px 16px;
       position: relative; overflow: hidden;
-      transform: translateZ(0); transition: transform 0.15s, border-color 0.3s;
+      /* Sem translateZ(0): virava uma camada de GPU por card e, com dezenas
+         de lojas, a rolagem rápida no Android ficava com a tela em branco. */
+      transition: transform 0.15s, border-color 0.3s;
     }
-    .store-card:active { transform: scale(0.984) translateZ(0); }
+    .store-card:active { transform: scale(0.984); }
 
     /* ── Favoritos: coração só no modal de detalhes ── */
     .fav-btn-big {
@@ -388,9 +390,6 @@
     .badge-closed { background:rgba(255,68,68,0.14);  color:#ff8585; }
     .badge-closed .badge-dot { background:#ff8585; }
     /* Em cards com foto, badges ganham fundo sólido para legibilidade */
-    .store-card.plano-pro.has-cover .badge {
-      backdrop-filter: blur(4px);
-    }
     .store-card.plano-pro.has-cover .badge-closed { background:rgba(255,68,68,0.25); color:#ffb0b0; }
     .store-card.plano-pro.has-cover .badge-open   { background:rgba(0,208,132,0.25); color:#5dffba; }
     .store-card.plano-pro.has-cover .badge-zap    { background:rgba(245,158,11,0.25); color:#ffce7a; }
@@ -431,10 +430,10 @@
       width:46px; height:46px; min-width:46px; border-radius:14px;
       display:flex; align-items:center; justify-content:center;
       font-size:1.2rem; flex-shrink:0;
-      transform:translateZ(0); transition:transform 0.1s;
+      transition:transform 0.1s;
       -webkit-tap-highlight-color:transparent;
     }
-    .btn-wpp:active { transform:scale(0.88) translateZ(0); }
+    .btn-wpp:active { transform:scale(0.88); }
     .btn-wpp.open   { background:linear-gradient(135deg,#25d366,#128c7e); color:#fff; box-shadow:0 2px 12px rgba(37,211,102,0.4); }
     .btn-wpp.zap    { background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; box-shadow:0 2px 12px rgba(245,158,11,0.35); }
     .btn-wpp.disabled { background:var(--surface2); color:#333; cursor:not-allowed; pointer-events:none; opacity:0.4; }
@@ -442,8 +441,8 @@
     /* Em cards Pro com foto, o WPP precisa de fundo sólido para não sumir */
     .store-card.plano-pro.has-cover .btn-wpp.open { box-shadow:0 2px 16px rgba(37,211,102,0.55); }
     .store-card.plano-pro.has-cover .btn-wpp.closed {
-      background:rgba(0,0,0,0.5); border:1px solid rgba(37,211,102,0.45);
-      color:#25d366; backdrop-filter:blur(4px);
+      background:rgba(0,0,0,0.6); border:1px solid rgba(37,211,102,0.45);
+      color:#25d366;
     }
 
     /* botão telefone */
@@ -2626,11 +2625,13 @@
     ════════════════════════════════════════════ */
     .detail-overlay {
       position: fixed; inset: 0; z-index: 3000;
-      background: rgba(0,0,0,0.88);
+      /* Sem backdrop-filter: com o fundo 88-90% preto o desfoque quase não
+         aparecia, mas a GPU refazia o blur da tela toda a cada quadro (há
+         animações por baixo) e a lista do cardápio sumia na rolagem rápida. */
+      background: rgba(0,0,0,0.9);
       display: flex; align-items: flex-end; justify-content: center;
       opacity: 0; pointer-events: none;
       transition: opacity 0.28s ease;
-      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
     .detail-overlay.open { opacity: 1; pointer-events: auto; }
 

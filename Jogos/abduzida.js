@@ -63,7 +63,7 @@
   ];
   // A sala de teste: x = centro, y = altura do chão, l = largura do desenho
   var SALA = {
-    larg: 36,
+    larg: 64,
     plats: [
       { s: 4, x: 2.2, y: 0.0, l: 4.6 },
       { s: 1, x: 7.0, y: 0.7, l: 3.4 },
@@ -72,14 +72,21 @@
       { s: 6, x: 22.6, y: 2.5, l: 3.8 },
       { s: 5, x: 26.8, y: 1.3, l: 3.4 },
       { s: 4, x: 32.4, y: 0.4, l: 5.2 },
+      // corredor da fuga
+      { s: 1, x: 37.6, y: 1.2, l: 3.4 },
+      { s: 3, x: 41.8, y: 2.0, l: 3.6 },
+      { s: 2, x: 46.6, y: 1.0, l: 4.6 },
+      { s: 5, x: 51.0, y: 1.8, l: 3.4 },
+      { s: 6, x: 55.0, y: 2.6, l: 3.8 },
+      { s: 4, x: 60.2, y: 1.2, l: 5.6 },
       // escondida: só aparece (e só segura) com o piado. Chega pulando
       // da árvore (x 22,6) e planando para a esquerda.
       { s: 4, x: 19.0, y: 4.2, l: 3.0, oculta: true }
     ],
-    fungos: [{ x: 1.0, y: 0.0 }, { x: 15.9, y: 1.0 }, { x: 33.6, y: 0.4 }],
+    fungos: [{ x: 1.0, y: 0.0 }, { x: 15.9, y: 1.0 }, { x: 61.4, y: 1.2 }],
     vagalumes: [{ x: 18.6, y: 5.0 }],
     larva: { x: 18.6, y: 1.0, min: 16.0, max: 19.4 },
-    saida: 34.2,
+    saida: 61.8,
     abismo: -4.5,
     // fuga: passou da larva, a Coisa acorda atrás e persegue até a saída
     caca: { gatilho: 21.4, cpX: 21.6, cpY: 2.5 }
@@ -108,7 +115,7 @@
       brasa: 1, calma: 1, vida: VIDA_MAX, cpX: SALA.plats[0].x - 0.8, cpY: 0, piadoCd: 0, tOlhar: 0,
       tEsq: 0, esqCd: 0, esqAr: true };
     larva = { x: SALA.larva.x, y: SALA.larva.y, lado: -1, vx: 0, est: 'patrulha', t: 0, vida: 4, tPasso: 0, alerta: 0, recarga: 0, flash: 0 };
-    coisa = { acordou: false, avisou: false, ativa: false, x: -20, mx: -20, my: 0, vx: 0, vy: 0, est: 'segue', t: 0, cd: 0, espera: 0, ang: 0, bx: 0, by: 0 };
+    coisa = { acordou: false, avisou: false, ativa: false, x: -20, mx: -20, my: 0, est: 'arrasta', t: 0, cd: 0, espera: 0, ang: 0, estica: 0, fase: 0, pulso: 0, vImp: 0 };
     jogo = { t: 0, vagalumes: 0, quedas: 0, mortes: 0, pegas: 0, revela: 0, pegos: {}, toast: 0, hitstop: 0, shake: 0, corte: null };
   }
 
@@ -185,8 +192,10 @@
       esquiva: function () { ruido(0.14, 1400, 0.16, 0.7); },
       chiado: function () { ruido(0.5, 3200, 0.1, 4); ton('sawtooth', 900, 1500, 0.45, 0.04); },
       rosnado: function () { ton('sawtooth', 55, 42, 1.6, 0.22); ruido(1.4, 140, 0.18, 0.6); },
-      // grito agudo antes do bote (o aviso)
-      agarrar: function () { ton('sawtooth', 300, 1200, 0.4, 0.12); ruido(0.4, 2600, 0.14, 3); },
+      // arrasto molhado a cada pulso; inspiração (o aviso) e a investida
+      arrasto: function () { ruido(0.35, 260, 0.22, 1.5); ruido(0.2, 900, 0.06, 2); },
+      inspira: function () { ruido(0.3, 1800, 0.16, 2); ton('sawtooth', 200, 700, 0.3, 0.07); },
+      investida: function () { ton('sawtooth', 140, 45, 0.6, 0.3); ruido(0.5, 400, 0.4, 0.7); ruido(0.3, 2400, 0.12, 2); },
       pegou: function () { ton('sine', 90, 40, 0.5, 0.4); ruido(0.6, 300, 0.45, 0.8); ton('sawtooth', 160, 50, 0.9, 0.2, 0.1); },
       rugido: function () {
         ton('sawtooth', 110, 38, 1.8, 0.35); ton('square', 73, 30, 1.6, 0.15, 0.05);
@@ -438,7 +447,10 @@
     var g = new T.Group();
     var cW = CORPO_H * AST.coisa.width / AST.coisa.height;
     // a ponta das mãos pintadas fica a ~88% da largura: x = 0 do grupo
-    var corpo = plano(cW, CORPO_H, new T.MeshBasicMaterial({ map: tex.coisa, transparent: true, depthWrite: false, fog: false, color: 0xd8d0d0 }), -(0.885 - 0.5) * cW, 0);
+    // malha subdividida: o JS ondula os vértices a cada quadro (o "arrasto")
+    var cGeo = new T.PlaneGeometry(cW, CORPO_H, 28, 14);
+    cGeo.translate(-(0.885 - 0.5) * cW, 0, 0);
+    var corpo = new T.Mesh(cGeo, new T.MeshBasicMaterial({ map: tex.coisa, transparent: true, depthWrite: false, fog: false, color: 0xd8d0d0 }));
     corpo.renderOrder = 5;
     g.add(corpo);
     // braço: faixa escura que liga o corpo até o pulso
@@ -456,7 +468,8 @@
     var mH = MAO_W * AST.mao.height / AST.mao.width;
     var mao = plano(MAO_W, mH, new T.MeshBasicMaterial({ map: tex.mao, transparent: true, alphaTest: 0.05, depthWrite: false, fog: false, color: 0xdcd6d2 }), MAO_W / 2, (MAO_PIVO_Y - 0.5) * mH);
     mao.renderOrder = 7;
-    return { corpo: g, braco: braco, mao: mao, palma: [MAO_PALMA[0] * MAO_W, (MAO_PIVO_Y - MAO_PALMA[1]) * mH] };
+    return { corpo: g, braco: braco, mao: mao, palma: [MAO_PALMA[0] * MAO_W, (MAO_PIVO_Y - MAO_PALMA[1]) * mH],
+      geo: cGeo, base: cGeo.attributes.position.array.slice(), x0: -0.885 * cW, w: cW };
   }
 
   function plano(w, h, mat, ax, ay) {
@@ -492,7 +505,7 @@
     // fundo distante (z −12): dois painéis espelhados, sem luz (brilho próprio baixo)
     var fundoMat = new T.MeshBasicMaterial({ map: tex.fundo, color: 0xb4c6ca });
     var fH = 19, fW = fH * AST.fundo.width / AST.fundo.height;
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < Math.ceil((SALA.larg + 12) / fW) + 1; i++) {
       var f = plano(fW, fH, fundoMat);
       f.position.set(-6 + i * fW, 3.4, -12);
       if (i % 2) f.scale.x = -1;
@@ -501,7 +514,7 @@
     // meio (z −4): painéis orgânicos com bordas esfumadas
     var meioMat = new T.MeshLambertMaterial({ map: tex.meio, transparent: true, alphaTest: 0.02, depthWrite: false, emissive: 0x3d5256, emissiveMap: tex.meio });
     var mH = 9.5, mW = mH * AST.meio.width / AST.meio.height;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < Math.ceil((SALA.larg + 10) / (mW * 0.82)) + 1; i++) {
       var m = plano(mW, mH, meioMat);
       m.position.set(-3 + i * mW * 0.82, 2.6 + (i % 2 ? 0.7 : -0.2), -4);
       if (i % 2) m.scale.x = -1;
@@ -595,7 +608,7 @@
     var frenteMat = new T.MeshBasicMaterial({ map: tex.frente, transparent: true, depthWrite: false, fog: false, color: 0x8fa3a8 });
     var frente = new T.Group();
     var frH = 4.8, frW = frH * AST.frente.width / AST.frente.height;
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < Math.ceil((SALA.larg + 8) / (frW * 0.98)) + 1; i++) {
       var fr = plano(frW, frH, frenteMat);
       fr.position.set(-2 + i * frW * 0.98, 0, 0);
       if (i % 2) fr.scale.x = -1;
@@ -607,8 +620,9 @@
 
     G = { cena: cena, cam: cam, renderer: renderer, luz: luz, hemi: hemi, plats: plats, fungos: fungos, vagas: vagas,
       corMesh: corMesh, tCor: tCor, brasa: brasa, larvaMesh: larvaMesh, larvaMats: larvaMats, isca: isca, anel: anel,
-      frente: frente, frW: frW, saida: saida, camX: 0, camY: 2.2, tAnel: 9,
-      luzCoisa: luzCoisa, corte: corte, fantasmas: fantasmas, rastro: [], coisa: coisaG.corpo, braco: coisaG.braco, mao: coisaG.mao, palma: coisaG.palma };
+      frente: frente, frW: frW, saida: saida, camX: 0, camY: 2.2, camZ: CAM_Z, tAnel: 9,
+      luzCoisa: luzCoisa, corte: corte, fantasmas: fantasmas, rastro: [], coisa: coisaG.corpo, braco: coisaG.braco, mao: coisaG.mao, palma: coisaG.palma,
+      corpoGeo: coisaG.geo, corpoBase: coisaG.base, corpoX0: coisaG.x0, corpoW: coisaG.w };
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -867,29 +881,25 @@
     if (Math.abs(dx) < 0.8 && c.y - l.y < 0.95 && c.y - l.y > -1.0 && l.est !== 'atordoa') dano(1, l.x);
   }
 
-  /* ── a Coisa: a mão segue a coruja colada, se arma e dá o bote ─────
-     segue  → acompanha a coruja um pouco mais devagar que ela correndo
-              (parou, é pega); se ficar longe, o braço estica mais rápido
-     mira   → para, abre e treme (aviso de 0,42 s)
-     bote   → dispara onde a coruja VAI estar (pule ou use a esquiva)
-     volta  → recolhe um pouco, depois segue de novo
-     pegou  → agarrou: puxa a coruja e a fuga recomeça do início        */
+  /* ── a Coisa: se ARRASTA atrás da coruja e dá investidas do nada ────
+     O corpo é a ameaça (como o Caçador do Well Dweller): avança em pulsos,
+     como quem se arrasta, e de vez em quando se encolhe (aviso curto) e dá
+     um impulso que termina logo atrás da coruja — quase pega. A mão sai da
+     frente do corpo e tenta agarrar; no impulso ela estica mais.
+       arrasta  → avança em pulsos (média um pouco abaixo da coruja andando)
+       arma     → se encolhe por 0,3 s (o aviso)
+       impulso  → dispara até ~2,7 m atrás de onde a coruja VAI estar
+       recupera → quase para por meio segundo
+       pegou    → agarrou: puxa a coruja e a fuga recomeça do início      */
   function distMao() { return Math.hypot(coisa.mx - cor.x, coisa.my - (cor.y + 0.5)); }
-  function pertoCoisa() { return coisa && coisa.ativa ? clamp(1 - (distMao() - 0.6) / 5.5, 0, 1) : 0; }
-
-  // um pouco MAIS rápida que a coruja andando (4,3) e mais lenta que no ar
-  // (4,6) ou na esquiva: no chão ela encosta; longe, o braço estica rápido
-  function seguir(k, dx, dy, d, dt) {
-    var v = 4.45 + (d > 3.8 ? (d - 3.8) * 2.5 : 0);
-    var vv = Math.min(v, d * 3);
-    k.vx = lerp(k.vx, dx / d * vv, Math.min(1, dt * 5));
-    k.vy = lerp(k.vy, dy / d * vv, Math.min(1, dt * 5));
-  }
+  function frenteCoisa() { return coisa.x + coisa.estica * 0.7; }
+  function pertoCoisa() { return coisa && coisa.ativa ? clamp(1 - (cor.x - frenteCoisa() - 2) / 5, 0, 1) : 0; }
+  function corpoY() { return G.camY - 0.5 + Math.sin(tempoGlobal * 1.7) * 0.15; }
 
   function reiniciarCoisa() {
     var k = coisa, c = cor;
-    k.x = c.x - 6.3; k.mx = c.x - 5.5; k.my = c.y + 1.2; k.vx = k.vy = 0;
-    k.est = 'segue'; k.t = 0; k.espera = 1.2; k.cd = 1.8; k.ang = 0;
+    k.x = c.x - 6.5; k.mx = k.x + 1; k.my = c.y + 0.8; k.estica = 0;
+    k.est = 'arrasta'; k.t = 0; k.espera = 1.2; k.cd = 1.5; k.ang = 0; k.fase = 0; k.pulso = 0;
   }
 
   function atualizarCoisa(dt) {
@@ -903,54 +913,74 @@
       toast('CORRE!', 1.6);
     }
     if (!k.acordou) return;
-    var dx, dy, d;
-    // fim da fuga: a mão recolhe e o corpo volta para o escuro
+    var by = corpoY();
+    // fim da fuga: recolhe e volta para o escuro
     if (!k.ativa) {
-      k.mx = lerp(k.mx, k.x - 2, dt * 1.5); k.my = lerp(k.my, G.camY, dt * 1.5);
-      k.x -= 2.5 * dt;
+      k.x -= 3 * dt; k.estica = lerp(k.estica, -0.6, dt * 3);
+      k.mx = lerp(k.mx, k.x - 1, dt * 2); k.my = lerp(k.my, by, dt * 2);
       return;
     }
     if (c.x >= SALA.saida - 0.5) { k.ativa = false; som.rugido(); return; }
-    if (k.espera > 0) { k.espera -= dt; return; }
-    k.t -= dt; k.cd -= dt;
-    var alvoX = c.x, alvoY = c.y + 0.5;
-    dx = alvoX - k.mx; dy = alvoY - k.my; d = Math.hypot(dx, dy) || 1;
 
-    if (k.est === 'segue') {
-      seguir(k, dx, dy, d, dt);
-      if (d < 4.0 && k.cd <= 0) { k.est = 'mira'; k.t = 0.42; som.agarrar(); }
-    } else if (k.est === 'mira') {
-      seguir(k, dx, dy, d, dt);                            // continua vindo, tremendo
-      if (k.t <= 0) {
-        k.est = 'bote'; k.t = 0.34;
-        k.bx = alvoX + c.vx * 0.3; k.by = alvoY + (c.chao ? 0 : c.vy * 0.12);
-      }
-    } else if (k.est === 'bote') {
-      var bx = k.bx - k.mx, by = k.by - k.my, bd = Math.hypot(bx, by) || 1;
-      k.vx = bx / bd * 18; k.vy = by / bd * 18;
-      if (bd < 0.3 || k.t <= 0) { k.est = 'volta'; k.t = 0.55; }
-    } else if (k.est === 'volta') {
-      k.vx = lerp(k.vx, -1.5, Math.min(1, dt * 6)); k.vy = lerp(k.vy, 0, Math.min(1, dt * 6));
-      if (k.t <= 0) { k.est = 'segue'; k.cd = 1.2 + Math.random() * 1.4; }
-    } else if (k.est === 'pegou') {
-      k.vx = -5; k.vy = 0;
-      c.x = k.mx; c.y = k.my - 0.5; c.vx = c.vy = 0; c.tDano = 0.3;
-      if (k.t <= 0) {
-        jogo.pegas++;
-        c.x = c.cpX; c.y = c.cpY; c.chao = true; c.invul = 1.2; c.tDano = 0; c.tEsq = 0;
-        c.brasa = Math.max(c.brasa, 0.6);
-        reiniciarCoisa();
-        toast('Ela te pegou. De novo… CORRE!');
+    var v = 0, alvoEst = 0;
+    if (k.espera > 0) k.espera -= dt;
+    else {
+      k.t -= dt; k.cd -= dt;
+      var gap = c.x - k.x;
+      if (k.est === 'arrasta') {
+        // pulsos de arrasto: acelera e freia ~1 vez por segundo
+        k.fase += dt * 5.5;
+        var p = 0.5 - 0.5 * Math.cos(k.fase);
+        if (k.pulso < 0.9 && p >= 0.9) som.arrasto();
+        k.pulso = p;
+        v = 1.2 + 5.2 * p + (gap > 5 ? (gap - 5) * 1.8 : 0);       // longe demais? acelera
+        alvoEst = (p - 0.5) * 0.45;
+        if (k.cd <= 0 && gap < 8) { k.est = 'arma'; k.t = 0.3; som.inspira(); }
+      } else if (k.est === 'arma') {
+        v = 0.4; alvoEst = -0.9;
+        if (k.t <= 0) {
+          // mira em ~2,7 m atrás de onde a coruja vai estar: a mão passa raspando
+          var alvo = c.x + c.vx * 0.35 - 2.9 + Math.random() * 0.4;
+          k.vImp = Math.max(5, (alvo - k.x) / 0.35);
+          k.est = 'impulso'; k.t = 0.35;
+          som.investida(); tremer(0.3);
+        }
+      } else if (k.est === 'impulso') {
+        v = k.vImp; alvoEst = 1.0;
+        if (k.t <= 0) { k.est = 'recupera'; k.t = 0.55; }
+      } else if (k.est === 'recupera') {
+        v = 0.8; alvoEst = 0.2;
+        if (k.t <= 0) { k.est = 'arrasta'; k.cd = 1.6 + Math.random() * 2.4; }   // "do nada"
+      } else if (k.est === 'pegou') {
+        v = -3; alvoEst = -0.4;
+        c.x = k.mx; c.y = k.my - 0.5; c.vx = c.vy = 0; c.tDano = 0.3;
+        if (k.t <= 0) {
+          jogo.pegas++;
+          c.x = c.cpX; c.y = c.cpY; c.chao = true; c.invul = 1.2; c.tDano = 0; c.tEsq = 0;
+          c.brasa = Math.max(c.brasa, 0.6);
+          reiniciarCoisa();
+          toast('Ela te pegou. De novo… CORRE!');
+          return;
+        }
       }
     }
-    if (k.est !== 'pegou') { k.mx += k.vx * dt; k.my += k.vy * dt; }
-    else { k.mx += k.vx * dt; }
-    k.my = clamp(k.my, SALA.abismo + 1, 8);
-    // o corpo vem atrás da mão
-    k.x = lerp(k.x, k.mx - 0.6, Math.min(1, dt * 4));
-    // agarrou? (a esquiva passa por dentro da mão)
-    if (k.est !== 'pegou' && k.est !== 'volta' && distMao() < 0.72 && c.invul <= 0) {
+    k.x += v * dt;
+    k.estica = lerp(k.estica, alvoEst, Math.min(1, dt * (k.est === 'impulso' ? 12 : 6)));
+
+    // mão: sai da frente do corpo em direção à coruja, com alcance limitado
+    var fx = frenteCoisa(), fy = by + 0.4;
+    if (k.est !== 'pegou') {
+      var ox = c.x - fx, oy = c.y + 0.5 - fy, od = Math.hypot(ox, oy) || 1;
+      var alc = k.est === 'impulso' ? 1.7 : (k.est === 'arma' ? 0.5 : 1.3 + Math.sin(tempoGlobal * 2) * 0.3);
+      var r = Math.min(alc, od);
+      k.mx = lerp(k.mx, fx + ox / od * r, Math.min(1, dt * (k.est === 'impulso' ? 14 : 5)));
+      k.my = lerp(k.my, fy + oy / od * r, Math.min(1, dt * (k.est === 'impulso' ? 14 : 5)));
+    } else { k.mx = lerp(k.mx, fx, dt * 3); k.my = lerp(k.my, fy, dt * 3); }
+
+    // pegou? (pelo corpo ou pela mão; a esquiva passa por dentro)
+    if (k.est !== 'pegou' && c.invul <= 0 && (c.x < fx - 0.2 || distMao() < 0.55)) {
       k.est = 'pegou'; k.t = 1.0;
+      k.mx = c.x; k.my = c.y + 0.5;
       som.pegou(); tremer(0.7);
       el.fx.classList.add('ab-dano'); setTimeout(function () { el.fx.classList.remove('ab-dano'); }, 500);
     }
@@ -1060,20 +1090,27 @@
     // ── a Coisa
     var perto = 0;
     if (G.coisa.visible && coisa) {
-      var k = coisa;
+      var k = coisa, by = corpoY();
       perto = pertoCoisa();
-      G.coisa.position.set(k.x, (G.camY - 0.5) + Math.sin(t * 1.7) * 0.15, 0.75);
-      G.coisa.scale.y = 1 + Math.sin(t * 2.3) * 0.02;
+      // arrasto: o corpo sobe e desce a cada pulso
+      G.coisa.position.set(k.x, by - Math.abs(Math.sin(k.fase || 0)) * 0.18, 0.75);
+      // o corpo ondula, mais forte na frente (onde estão as mãos pintadas);
+      // encolhe no aviso e estica no impulso
+      var pa = G.corpoGeo.attributes.position, a = pa.array, b = G.corpoBase;
+      for (var vi = 0; vi < a.length; vi += 3) {
+        var bx = b[vi], byy = b[vi + 1], u = (bx - G.corpoX0) / G.corpoW, w = u * u * u;
+        a[vi] = bx + (Math.sin(t * 4.2 + byy * 1.6 + u * 4) * 0.22 + k.estica) * w;
+        a[vi + 1] = byy + Math.sin(t * 3.3 + u * 6 + byy) * 0.14 * w + Math.sin(t * 1.5 + u * 2) * 0.05;
+      }
+      pa.needsUpdate = true;
       // ombro do braço: dentro da massa
-      var ax = k.x - 3.6, ay = G.camY - 0.2 + Math.sin(t * 1.7) * 0.15;
-      // a mão aponta para a coruja (no bote, para onde ela vai)
-      var mira = k.est === 'bote' ? Math.atan2(k.by - k.my, k.bx - k.mx) : Math.atan2(c.y + 0.5 - k.my, c.x - k.mx);
-      if (k.est === 'pegou' || !k.ativa) mira = Math.atan2(k.my - ay, k.mx - ax);
+      var ax = k.x - 2.4, ay = by + 0.2;
+      var mira = k.est === 'pegou' || !k.ativa ? Math.atan2(k.my - ay, k.mx - ax) : Math.atan2(c.y + 0.5 - k.my, c.x - k.mx);
       var dA = Math.atan2(Math.sin(mira - k.ang), Math.cos(mira - k.ang));
-      k.ang += dA * Math.min(1, dt * (k.est === 'bote' ? 14 : 5));
+      k.ang += dA * Math.min(1, dt * (k.est === 'impulso' ? 14 : 5));
       var rot = k.ang - MAO_ANG;
-      var esc = k.est === 'mira' ? 1.14 : (k.est === 'pegou' ? 0.82 : 1);
-      var tr = k.est === 'mira' ? (Math.random() - 0.5) * 0.12 : 0;
+      var esc = k.est === 'arma' ? 1.12 : (k.est === 'pegou' ? 0.82 : 1);
+      var tr = k.est === 'arma' ? (Math.random() - 0.5) * 0.12 : 0;
       var cs = Math.cos(rot), sn = Math.sin(rot), pl = G.palma;
       // pulso = palma − (palma local girada)
       var px = k.mx - (pl[0] * cs - pl[1] * sn) * esc + tr, py = k.my - (pl[0] * sn + pl[1] * cs) * esc + tr;
@@ -1084,8 +1121,8 @@
       G.braco.position.set((ax + px) / 2, (ay + py) / 2, 0.78);
       G.braco.rotation.z = Math.atan2(byl, bxl);
       G.braco.scale.set(bl + 0.4, 0.62, 1);
-      G.luzCoisa.position.set(k.mx, k.my, 1.4);
-      G.luzCoisa.intensity = k.ativa ? (k.est === 'mira' ? 7 : 3.5) + Math.sin(t * 3) : 0;
+      G.luzCoisa.position.set(k.x - 0.5, by + 0.5, 1.6);
+      G.luzCoisa.intensity = k.ativa ? (k.est === 'arma' || k.est === 'impulso' ? 8 : 3.5) + Math.sin(t * 3) : 0;
       som.ronco(k.ativa ? Math.max(perto, 0.25) : 0);
     }
 
@@ -1116,16 +1153,21 @@
 
     // ── câmera: segue com atraso, olha à frente (mais ainda na fuga)
     // na fuga a câmera recua conforme a Coisa chega perto: ver ela vindo é o medo
-    var alvoX = coisa && coisa.ativa ? c.x + 0.3 - perto * 0.9 : c.x + c.lado * 1.4 + c.vx * 0.25;
+    var fuga = coisa && coisa.ativa;
+    var alvoX = fuga ? c.x - 0.5 - perto * 0.6 : c.x + c.lado * 1.4 + c.vx * 0.25;
     alvoX = clamp(alvoX, 5.5, SALA.larg - 5.5);
     var alvoY = clamp(c.y + 1.3, 1.4, 6);
     G.camX = lerp(G.camX, alvoX, Math.min(1, dt * 3));
     G.camY = lerp(G.camY, alvoY, Math.min(1, dt * 2.2));
     var calma = c.calma, sh = (calma < 0.35 ? (0.35 - calma) * 0.12 : 0) + perto * 0.06;
     if (jogo) { sh += jogo.shake * 0.5; jogo.shake = Math.max(0, jogo.shake - dt * 1.5); }
-    G.cam.position.set(G.camX + (Math.random() - 0.5) * sh, G.camY + (Math.random() - 0.5) * sh, CAM_Z);
+    // na fuga a câmera afasta um pouco para caber a Coisa inteira
+    G.camZ = lerp(G.camZ, fuga ? CAM_Z + 2 : CAM_Z, Math.min(1, dt * 1.5));
+    G.cam.position.set(G.camX + (Math.random() - 0.5) * sh, G.camY + (Math.random() - 0.5) * sh, G.camZ);
     G.cam.lookAt(G.camX, G.camY - 0.5, 0);
     G.frente.position.y = G.camY - 0.4;
+    // com a câmera afastada, a frente cresce junto para manter o mesmo enquadramento
+    var fs = (G.camZ - 4) / (CAM_Z - 4); G.frente.scale.set(fs, fs, 1);
 
     // ── HUD e efeitos (DOM)
     el.brasa.style.width = (f * 100).toFixed(1) + '%';

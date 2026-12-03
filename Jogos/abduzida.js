@@ -82,7 +82,7 @@
     saida: 34.2,
     abismo: -4.5,
     // fuga: passou da larva, a Coisa acorda atrás e persegue até a saída
-    caca: { gatilho: 21.4, cpX: 21.6, cpY: 2.5, atras: 8.5, velIni: 3.3, velFim: 4.0 }
+    caca: { gatilho: 21.4, cpX: 21.6, cpY: 2.5 }
   };
 
   /* ── física da coruja (m, s) ─────────────────────────────────── */
@@ -108,8 +108,8 @@
       brasa: 1, calma: 1, vida: VIDA_MAX, cpX: SALA.plats[0].x - 0.8, cpY: 0, piadoCd: 0, tOlhar: 0,
       tEsq: 0, esqCd: 0, esqAr: true };
     larva = { x: SALA.larva.x, y: SALA.larva.y, lado: -1, vx: 0, est: 'patrulha', t: 0, vida: 4, tPasso: 0, alerta: 0, recarga: 0, flash: 0 };
-    coisa = { acordou: false, avisou: false, ativa: false, x: -20, espera: 0, t: 0 };
-    jogo = { t: 0, vagalumes: 0, quedas: 0, mortes: 0, revela: 0, pegos: {}, toast: 0, hitstop: 0, shake: 0, corte: null };
+    coisa = { acordou: false, avisou: false, ativa: false, x: -20, mx: -20, my: 0, vx: 0, vy: 0, est: 'segue', t: 0, cd: 0, espera: 0, ang: 0, bx: 0, by: 0 };
+    jogo = { t: 0, vagalumes: 0, quedas: 0, mortes: 0, pegas: 0, revela: 0, pegos: {}, toast: 0, hitstop: 0, shake: 0, corte: null };
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -185,6 +185,9 @@
       esquiva: function () { ruido(0.14, 1400, 0.16, 0.7); },
       chiado: function () { ruido(0.5, 3200, 0.1, 4); ton('sawtooth', 900, 1500, 0.45, 0.04); },
       rosnado: function () { ton('sawtooth', 55, 42, 1.6, 0.22); ruido(1.4, 140, 0.18, 0.6); },
+      // grito agudo antes do bote (o aviso)
+      agarrar: function () { ton('sawtooth', 300, 1200, 0.4, 0.12); ruido(0.4, 2600, 0.14, 3); },
+      pegou: function () { ton('sine', 90, 40, 0.5, 0.4); ruido(0.6, 300, 0.45, 0.8); ton('sawtooth', 160, 50, 0.9, 0.2, 0.1); },
       rugido: function () {
         ton('sawtooth', 110, 38, 1.8, 0.35); ton('square', 73, 30, 1.6, 0.15, 0.05);
         ruido(1.6, 260, 0.5, 0.5); ruido(1.2, 900, 0.18, 0.8);
@@ -357,7 +360,7 @@
   }
   function carregarAssets(prog) {
     if (carregandoAst) return carregandoAst;
-    var nomes = ['coruja', 'fundo', 'meio', 'frente', 'larva1', 'larva2', 'larva3', 'plat1', 'plat2', 'plat3', 'plat4', 'plat5', 'plat6'];
+    var nomes = ['coruja', 'fundo', 'meio', 'frente', 'coisa', 'mao', 'larva1', 'larva2', 'larva3', 'plat1', 'plat2', 'plat3', 'plat4', 'plat5', 'plat6'];
     var out = {}, feitos = 0;
     carregandoAst = Promise.all(nomes.map(function (n) {
       return new Promise(function (ok, erro) {
@@ -425,51 +428,35 @@
     }
     var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
-  // a Coisa provisória: massa escura + braços que balançam + muitos olhos
-  function montarCoisa() {
+  // a Coisa: o corpo (massa de olhos) fica atrás; a MÃO, presa num braço que
+  // estica, é quem persegue e agarra (como a mão do Caçador no Well Dweller)
+  var CORPO_H = 7.4, MAO_W = 3.4;
+  var MAO_PIVO_Y = 0.874;            // onde o antebraço entra na imagem (fração do topo)
+  var MAO_PALMA = [0.547, 0.524];    // centro da palma na imagem (fração)
+  var MAO_ANG = 0.27;                // a mão da imagem já aponta ~15° para cima
+  function montarCoisa(tex) {
     var g = new T.Group();
-    var c = document.createElement('canvas'); c.width = c.height = 512;
-    var x = c.getContext('2d');
-    var gr = x.createLinearGradient(0, 0, 512, 0);
-    gr.addColorStop(0, 'rgba(2,2,4,1)'); gr.addColorStop(0.75, 'rgba(6,4,10,.96)'); gr.addColorStop(1, 'rgba(10,6,14,0)');
-    x.fillStyle = gr;
-    x.beginPath(); x.moveTo(0, 0);
-    for (var yy = 0; yy <= 512; yy += 32) x.lineTo(400 + Math.sin(yy * 0.05) * 50 + Math.sin(yy * 0.13) * 28, yy);
-    x.lineTo(0, 512); x.closePath(); x.fill();
-    var tCorpo = new T.CanvasTexture(c); tCorpo.colorSpace = T.SRGBColorSpace;
-    // a borda ondulada do desenho fica a ~78% da largura: alinha ela com x = 0 (a frente da Coisa)
-    var corpo = plano(10, 10, new T.MeshBasicMaterial({ map: tCorpo, transparent: true, depthWrite: false, fog: false }), -2.9, 0);
+    var cW = CORPO_H * AST.coisa.width / AST.coisa.height;
+    // a ponta das mãos pintadas fica a ~88% da largura: x = 0 do grupo
+    var corpo = plano(cW, CORPO_H, new T.MeshBasicMaterial({ map: tex.coisa, transparent: true, depthWrite: false, fog: false, color: 0xd8d0d0 }), -(0.885 - 0.5) * cW, 0);
     corpo.renderOrder = 5;
     g.add(corpo);
-    // braço (tentáculo afinando)
-    var cb = document.createElement('canvas'); cb.width = 512; cb.height = 64;
+    // braço: faixa escura que liga o corpo até o pulso
+    var cb = document.createElement('canvas'); cb.width = 256; cb.height = 64;
     var xb = cb.getContext('2d');
-    xb.fillStyle = '#07050a';
-    xb.beginPath(); xb.moveTo(0, 8); xb.quadraticCurveTo(300, 14, 512, 32); xb.quadraticCurveTo(300, 50, 0, 56); xb.closePath(); xb.fill();
-    xb.fillStyle = 'rgba(120,30,40,.5)';
-    for (var i = 1; i < 9; i++) { xb.beginPath(); xb.arc(i * 52, 32 + (i % 2 ? 9 : -9) * (1 - i / 10), 5 * (1 - i / 11), 0, 7); xb.fill(); }
+    var gb = xb.createLinearGradient(0, 0, 0, 64);
+    gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(0.22, '#0b0a0d'); gb.addColorStop(0.5, '#1c1a1f'); gb.addColorStop(0.78, '#0b0a0d'); gb.addColorStop(1, 'rgba(0,0,0,0)');
+    xb.fillStyle = gb; xb.fillRect(0, 0, 256, 64);
+    xb.strokeStyle = 'rgba(110,20,30,.55)'; xb.lineWidth = 2;
+    for (var i = 0; i < 4; i++) { xb.beginPath(); xb.moveTo(0, 22 + i * 6); xb.bezierCurveTo(80, 18 + i * 9, 170, 40 - i * 5, 256, 26 + i * 4); xb.stroke(); }
     var tBraco = new T.CanvasTexture(cb); tBraco.colorSpace = T.SRGBColorSpace;
-    var mb = new T.MeshBasicMaterial({ map: tBraco, transparent: true, depthWrite: false, fog: false });
-    var bracos = [[-0.6, 2.2, 0.35, 4.2], [-0.4, -0.2, -0.15, 3.6], [-0.9, 1.0, 0.1, 5], [-1.2, 3.4, 0.6, 3.2]].map(function (d) {
-      var b = plano(d[3], d[3] * 0.13, mb, d[3] / 2, 0);
-      b.position.set(d[0], d[1], 0.05); b.rotation.z = d[2]; b.userData.base = d[2]; b.renderOrder = 6;
-      g.add(b); return b;
-    });
-    // olhos
-    var co = document.createElement('canvas'); co.width = co.height = 64;
-    var xo = co.getContext('2d');
-    var go = xo.createRadialGradient(32, 32, 2, 32, 32, 30);
-    go.addColorStop(0, '#fff6c8'); go.addColorStop(0.55, '#f2d27a'); go.addColorStop(1, 'rgba(240,180,80,0)');
-    xo.fillStyle = go; xo.beginPath(); xo.ellipse(32, 32, 30, 20, 0, 0, 7); xo.fill();
-    xo.fillStyle = '#c3121e'; xo.beginPath(); xo.arc(34, 32, 11, 0, 7); xo.fill();
-    xo.fillStyle = '#000'; xo.beginPath(); xo.ellipse(34, 32, 3, 9, 0, 0, 7); xo.fill();
-    var tOlho = new T.CanvasTexture(co); tOlho.colorSpace = T.SRGBColorSpace;
-    var olhos = [[-0.9, 1.6, 0.55], [-1.6, 2.6, 0.4], [-0.7, 0.4, 0.35], [-2.2, 1.1, 0.7], [-1.3, 3.5, 0.3], [-2.6, 2.9, 0.45], [-1.8, -0.4, 0.5]].map(function (d) {
-      var s = new T.Sprite(new T.SpriteMaterial({ map: tOlho, transparent: true, depthWrite: false, fog: false }));
-      s.position.set(d[0], d[1], 0.1); s.scale.set(d[2] * 1.4, d[2], 1); s.userData.s = d[2]; s.renderOrder = 7;
-      g.add(s); return s;
-    });
-    return { g: g, bracos: bracos, olhos: olhos };
+    var braco = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: tBraco, transparent: true, depthWrite: false, fog: false }));
+    braco.renderOrder = 6;
+    // mão: origem no pulso (lado esquerdo da imagem)
+    var mH = MAO_W * AST.mao.height / AST.mao.width;
+    var mao = plano(MAO_W, mH, new T.MeshBasicMaterial({ map: tex.mao, transparent: true, alphaTest: 0.05, depthWrite: false, fog: false, color: 0xdcd6d2 }), MAO_W / 2, (MAO_PIVO_Y - 0.5) * mH);
+    mao.renderOrder = 7;
+    return { corpo: g, braco: braco, mao: mao, palma: [MAO_PALMA[0] * MAO_W, (MAO_PIVO_Y - MAO_PALMA[1]) * mH] };
   }
 
   function plano(w, h, mat, ax, ay) {
@@ -589,10 +576,10 @@
       var fm = plano(CEL, CEL, new T.MeshBasicMaterial({ map: tCor, transparent: true, depthWrite: false, color: 0xff9a50, blending: T.AdditiveBlending, fog: false }), 0, CEL / 2 - 0.03);
       fm.visible = false; cena.add(fm); return fm;
     });
-    // a Coisa (provisória, desenhada por código até chegar a arte do Gemini)
-    var coisaG = montarCoisa();
-    coisaG.g.visible = false;
-    cena.add(coisaG.g);
+    // a Coisa (corpo + braço + mão)
+    var coisaG = montarCoisa(tex);
+    coisaG.corpo.visible = coisaG.braco.visible = coisaG.mao.visible = false;
+    cena.add(coisaG.corpo); cena.add(coisaG.braco); cena.add(coisaG.mao);
 
     // anel do piado
     var anel = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: texAnel(), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0, fog: false }));
@@ -621,7 +608,7 @@
     G = { cena: cena, cam: cam, renderer: renderer, luz: luz, hemi: hemi, plats: plats, fungos: fungos, vagas: vagas,
       corMesh: corMesh, tCor: tCor, brasa: brasa, larvaMesh: larvaMesh, larvaMats: larvaMats, isca: isca, anel: anel,
       frente: frente, frW: frW, saida: saida, camX: 0, camY: 2.2, tAnel: 9,
-      luzCoisa: luzCoisa, corte: corte, fantasmas: fantasmas, rastro: [], coisa: coisaG.g, coisaBracos: coisaG.bracos, coisaOlhos: coisaG.olhos };
+      luzCoisa: luzCoisa, corte: corte, fantasmas: fantasmas, rastro: [], coisa: coisaG.corpo, braco: coisaG.braco, mao: coisaG.mao, palma: coisaG.palma };
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -635,7 +622,7 @@
     el.toque.style.display = ''; el.hud.style.display = '';
     G.vagas.forEach(function (v) { v.s.visible = true; });
     G.larvaMesh.visible = true; G.isca.visible = true;
-    G.coisa.visible = false;
+    G.coisa.visible = G.braco.visible = G.mao.visible = false;
     G.camX = cor.x + 3; G.camY = 2.2;
     som.liga();
     toast('Ache a saída. A brasa não dura para sempre.');
@@ -666,6 +653,8 @@
   function atualizar(dt) {
     jogo.t += dt;
     var c = cor;
+    // agarrada pela mão: só a Coisa se mexe até a fuga recomeçar
+    if (coisa.est === 'pegou') { atualizarCoisa(dt); return; }
     // ── entrada horizontal
     var dir = (ent.dir ? 1 : 0) - (ent.esq ? 1 : 0);
     if (c.tDano > 0) dir = 0;
@@ -779,11 +768,11 @@
 
     // ── calma (sanidade): só mexe na imagem e no som, não mata
     var pertoLarva = larva.est !== 'fora' && Math.abs(larva.x - c.x) < 4 && Math.abs(larva.y - c.y) < 2.5;
-    var pertoCoisa = coisa.ativa ? clamp(1 - (c.x - coisa.x) / 9, 0, 1) : 0;
+    var pc = pertoCoisa();
     if (pertoLarva) c.calma -= 0.05 * dt;
-    if (pertoCoisa > 0) c.calma -= 0.22 * pertoCoisa * dt;
+    if (pc > 0) c.calma -= 0.22 * pc * dt;
     if (c.brasa < 0.15) c.calma -= 0.035 * dt;
-    if (!pertoLarva && !pertoCoisa && c.brasa > 0.4) c.calma += 0.05 * dt;
+    if (!pertoLarva && !pc && c.brasa > 0.4) c.calma += 0.05 * dt;
     c.calma = clamp(c.calma, 0, 1);
 
     c.tDano -= dt; c.invul -= dt; c.tAgacha -= dt;
@@ -842,7 +831,7 @@
   function respawn(msg) {
     cor.x = cor.cpX; cor.y = cor.cpY; cor.vx = cor.vy = 0; cor.chao = true; cor.invul = 1.2; cor.tDano = 0; cor.tEsq = 0;
     cor.brasa = Math.max(cor.brasa, 0.5);
-    if (coisa.ativa) { coisa.x = cor.x - SALA.caca.atras; coisa.espera = 1.4; }
+    if (coisa.ativa) reiniciarCoisa();
     toast(msg);
   }
 
@@ -878,35 +867,93 @@
     if (Math.abs(dx) < 0.8 && c.y - l.y < 0.95 && c.y - l.y > -1.0 && l.est !== 'atordoa') dano(1, l.x);
   }
 
-  /* ── a Coisa: acorda atrás da coruja e persegue até a saída ──── */
+  /* ── a Coisa: a mão segue a coruja colada, se arma e dá o bote ─────
+     segue  → acompanha a coruja um pouco mais devagar que ela correndo
+              (parou, é pega); se ficar longe, o braço estica mais rápido
+     mira   → para, abre e treme (aviso de 0,42 s)
+     bote   → dispara onde a coruja VAI estar (pule ou use a esquiva)
+     volta  → recolhe um pouco, depois segue de novo
+     pegou  → agarrou: puxa a coruja e a fuga recomeça do início        */
+  function distMao() { return Math.hypot(coisa.mx - cor.x, coisa.my - (cor.y + 0.5)); }
+  function pertoCoisa() { return coisa && coisa.ativa ? clamp(1 - (distMao() - 0.6) / 5.5, 0, 1) : 0; }
+
+  // um pouco MAIS rápida que a coruja andando (4,3) e mais lenta que no ar
+  // (4,6) ou na esquiva: no chão ela encosta; longe, o braço estica rápido
+  function seguir(k, dx, dy, d, dt) {
+    var v = 4.45 + (d > 3.8 ? (d - 3.8) * 2.5 : 0);
+    var vv = Math.min(v, d * 3);
+    k.vx = lerp(k.vx, dx / d * vv, Math.min(1, dt * 5));
+    k.vy = lerp(k.vy, dy / d * vv, Math.min(1, dt * 5));
+  }
+
+  function reiniciarCoisa() {
+    var k = coisa, c = cor;
+    k.x = c.x - 6.3; k.mx = c.x - 5.5; k.my = c.y + 1.2; k.vx = k.vy = 0;
+    k.est = 'segue'; k.t = 0; k.espera = 1.2; k.cd = 1.8; k.ang = 0;
+  }
+
   function atualizarCoisa(dt) {
     var k = coisa, c = cor, cc = SALA.caca;
     if (!k.acordou && c.x > cc.gatilho - 2.5 && !k.avisou) { k.avisou = true; som.rosnado(); tremer(0.08); toast('…tem alguma coisa respirando atrás de você.', 2); }
     if (!k.acordou && c.x > cc.gatilho) {
-      k.acordou = true; k.ativa = true; G.coisa.visible = true;
-      k.x = c.x - cc.atras; k.espera = 0.9;
+      k.acordou = true; k.ativa = true; G.coisa.visible = true; G.mao.visible = true; G.braco.visible = true;
       c.cpX = cc.cpX; c.cpY = cc.cpY;
+      reiniciarCoisa(); k.espera = 0.7;
       som.rugido(); tremer(0.6);
       toast('CORRE!', 1.6);
     }
-    if (!k.ativa) return;
-    k.t += dt;
-    if (k.espera > 0) { k.espera -= dt; return; }
-    // fica mais rápida conforme a fuga avança; se a coruja abrir muita
-    // distância, ela acelera só até voltar a uns 11 m (some da tela, não do jogo)
-    var prog = clamp((c.x - cc.gatilho) / (SALA.saida - cc.gatilho), 0, 1);
-    var v = lerp(cc.velIni, cc.velFim, prog);
-    if (c.x - k.x > 11) v += 2.5;
-    k.x += v * dt;
-    if (k.x + 0.2 > c.x && c.invul <= 0) {
-      // pegou: duas penas e volta pro começo da fuga
-      som.dano(); tremer(0.5);
-      c.vida -= 2;
-      el.fx.classList.add('ab-dano'); setTimeout(function () { el.fx.classList.remove('ab-dano'); }, 300);
-      if (c.vida <= 0) { morrer(); return; }
-      respawn('Ela te alcançou. CORRE!');
+    if (!k.acordou) return;
+    var dx, dy, d;
+    // fim da fuga: a mão recolhe e o corpo volta para o escuro
+    if (!k.ativa) {
+      k.mx = lerp(k.mx, k.x - 2, dt * 1.5); k.my = lerp(k.my, G.camY, dt * 1.5);
+      k.x -= 2.5 * dt;
+      return;
     }
-    if (c.x >= SALA.saida - 0.5) k.ativa = false;
+    if (c.x >= SALA.saida - 0.5) { k.ativa = false; som.rugido(); return; }
+    if (k.espera > 0) { k.espera -= dt; return; }
+    k.t -= dt; k.cd -= dt;
+    var alvoX = c.x, alvoY = c.y + 0.5;
+    dx = alvoX - k.mx; dy = alvoY - k.my; d = Math.hypot(dx, dy) || 1;
+
+    if (k.est === 'segue') {
+      seguir(k, dx, dy, d, dt);
+      if (d < 4.0 && k.cd <= 0) { k.est = 'mira'; k.t = 0.42; som.agarrar(); }
+    } else if (k.est === 'mira') {
+      seguir(k, dx, dy, d, dt);                            // continua vindo, tremendo
+      if (k.t <= 0) {
+        k.est = 'bote'; k.t = 0.34;
+        k.bx = alvoX + c.vx * 0.3; k.by = alvoY + (c.chao ? 0 : c.vy * 0.12);
+      }
+    } else if (k.est === 'bote') {
+      var bx = k.bx - k.mx, by = k.by - k.my, bd = Math.hypot(bx, by) || 1;
+      k.vx = bx / bd * 18; k.vy = by / bd * 18;
+      if (bd < 0.3 || k.t <= 0) { k.est = 'volta'; k.t = 0.55; }
+    } else if (k.est === 'volta') {
+      k.vx = lerp(k.vx, -1.5, Math.min(1, dt * 6)); k.vy = lerp(k.vy, 0, Math.min(1, dt * 6));
+      if (k.t <= 0) { k.est = 'segue'; k.cd = 1.2 + Math.random() * 1.4; }
+    } else if (k.est === 'pegou') {
+      k.vx = -5; k.vy = 0;
+      c.x = k.mx; c.y = k.my - 0.5; c.vx = c.vy = 0; c.tDano = 0.3;
+      if (k.t <= 0) {
+        jogo.pegas++;
+        c.x = c.cpX; c.y = c.cpY; c.chao = true; c.invul = 1.2; c.tDano = 0; c.tEsq = 0;
+        c.brasa = Math.max(c.brasa, 0.6);
+        reiniciarCoisa();
+        toast('Ela te pegou. De novo… CORRE!');
+      }
+    }
+    if (k.est !== 'pegou') { k.mx += k.vx * dt; k.my += k.vy * dt; }
+    else { k.mx += k.vx * dt; }
+    k.my = clamp(k.my, SALA.abismo + 1, 8);
+    // o corpo vem atrás da mão
+    k.x = lerp(k.x, k.mx - 0.6, Math.min(1, dt * 4));
+    // agarrou? (a esquiva passa por dentro da mão)
+    if (k.est !== 'pegou' && k.est !== 'volta' && distMao() < 0.72 && c.invul <= 0) {
+      k.est = 'pegou'; k.t = 1.0;
+      som.pegou(); tremer(0.7);
+      el.fx.classList.add('ab-dano'); setTimeout(function () { el.fx.classList.remove('ab-dano'); }, 500);
+    }
   }
 
   function fim() {
@@ -914,7 +961,7 @@
     soltarTudo();
     som.ronco(0);
     var seg = Math.round(jogo.t);
-    el.res.innerHTML = 'Tempo: <b>' + Math.floor(seg / 60) + ':' + ('0' + seg % 60).slice(-2) + '</b> · Vagalumes: <b>' + jogo.vagalumes + '/' + SALA.vagalumes.length + '</b><br>Quedas: ' + jogo.quedas + ' · Vezes que a brasa apagou: ' + jogo.mortes +
+    el.res.innerHTML = 'Tempo: <b>' + Math.floor(seg / 60) + ':' + ('0' + seg % 60).slice(-2) + '</b> · Vagalumes: <b>' + jogo.vagalumes + '/' + SALA.vagalumes.length + '</b><br>Quedas: ' + jogo.quedas + ' · Vezes que a brasa apagou: ' + jogo.mortes + ' · Vezes que a mão te pegou: ' + jogo.pegas +
       '<br><small>Fim da sala de teste. O resto do Porão vem na F1.</small>';
     el.fim.style.display = '';
     el.toque.style.display = 'none';
@@ -1012,19 +1059,34 @@
 
     // ── a Coisa
     var perto = 0;
-    if (G.coisa.visible) {
-      var kx = coisa.x;
-      perto = coisa.ativa ? clamp(1 - (c.x - kx) / 9, 0, 1) : 0;
-      G.coisa.position.set(kx, (G.camY - 1.2) + Math.sin(t * 1.7) * 0.15, 0.7);
-      G.coisaBracos.forEach(function (b, i) { b.rotation.z = b.userData.base + Math.sin(t * (1.3 + i * 0.4) + i) * 0.22; });
-      G.coisaOlhos.forEach(function (o, i) {
-        var pisca = Math.sin(t * 0.7 + i * 2.1) > 0.96 ? 0.1 : 1;
-        o.scale.y = o.userData.s * pisca;
-      });
-      G.luzCoisa.position.set(kx + 0.5, G.camY - 0.5, 1.5);
-      G.luzCoisa.intensity = coisa.ativa ? 4 + Math.sin(t * 3) * 1 : 0;
-      if (!coisa.ativa && estado === 'fim') G.coisa.position.x -= 0;
-      som.ronco(perto);
+    if (G.coisa.visible && coisa) {
+      var k = coisa;
+      perto = pertoCoisa();
+      G.coisa.position.set(k.x, (G.camY - 0.5) + Math.sin(t * 1.7) * 0.15, 0.75);
+      G.coisa.scale.y = 1 + Math.sin(t * 2.3) * 0.02;
+      // ombro do braço: dentro da massa
+      var ax = k.x - 3.6, ay = G.camY - 0.2 + Math.sin(t * 1.7) * 0.15;
+      // a mão aponta para a coruja (no bote, para onde ela vai)
+      var mira = k.est === 'bote' ? Math.atan2(k.by - k.my, k.bx - k.mx) : Math.atan2(c.y + 0.5 - k.my, c.x - k.mx);
+      if (k.est === 'pegou' || !k.ativa) mira = Math.atan2(k.my - ay, k.mx - ax);
+      var dA = Math.atan2(Math.sin(mira - k.ang), Math.cos(mira - k.ang));
+      k.ang += dA * Math.min(1, dt * (k.est === 'bote' ? 14 : 5));
+      var rot = k.ang - MAO_ANG;
+      var esc = k.est === 'mira' ? 1.14 : (k.est === 'pegou' ? 0.82 : 1);
+      var tr = k.est === 'mira' ? (Math.random() - 0.5) * 0.12 : 0;
+      var cs = Math.cos(rot), sn = Math.sin(rot), pl = G.palma;
+      // pulso = palma − (palma local girada)
+      var px = k.mx - (pl[0] * cs - pl[1] * sn) * esc + tr, py = k.my - (pl[0] * sn + pl[1] * cs) * esc + tr;
+      G.mao.position.set(px, py, 0.8);
+      G.mao.rotation.z = rot;
+      G.mao.scale.set(esc * (k.est === 'pegou' ? 0.9 : 1), esc, 1);
+      var bxl = px - ax, byl = py - ay, bl = Math.hypot(bxl, byl);
+      G.braco.position.set((ax + px) / 2, (ay + py) / 2, 0.78);
+      G.braco.rotation.z = Math.atan2(byl, bxl);
+      G.braco.scale.set(bl + 0.4, 0.62, 1);
+      G.luzCoisa.position.set(k.mx, k.my, 1.4);
+      G.luzCoisa.intensity = k.ativa ? (k.est === 'mira' ? 7 : 3.5) + Math.sin(t * 3) : 0;
+      som.ronco(k.ativa ? Math.max(perto, 0.25) : 0);
     }
 
     // ── fungos pulsando, vagalumes flutuando, saída
@@ -1054,7 +1116,7 @@
 
     // ── câmera: segue com atraso, olha à frente (mais ainda na fuga)
     // na fuga a câmera recua conforme a Coisa chega perto: ver ela vindo é o medo
-    var alvoX = coisa && coisa.ativa ? c.x + 1.4 - perto * 1.6 : c.x + c.lado * 1.4 + c.vx * 0.25;
+    var alvoX = coisa && coisa.ativa ? c.x + 0.3 - perto * 0.9 : c.x + c.lado * 1.4 + c.vx * 0.25;
     alvoX = clamp(alvoX, 5.5, SALA.larg - 5.5);
     var alvoY = clamp(c.y + 1.3, 1.4, 6);
     G.camX = lerp(G.camX, alvoX, Math.min(1, dt * 3));
@@ -1105,7 +1167,7 @@
       // hitstop: congela a simulação um instante no acerto/dano
       if (jogo.hitstop > 0) jogo.hitstop -= dt;
       else atualizar(dt);
-      var pc = coisa.ativa ? clamp(1 - (cor.x - coisa.x) / 9, 0, 1) : 0;
+      var pc = pertoCoisa();
       var perigo = Math.max(pc, clamp(1 - cor.calma, 0, 1) * 0.6 + (larva.est !== 'fora' && Math.abs(larva.x - cor.x) < 4 ? 0.3 : 0));
       som.quadro(dt, clamp(perigo, 0, 1));
     }

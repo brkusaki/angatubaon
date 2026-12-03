@@ -80,13 +80,17 @@
     vagalumes: [{ x: 18.6, y: 5.0 }],
     larva: { x: 18.6, y: 1.0, min: 16.0, max: 19.4 },
     saida: 34.2,
-    abismo: -4.5
+    abismo: -4.5,
+    // fuga: passou da larva, a Coisa acorda atrás e persegue até a saída
+    caca: { gatilho: 21.4, cpX: 21.6, cpY: 2.5, atras: 8.5, velIni: 3.3, velFim: 4.0 }
   };
 
   /* ── física da coruja (m, s) ─────────────────────────────────── */
   var GRAV = 27, PULO = 10.6, VEL = 4.3, VEL_AR = 4.6, QUEDA_PLANA = 2.1, QUEDA_MAX = 16;
   var COYOTE = 0.11, BUFFER = 0.13, MEIA_L = 0.27;
-  var BRASA_GASTO = 1 / 95, GOLPE_GASTO = 0.035;
+  var BRASA_GASTO = 1 / 95, GOLPE_GASTO = 0.03, GOLPE_CD = 0.14;
+  var VIDA_MAX = 5;                               // penas (como as máscaras do Hollow Knight)
+  var ESQ_VEL = 12.5, ESQ_DUR = 0.17, ESQ_CD = 0.55; // esquiva
 
   /* ══════════════════════════════════════════════════════════════
      ESTADO
@@ -95,22 +99,24 @@
   var G = null;            // coisas do Three
   var carregandoThree = null, carregandoAst = null, AST = null;
   var estado = 'titulo';   // titulo | jogando | fim
-  var ent = { esq: false, dir: false, pulo: false, puloBorda: false, golpe: false, piado: false };
-  var cor, larva, jogo, tempoGlobal = 0;
+  var ent = { esq: false, dir: false, pulo: false, puloBorda: false, golpe: false, piado: false, esquiva: false };
+  var cor, larva, coisa, jogo, tempoGlobal = 0;
 
   function novoJogo() {
     cor = { x: SALA.plats[0].x - 0.8, y: 0, vx: 0, vy: 0, chao: true, lado: 1, coyote: 0, buffer: 0,
       planando: false, tGolpe: 0, tDano: 0, tAgacha: 0, tAnda: 0, tParado: 0, invul: 0,
-      brasa: 1, calma: 1, cpX: SALA.plats[0].x - 0.8, cpY: 0, piadoCd: 0, tOlhar: 0 };
-    larva = { x: SALA.larva.x, y: SALA.larva.y, lado: -1, vx: 0, tAtordoa: 0, vida: 3, fora: false, tPasso: 0, alerta: 0, sumir: 0 };
-    jogo = { t: 0, vagalumes: 0, quedas: 0, sustos: 0, revela: 0, pegos: {}, toast: 0 };
+      brasa: 1, calma: 1, vida: VIDA_MAX, cpX: SALA.plats[0].x - 0.8, cpY: 0, piadoCd: 0, tOlhar: 0,
+      tEsq: 0, esqCd: 0, esqAr: true };
+    larva = { x: SALA.larva.x, y: SALA.larva.y, lado: -1, vx: 0, est: 'patrulha', t: 0, vida: 4, tPasso: 0, alerta: 0, recarga: 0, flash: 0 };
+    coisa = { acordou: false, avisou: false, ativa: false, x: -20, espera: 0, t: 0 };
+    jogo = { t: 0, vagalumes: 0, quedas: 0, mortes: 0, revela: 0, pegos: {}, toast: 0, hitstop: 0, shake: 0, corte: null };
   }
 
   /* ══════════════════════════════════════════════════════════════
      SOM (Web Audio, sintetizado)
   ══════════════════════════════════════════════════════════════ */
   var som = (function () {
-    var ctx = null, mestre = null, mudo = false, drone = null, tBatida = 0;
+    var ctx = null, mestre = null, mudo = false, drone = null, ronco = null, tBatida = 0;
     try { mudo = localStorage.getItem('angatuba_abduzida_mudo') === '1'; } catch (e) {}
     function liga() {
       if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -176,6 +182,25 @@
       queda: function () { ton('sine', 500, 60, 0.9, 0.2); },
       susto: function () { ton('sawtooth', 70, 40, 1.2, 0.3); ruido(0.9, 180, 0.35, 0.7); },
       larva: function () { ruido(0.25, 1600, 0.06, 6); },
+      esquiva: function () { ruido(0.14, 1400, 0.16, 0.7); },
+      chiado: function () { ruido(0.5, 3200, 0.1, 4); ton('sawtooth', 900, 1500, 0.45, 0.04); },
+      rosnado: function () { ton('sawtooth', 55, 42, 1.6, 0.22); ruido(1.4, 140, 0.18, 0.6); },
+      rugido: function () {
+        ton('sawtooth', 110, 38, 1.8, 0.35); ton('square', 73, 30, 1.6, 0.15, 0.05);
+        ruido(1.6, 260, 0.5, 0.5); ruido(1.2, 900, 0.18, 0.8);
+      },
+      // ronco contínuo da Coisa: sobe com a proximidade (0..1)
+      ronco: function (p) {
+        if (!ctx) return;
+        if (!ronco) {
+          var o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter();
+          o.type = 'sawtooth'; o.frequency.value = 38; o2.type = 'sawtooth'; o2.frequency.value = 51.5;
+          f.type = 'lowpass'; f.frequency.value = 220;
+          ronco = ctx.createGain(); ronco.gain.value = 0;
+          o.connect(f); o2.connect(f); f.connect(ronco); ronco.connect(mestre); o.start(); o2.start();
+        }
+        ronco.gain.setTargetAtTime(p * 0.45, ctx.currentTime, 0.15);
+      },
       // batimento: chamado todo quadro; acelera com o perigo
       quadro: function (dt, perigo) {
         if (!ctx || mudo) return;
@@ -200,9 +225,11 @@
       '<div class="ab-palco">' +
         '<canvas class="ab-canvas"></canvas>' +
         '<div class="ab-calma-fx"></div>' +
+        '<div class="ab-caca-fx"></div>' +
         '<div class="ab-glifos"></div>' +
         '<div class="ab-hud">' +
           '<div class="ab-barras">' +
+            '<div class="ab-penas"><i></i><i></i><i></i><i></i><i></i></div>' +
             '<div class="ab-barra ab-b-brasa"><i></i><span><b></b></span></div>' +
             '<div class="ab-barra ab-b-calma"><i></i><span><b></b></span></div>' +
           '</div>' +
@@ -214,13 +241,14 @@
           '<div class="ab-acoes">' +
             '<button class="ab-tq ab-piado" aria-label="Piado">◎</button>' +
             '<button class="ab-tq ab-golpe" aria-label="Golpe">✸</button>' +
+            '<button class="ab-tq ab-esquiva" aria-label="Esquiva">»</button>' +
             '<button class="ab-tq ab-pular" aria-label="Pular">⤒</button>' +
           '</div>' +
           '<div class="ab-topo-btns"><button class="ab-tq ab-mini ab-reini" aria-label="Recomeçar">↺</button><button class="ab-tq ab-mini ab-som" aria-label="Som">🔊</button></div>' +
         '</div>' +
         '<div class="ab-tela ab-titulo">' +
           '<h1>ABDUZIDA</h1><p class="ab-sub">sala de teste · F0</p>' +
-          '<p class="ab-dica">◀ ▶ andar · ⤒ pular (segure no ar para planar)<br>✸ golpe de brasa · ◎ piado (revela o que está escondido)</p>' +
+          '<p class="ab-dica">◀ ▶ andar · ⤒ pular (segure no ar para planar) · » esquiva<br>✸ golpe de brasa (no ar, em cima de um inimigo, golpeia para baixo e quica) · ◎ piado revela o que está escondido</p>' +
           '<button class="ab-btn ab-comecar">Começar</button>' +
         '</div>' +
         '<div class="ab-tela ab-fim" style="display:none"><h1>Você atravessou a sala</h1><p class="ab-res"></p><button class="ab-btn ab-denovo">Jogar de novo</button></div>' +
@@ -231,7 +259,7 @@
       root: root, palco: q('.ab-palco'), canvas: q('.ab-canvas'), carregando: q('.ab-carregando'),
       titulo: q('.ab-titulo'), fim: q('.ab-fim'), res: q('.ab-res'), toast: q('.ab-toast'),
       brasa: q('.ab-b-brasa b'), calma: q('.ab-b-calma b'), barraBrasa: q('.ab-b-brasa'), barraCalma: q('.ab-b-calma'),
-      vaga: q('.ab-vaga b'), hud: q('.ab-hud'), fx: q('.ab-calma-fx'), glifos: q('.ab-glifos'), toque: q('.ab-toque'),
+      vaga: q('.ab-vaga b'), hud: q('.ab-hud'), penas: root.querySelectorAll('.ab-penas i'), caca: q('.ab-caca-fx'), esquiva: q('.ab-esquiva'), fx: q('.ab-calma-fx'), glifos: q('.ab-glifos'), toque: q('.ab-toque'),
       pular: q('.ab-pular'), golpe: q('.ab-golpe'), piado: q('.ab-piado'), setas: q('.ab-setas'), somBtn: q('.ab-som')
     };
     // setas: arrastar o dedo de uma pra outra troca a direção
@@ -268,7 +296,7 @@
         b.addEventListener(n, function () { ent[chave] = false; b.classList.remove('ab-on'); });
       });
     }
-    botao(el.pular, 'pulo'); botao(el.golpe, 'golpe'); botao(el.piado, 'piado');
+    botao(el.pular, 'pulo'); botao(el.golpe, 'golpe'); botao(el.piado, 'piado'); botao(el.esquiva, 'esquiva');
     q('.ab-comecar').addEventListener('click', comecar);
     q('.ab-denovo').addEventListener('click', comecar);
     q('.ab-reini').addEventListener('click', function () { if (estado === 'jogando') comecar(); });
@@ -279,7 +307,7 @@
     return true;
   }
 
-  var TECLAS = { ArrowLeft: 'esq', KeyA: 'esq', ArrowRight: 'dir', KeyD: 'dir', Space: 'pulo', ArrowUp: 'pulo', KeyW: 'pulo', KeyJ: 'golpe', KeyX: 'golpe', KeyK: 'piado', KeyC: 'piado' };
+  var TECLAS = { ArrowLeft: 'esq', KeyA: 'esq', ArrowRight: 'dir', KeyD: 'dir', Space: 'pulo', ArrowUp: 'pulo', KeyW: 'pulo', KeyJ: 'golpe', KeyX: 'golpe', KeyK: 'piado', KeyC: 'piado', KeyL: 'esquiva', ShiftLeft: 'esquiva', KeyZ: 'esquiva' };
   function aoTecla(e) {
     var k = TECLAS[e.code]; if (!k) return;
     e.preventDefault(); som.liga();
@@ -288,7 +316,7 @@
     if (G && estado !== 'jogando' && k === 'pulo') comecar();
   }
   function aoSoltar(e) { var k = TECLAS[e.code]; if (k) ent[k] = false; }
-  function soltarTudo() { ent.esq = ent.dir = ent.pulo = ent.golpe = ent.piado = false; }
+  function soltarTudo() { ent.esq = ent.dir = ent.pulo = ent.golpe = ent.piado = ent.esquiva = false; }
 
   /* ── layout: palco ocupa tudo; em pé, gira 90° ───────────────── */
   function layout() {
@@ -385,6 +413,65 @@
     var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
 
+  // meia-lua do golpe: arco grosso, quente no meio e sumindo nas pontas
+  function texCorte() {
+    var c = document.createElement('canvas'); c.width = c.height = 256;
+    var x = c.getContext('2d');
+    for (var i = 0; i < 26; i++) {
+      var a0 = -1.15 + i * 0.09, k = 1 - Math.abs(i - 12.5) / 13;
+      x.strokeStyle = 'rgba(255,' + Math.round(170 + 70 * k) + ',' + Math.round(90 + 120 * k) + ',' + (k * 0.9).toFixed(2) + ')';
+      x.lineWidth = 6 + 26 * k;
+      x.beginPath(); x.arc(70, 128, 92, a0, a0 + 0.1); x.stroke();
+    }
+    var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  // a Coisa provisória: massa escura + braços que balançam + muitos olhos
+  function montarCoisa() {
+    var g = new T.Group();
+    var c = document.createElement('canvas'); c.width = c.height = 512;
+    var x = c.getContext('2d');
+    var gr = x.createLinearGradient(0, 0, 512, 0);
+    gr.addColorStop(0, 'rgba(2,2,4,1)'); gr.addColorStop(0.75, 'rgba(6,4,10,.96)'); gr.addColorStop(1, 'rgba(10,6,14,0)');
+    x.fillStyle = gr;
+    x.beginPath(); x.moveTo(0, 0);
+    for (var yy = 0; yy <= 512; yy += 32) x.lineTo(400 + Math.sin(yy * 0.05) * 50 + Math.sin(yy * 0.13) * 28, yy);
+    x.lineTo(0, 512); x.closePath(); x.fill();
+    var tCorpo = new T.CanvasTexture(c); tCorpo.colorSpace = T.SRGBColorSpace;
+    // a borda ondulada do desenho fica a ~78% da largura: alinha ela com x = 0 (a frente da Coisa)
+    var corpo = plano(10, 10, new T.MeshBasicMaterial({ map: tCorpo, transparent: true, depthWrite: false, fog: false }), -2.9, 0);
+    corpo.renderOrder = 5;
+    g.add(corpo);
+    // braço (tentáculo afinando)
+    var cb = document.createElement('canvas'); cb.width = 512; cb.height = 64;
+    var xb = cb.getContext('2d');
+    xb.fillStyle = '#07050a';
+    xb.beginPath(); xb.moveTo(0, 8); xb.quadraticCurveTo(300, 14, 512, 32); xb.quadraticCurveTo(300, 50, 0, 56); xb.closePath(); xb.fill();
+    xb.fillStyle = 'rgba(120,30,40,.5)';
+    for (var i = 1; i < 9; i++) { xb.beginPath(); xb.arc(i * 52, 32 + (i % 2 ? 9 : -9) * (1 - i / 10), 5 * (1 - i / 11), 0, 7); xb.fill(); }
+    var tBraco = new T.CanvasTexture(cb); tBraco.colorSpace = T.SRGBColorSpace;
+    var mb = new T.MeshBasicMaterial({ map: tBraco, transparent: true, depthWrite: false, fog: false });
+    var bracos = [[-0.6, 2.2, 0.35, 4.2], [-0.4, -0.2, -0.15, 3.6], [-0.9, 1.0, 0.1, 5], [-1.2, 3.4, 0.6, 3.2]].map(function (d) {
+      var b = plano(d[3], d[3] * 0.13, mb, d[3] / 2, 0);
+      b.position.set(d[0], d[1], 0.05); b.rotation.z = d[2]; b.userData.base = d[2]; b.renderOrder = 6;
+      g.add(b); return b;
+    });
+    // olhos
+    var co = document.createElement('canvas'); co.width = co.height = 64;
+    var xo = co.getContext('2d');
+    var go = xo.createRadialGradient(32, 32, 2, 32, 32, 30);
+    go.addColorStop(0, '#fff6c8'); go.addColorStop(0.55, '#f2d27a'); go.addColorStop(1, 'rgba(240,180,80,0)');
+    xo.fillStyle = go; xo.beginPath(); xo.ellipse(32, 32, 30, 20, 0, 0, 7); xo.fill();
+    xo.fillStyle = '#c3121e'; xo.beginPath(); xo.arc(34, 32, 11, 0, 7); xo.fill();
+    xo.fillStyle = '#000'; xo.beginPath(); xo.ellipse(34, 32, 3, 9, 0, 0, 7); xo.fill();
+    var tOlho = new T.CanvasTexture(co); tOlho.colorSpace = T.SRGBColorSpace;
+    var olhos = [[-0.9, 1.6, 0.55], [-1.6, 2.6, 0.4], [-0.7, 0.4, 0.35], [-2.2, 1.1, 0.7], [-1.3, 3.5, 0.3], [-2.6, 2.9, 0.45], [-1.8, -0.4, 0.5]].map(function (d) {
+      var s = new T.Sprite(new T.SpriteMaterial({ map: tOlho, transparent: true, depthWrite: false, fog: false }));
+      s.position.set(d[0], d[1], 0.1); s.scale.set(d[2] * 1.4, d[2], 1); s.userData.s = d[2]; s.renderOrder = 7;
+      g.add(s); return s;
+    });
+    return { g: g, bracos: bracos, olhos: olhos };
+  }
+
   function plano(w, h, mat, ax, ay) {
     var geo = new T.PlaneGeometry(w, h);
     if (ax || ay) geo.translate(ax || 0, ay || 0, 0);
@@ -395,7 +482,7 @@
     var cena = new T.Scene();
     var FUNDO = new T.Color(0x04080a);
     cena.background = FUNDO;
-    cena.fog = new T.FogExp2(0x061013, 0.05);
+    cena.fog = new T.FogExp2(0x0a171b, 0.032);
     var cam = new T.PerspectiveCamera(40, 16 / 9, 0.5, 80);
     cam.position.set(0, 2.2, CAM_Z);
     var renderer = new T.WebGLRenderer({ canvas: el.canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -403,16 +490,20 @@
     renderer.outputColorSpace = T.SRGBColorSpace;
 
     // luz: ambiente bem fraco + a brasa
-    var hemi = new T.HemisphereLight(0x3a6a78, 0x120608, 0.42);
+    var hemi = new T.HemisphereLight(0x5f93a2, 0x2a1612, 1.0);
     cena.add(hemi);
-    var luz = new T.PointLight(0xff9a3c, 8, 8, 1.4);
+    var luz = new T.PointLight(0xff9a3c, 8, 10, 1.3);
     cena.add(luz);
+    // segunda luz (vermelha) já nasce na cena, apagada: trocar o número de
+    // luzes depois obrigaria o Three a recompilar os shaders no meio do jogo
+    var luzCoisa = new T.PointLight(0xff2a3a, 0, 11, 1.4);
+    cena.add(luzCoisa);
 
     var tex = {};
     Object.keys(AST).forEach(function (k) { tex[k] = textura(AST[k]); });
 
     // fundo distante (z −12): dois painéis espelhados, sem luz (brilho próprio baixo)
-    var fundoMat = new T.MeshBasicMaterial({ map: tex.fundo, color: 0x5d6f74 });
+    var fundoMat = new T.MeshBasicMaterial({ map: tex.fundo, color: 0xb4c6ca });
     var fH = 19, fW = fH * AST.fundo.width / AST.fundo.height;
     for (var i = 0; i < 3; i++) {
       var f = plano(fW, fH, fundoMat);
@@ -421,7 +512,7 @@
       cena.add(f);
     }
     // meio (z −4): painéis orgânicos com bordas esfumadas
-    var meioMat = new T.MeshLambertMaterial({ map: tex.meio, transparent: true, alphaTest: 0.02, depthWrite: false, emissive: 0x1a2528, emissiveMap: tex.meio });
+    var meioMat = new T.MeshLambertMaterial({ map: tex.meio, transparent: true, alphaTest: 0.02, depthWrite: false, emissive: 0x3d5256, emissiveMap: tex.meio });
     var mH = 9.5, mW = mH * AST.meio.width / AST.meio.height;
     for (i = 0; i < 4; i++) {
       var m = plano(mW, mH, meioMat);
@@ -435,7 +526,7 @@
     var plats = [];
     SALA.plats.forEach(function (d) {
       var info = PLAT[d.s], w = d.l, h = w * info.h / info.w, ft = info.topo / info.h;
-      var mat = new T.MeshLambertMaterial({ map: tex['plat' + d.s], transparent: true, alphaTest: 0.35, emissive: 0x0d1416, emissiveMap: tex['plat' + d.s] });
+      var mat = new T.MeshLambertMaterial({ map: tex['plat' + d.s], transparent: true, alphaTest: 0.35, emissive: 0x27373a, emissiveMap: tex['plat' + d.s] });
       if (d.oculta) { mat = mat.clone(); mat.alphaTest = 0; mat.opacity = 0; mat.depthWrite = false; mat.emissive = new T.Color(0x2b5a6a); }
       var me = plano(w, h, mat);
       me.position.set(d.x, d.y + ft * h - h / 2, d.oculta ? -0.05 : 0);
@@ -479,7 +570,7 @@
 
     // larva-lume
     var larvaMats = [1, 2, 3].map(function (n) {
-      return new T.MeshLambertMaterial({ map: tex['larva' + n], color: 0xa89aa8, transparent: true, alphaTest: 0.3, emissive: 0x2a2030, emissiveMap: tex['larva' + n] });
+      return new T.MeshLambertMaterial({ map: tex['larva' + n], color: 0xa89aa8, transparent: true, alphaTest: 0.3, emissive: 0x3a3040, emissiveMap: tex['larva' + n] });
     });
     var lW = 1.9;
     var larvaMesh = plano(lW, lW * AST.larva1.height / AST.larva1.width, larvaMats[0], 0, lW * AST.larva1.height / AST.larva1.width / 2 - 0.05);
@@ -488,6 +579,20 @@
     var isca = new T.Sprite(new T.SpriteMaterial({ map: tBrilhoAmar, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false, color: 0xd8ffb0 }));
     isca.scale.set(0.9, 0.9, 1);
     cena.add(isca);
+
+    // corte do golpe (meia-lua de brasa)
+    var corte = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: texCorte(), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+    corte.visible = false;
+    cena.add(corte);
+    // fantasmas da esquiva (mesma textura da coruja)
+    var fantasmas = [0, 1, 2, 3].map(function () {
+      var fm = plano(CEL, CEL, new T.MeshBasicMaterial({ map: tCor, transparent: true, depthWrite: false, color: 0xff9a50, blending: T.AdditiveBlending, fog: false }), 0, CEL / 2 - 0.03);
+      fm.visible = false; cena.add(fm); return fm;
+    });
+    // a Coisa (provisória, desenhada por código até chegar a arte do Gemini)
+    var coisaG = montarCoisa();
+    coisaG.g.visible = false;
+    cena.add(coisaG.g);
 
     // anel do piado
     var anel = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: texAnel(), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0, fog: false }));
@@ -515,7 +620,8 @@
 
     G = { cena: cena, cam: cam, renderer: renderer, luz: luz, hemi: hemi, plats: plats, fungos: fungos, vagas: vagas,
       corMesh: corMesh, tCor: tCor, brasa: brasa, larvaMesh: larvaMesh, larvaMats: larvaMats, isca: isca, anel: anel,
-      frente: frente, frW: frW, saida: saida, camX: 0, camY: 2.2, tAnel: 9 };
+      frente: frente, frW: frW, saida: saida, camX: 0, camY: 2.2, tAnel: 9,
+      luzCoisa: luzCoisa, corte: corte, fantasmas: fantasmas, rastro: [], coisa: coisaG.g, coisaBracos: coisaG.bracos, coisaOlhos: coisaG.olhos };
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -529,12 +635,14 @@
     el.toque.style.display = ''; el.hud.style.display = '';
     G.vagas.forEach(function (v) { v.s.visible = true; });
     G.larvaMesh.visible = true; G.isca.visible = true;
+    G.coisa.visible = false;
     G.camX = cor.x + 3; G.camY = 2.2;
     som.liga();
     toast('Ache a saída. A brasa não dura para sempre.');
   }
 
-  function toast(txt) { el.toast.textContent = txt; el.toast.classList.add('ab-mostra'); jogo.toast = 2.6; }
+  function toast(txt, dur) { el.toast.textContent = txt; el.toast.classList.add('ab-mostra'); jogo.toast = dur || 2.6; }
+  function tremer(f) { jogo.shake = Math.max(jogo.shake, f); }
 
   function platSob(x, yAntes, yDepois) {
     // plataforma de mão única: só segura caindo de cima
@@ -561,26 +669,40 @@
     // ── entrada horizontal
     var dir = (ent.dir ? 1 : 0) - (ent.esq ? 1 : 0);
     if (c.tDano > 0) dir = 0;
-    if (dir) c.lado = dir;
+    if (dir && c.tEsq <= 0) c.lado = dir;
     var alvo = dir * (c.chao ? VEL : (c.planando ? VEL_AR * 1.08 : VEL_AR));
-    c.vx = aprox(c.vx, alvo, (c.chao ? 32 : 16) * dt);
+    if (c.tEsq > 0) c.vx = c.lado * ESQ_VEL;
+    else c.vx = aprox(c.vx, alvo, (c.chao ? 34 : 18) * dt);
+
+    // ── esquiva (dash): curta, com invulnerabilidade, uma vez por pulo
+    c.esqCd -= dt;
+    if (ent.esquiva) {
+      ent.esquiva = false;
+      if (c.esqCd <= 0 && (c.chao || c.esqAr) && c.tDano <= 0) {
+        c.tEsq = ESQ_DUR; c.esqCd = ESQ_CD; c.vy = 0;
+        if (!c.chao) c.esqAr = false;
+        c.invul = Math.max(c.invul, ESQ_DUR + 0.05);
+        som.esquiva();
+      }
+    }
 
     // ── pulo (coyote + buffer)
     c.coyote = c.chao ? COYOTE : c.coyote - dt;
     if (ent.puloBorda) { c.buffer = BUFFER; ent.puloBorda = false; }
     else c.buffer -= dt;
     if (c.buffer > 0 && c.coyote > 0 && c.tDano <= 0) {
-      c.vy = PULO; c.chao = false; c.coyote = 0; c.buffer = 0; c.tAgacha = 0;
+      c.vy = PULO; c.chao = false; c.coyote = 0; c.buffer = 0; c.tAgacha = 0; c.tEsq = 0;
       som.pulo();
     }
     // pulo curto ao soltar cedo
     if (!ent.pulo && c.vy > 3.5 && !c.chao) c.vy = aprox(c.vy, 3.5, 60 * dt);
 
-    // ── gravidade e planar
+    // ── gravidade e planar (a esquiva suspende a gravidade)
     var planava = c.planando;
-    c.planando = !c.chao && ent.pulo && c.vy < 0.5 && c.tDano <= 0;
+    c.planando = !c.chao && ent.pulo && c.vy < 0.5 && c.tDano <= 0 && c.tEsq <= 0;
     if (c.planando && !planava) som.plana();
-    c.vy -= GRAV * dt;
+    if (c.tEsq > 0) { c.tEsq -= dt; c.vy = 0; }
+    else c.vy -= GRAV * dt;
     if (c.planando) c.vy = Math.max(c.vy, -QUEDA_PLANA);
     c.vy = Math.max(c.vy, -QUEDA_MAX);
 
@@ -593,53 +715,53 @@
       var p = platSob(c.x, yAntes, c.y);
       if (p) {
         if (!c.chao && yAntes - p.y > 0.6) { c.tAgacha = 0.09; som.pouso(); }
-        c.y = p.y; c.vy = 0; c.chao = true;
+        c.y = p.y; c.vy = 0; c.chao = true; c.esqAr = true;
       } else if (c.chao && !noChao(c.x, c.y)) c.chao = false;
     } else c.chao = false;
     if (c.chao && !noChao(c.x, c.y)) c.chao = false;
 
-    // ── caiu no abismo
+    // ── caiu no abismo: perde uma pena e volta
     if (c.y < SALA.abismo) {
       jogo.quedas++; som.queda();
-      c.calma = Math.max(0, c.calma - 0.15);
+      c.vida--;
+      if (c.vida <= 0) { morrer(); return; }
       respawn('A escuridão te cuspiu de volta.');
     }
 
-    // ── brasa
+    // ── brasa (luz): apaga devagar
     c.brasa = Math.max(0, c.brasa - BRASA_GASTO * dt);
 
-    // ── golpe de brasa
+    // ── golpe de brasa (no ar, por cima de um inimigo, vira golpe para baixo)
     c.tGolpe -= dt;
-    if (ent.golpe && c.tGolpe <= -0.18 && c.tDano <= 0) {
-      ent.golpe = false; c.tGolpe = 0.26; som.golpe();
-      c.brasa = Math.max(0, c.brasa - GOLPE_GASTO);
-      if (!larva.fora && larva.sumir <= 0 && Math.abs(larva.y - c.y) < 1.2) {
-        var d = (larva.x - c.x) * c.lado;
-        if (d > -0.3 && d < 1.7) acertarLarva();
-      }
+    if (ent.golpe) {
+      ent.golpe = false;
+      if (c.tGolpe <= -GOLPE_CD && c.tDano <= 0) golpe();
     }
 
     // ── piado (sonar)
     c.piadoCd -= dt;
-    if (ent.piado && c.piadoCd <= 0) {
-      ent.piado = false; c.piadoCd = 3.5; c.tOlhar = 0.5;
-      som.piado(); G.tAnel = 0;
-      var oc = G.plats.filter(function (q) { return q.d.oculta; })[0];
-      if (oc && Math.abs(oc.d.x - c.x) < 9) {
-        if (jogo.revela <= 0) toast('O piado ecoou em algo lá em cima…');
-        jogo.revela = 7;
+    if (ent.piado) {
+      ent.piado = false;
+      if (c.piadoCd <= 0) {
+        c.piadoCd = 3.5; c.tOlhar = 0.5;
+        som.piado(); G.tAnel = 0;
+        var oc = G.plats.filter(function (q) { return q.d.oculta; })[0];
+        if (oc && Math.abs(oc.d.x - c.x) < 9) {
+          if (jogo.revela <= 0) toast('O piado ecoou em algo lá em cima…');
+          jogo.revela = 7;
+        }
+        if (Math.abs(larva.x - c.x) < 9 && larva.est === 'patrulha') larva.alerta = 2.5; // o piado acorda a larva
       }
-      if (Math.abs(larva.x - c.x) < 9 && !larva.fora) larva.alerta = 2.5; // o piado acorda a larva
     }
-    ent.piado = false;
     jogo.revela -= dt;
     c.tOlhar -= dt;
 
-    // ── fungos: reacende a brasa e vira ponto de volta
+    // ── fungos: reacende a brasa, devolve as penas e vira ponto de volta
     G.fungos.forEach(function (f) {
       if (Math.abs(f.x - c.x) < 0.9 && Math.abs(f.y - c.y) < 1.2) {
-        if (c.brasa < 0.97 || c.cpX !== f.x) { if (c.brasa < 0.9) som.fungo(); }
-        c.brasa = 1; c.cpX = f.x; c.cpY = f.y;
+        if (c.brasa < 0.9 || c.vida < VIDA_MAX) som.fungo();
+        c.brasa = 1; c.vida = VIDA_MAX;
+        if (!coisa.ativa) { c.cpX = f.x; c.cpY = f.y; }
         c.calma = Math.min(1, c.calma + 0.25 * dt);
       }
     });
@@ -652,19 +774,17 @@
     });
 
     atualizarLarva(dt);
+    atualizarCoisa(dt);
+    if (estado !== 'jogando') return;
 
-    // ── calma (sanidade)
-    var pertoLarva = !larva.fora && Math.abs(larva.x - c.x) < 4 && Math.abs(larva.y - c.y) < 2.5;
-    if (pertoLarva) c.calma -= 0.045 * dt;
+    // ── calma (sanidade): só mexe na imagem e no som, não mata
+    var pertoLarva = larva.est !== 'fora' && Math.abs(larva.x - c.x) < 4 && Math.abs(larva.y - c.y) < 2.5;
+    var pertoCoisa = coisa.ativa ? clamp(1 - (c.x - coisa.x) / 9, 0, 1) : 0;
+    if (pertoLarva) c.calma -= 0.05 * dt;
+    if (pertoCoisa > 0) c.calma -= 0.22 * pertoCoisa * dt;
     if (c.brasa < 0.15) c.calma -= 0.035 * dt;
-    if (!pertoLarva && c.brasa > 0.4) c.calma += 0.02 * dt;
+    if (!pertoLarva && !pertoCoisa && c.brasa > 0.4) c.calma += 0.05 * dt;
     c.calma = clamp(c.calma, 0, 1);
-    if (c.calma <= 0) {
-      jogo.sustos++; som.susto();
-      c.calma = 0.6;
-      respawn('Você perdeu a calma. Respira…');
-      el.fx.classList.add('ab-susto'); setTimeout(function () { el.fx.classList.remove('ab-susto'); }, 700);
-    }
 
     c.tDano -= dt; c.invul -= dt; c.tAgacha -= dt;
     if (c.chao && Math.abs(c.vx) > 0.3) { c.tAnda += dt; c.tParado = 0; } else { c.tAnda = 0; c.tParado += dt; }
@@ -675,59 +795,126 @@
     if (jogo.toast > 0) { jogo.toast -= dt; if (jogo.toast <= 0) el.toast.classList.remove('ab-mostra'); }
   }
 
+  function golpe() {
+    var c = cor, l = larva;
+    c.tGolpe = 0.2;
+    c.brasa = Math.max(0, c.brasa - GOLPE_GASTO);
+    som.golpe();
+    var vivo = l.est !== 'fora' && l.est !== 'sumindo';
+    var dx = l.x - c.x, dy = l.y - c.y;
+    // golpe para baixo: no ar, com o inimigo embaixo
+    var baixo = !c.chao && vivo && Math.abs(dx) < 1.2 && dy < -0.15 && dy > -2.4;
+    jogo.corte = { t: 0, baixo: baixo, lado: c.lado, x: c.x, y: c.y };
+    if (!vivo) return;
+    var acertou = baixo || (dx * c.lado > -0.3 && dx * c.lado < 1.8 && Math.abs(dy) < 1.1);
+    if (!acertou) return;
+    som.acerto();
+    jogo.hitstop = 0.06; tremer(0.12);
+    c.brasa = Math.min(1, c.brasa + 0.07);  // acertar alimenta a brasa
+    if (baixo) { c.vy = 10; c.esqAr = true; c.planando = false; }   // quica no inimigo
+    else if (c.chao) c.vx = -c.lado * 3.2;                            // recuo
+    l.vida--; l.flash = 0.12;
+    l.x = clamp(l.x + (dx >= 0 ? 1 : -1) * 0.7, SALA.larva.min, SALA.larva.max);
+    if (l.est === 'investe' || l.est === 'prepara') { l.est = 'atordoa'; l.t = 0.6; }
+    if (l.vida <= 0) { l.est = 'sumindo'; l.t = 1; toast('A larva fugiu para dentro da parede.'); }
+  }
+
+  function dano(qtd, origemX) {
+    var c = cor;
+    if (c.invul > 0) return;
+    som.dano();
+    c.vida -= qtd;
+    c.tDano = 0.35; c.invul = 1.3;
+    c.vx = (c.x >= origemX ? 1 : -1) * 6; c.vy = 6.5; c.chao = false; c.tEsq = 0;
+    c.calma = Math.max(0, c.calma - 0.2);
+    jogo.hitstop = 0.12; tremer(0.3);
+    el.fx.classList.add('ab-dano'); setTimeout(function () { el.fx.classList.remove('ab-dano'); }, 300);
+    if (c.vida <= 0) morrer();
+  }
+
+  function morrer() {
+    jogo.mortes++; som.susto();
+    el.fx.classList.add('ab-susto'); setTimeout(function () { el.fx.classList.remove('ab-susto'); }, 700);
+    cor.vida = VIDA_MAX;
+    respawn('A brasa quase apagou. Tente de novo.');
+  }
+
   function respawn(msg) {
-    cor.x = cor.cpX; cor.y = cor.cpY; cor.vx = cor.vy = 0; cor.chao = true; cor.invul = 1.2; cor.tDano = 0;
-    cor.brasa = Math.max(cor.brasa, 0.35);
+    cor.x = cor.cpX; cor.y = cor.cpY; cor.vx = cor.vy = 0; cor.chao = true; cor.invul = 1.2; cor.tDano = 0; cor.tEsq = 0;
+    cor.brasa = Math.max(cor.brasa, 0.5);
+    if (coisa.ativa) { coisa.x = cor.x - SALA.caca.atras; coisa.espera = 1.4; }
     toast(msg);
   }
 
-  function acertarLarva() {
-    som.acerto();
-    larva.vida--; larva.tAtordoa = 1.8; larva.vx = 0;
-    larva.lado = larva.x > cor.x ? -1 : 1;
-    larva.x += (larva.x > cor.x ? 1 : -1) * 0.5;
-    if (larva.vida <= 0) { larva.sumir = 1; toast('A larva fugiu para dentro da parede.'); }
-  }
-
+  /* ── larva-lume: patrulha → se arma (aviso) → investe → cansa ── */
   function atualizarLarva(dt) {
-    var l = larva, c = cor;
-    if (l.fora) return;
-    if (l.sumir > 0) { l.sumir -= dt * 0.8; if (l.sumir <= 0) { l.fora = true; G.larvaMesh.visible = false; G.isca.visible = false; } return; }
-    var lim = SALA.larva;
-    l.alerta -= dt;
-    if (l.tAtordoa > 0) { l.tAtordoa -= dt; return; }
+    var l = larva, c = cor, lim = SALA.larva;
+    if (l.est === 'fora') return;
+    l.flash -= dt;
+    if (l.est === 'sumindo') { l.t -= dt * 0.8; if (l.t <= 0) { l.est = 'fora'; G.larvaMesh.visible = false; G.isca.visible = false; } return; }
     var dx = c.x - l.x, mesmoNivel = Math.abs(c.y - l.y) < 1.4;
-    var vel;
-    if ((Math.abs(dx) < 3.4 && mesmoNivel) || l.alerta > 0) {
-      // investe na coruja (a luz forte da brasa deixa a larva mais lenta)
-      l.lado = dx < 0 ? -1 : 1;
-      vel = 2.7 * (c.brasa > 0.6 ? 0.7 : 1);
-    } else {
-      // patrulha devagar
-      vel = 0.75;
+    l.t -= dt; l.alerta -= dt; l.recarga -= dt;
+    if (l.est === 'patrulha') {
       if (l.x <= lim.min + 0.1) l.lado = 1;
       if (l.x >= lim.max - 0.1) l.lado = -1;
+      l.vx = aprox(l.vx, l.lado * 0.8, 6 * dt);
+      if (((Math.abs(dx) < 4.2 && mesmoNivel) || l.alerta > 0) && l.recarga <= 0) {
+        l.est = 'prepara'; l.t = 0.6; l.lado = dx < 0 ? -1 : 1; l.vx = 0; som.chiado();
+      }
+    } else if (l.est === 'prepara') {
+      l.vx = 0;
+      if (l.t <= 0) { l.est = 'investe'; l.t = 0.55; }
+    } else if (l.est === 'investe') {
+      l.vx = l.lado * 7.2;
+      if (l.t <= 0 || l.x <= lim.min || l.x >= lim.max) { l.est = 'cansada'; l.t = 0.9; }
+    } else if (l.est === 'cansada' || l.est === 'atordoa') {
+      l.vx = aprox(l.vx, 0, 20 * dt);
+      if (l.t <= 0) { l.est = 'patrulha'; l.recarga = 0.7; }
     }
-    l.vx = aprox(l.vx, l.lado * vel, 6 * dt);
     l.x = clamp(l.x + l.vx * dt, lim.min, lim.max);
-    l.tPasso += dt * (0.8 + Math.abs(l.vx));
+    l.tPasso += dt * (0.8 + Math.abs(l.vx) * 0.6);
     if (Math.random() < dt * 0.25) som.larva();
-    // encostou
-    if (Math.abs(dx) < 0.75 && Math.abs(c.y - l.y) < 0.9 && c.invul <= 0) {
-      som.dano();
-      c.tDano = 0.4; c.invul = 1.3;
-      c.vx = (dx >= 0 ? 1 : -1) * 6; c.vy = 6.5; c.chao = false;
-      c.calma = Math.max(0, c.calma - 0.25);
-      c.brasa = Math.max(0, c.brasa - 0.08);
-      el.fx.classList.add('ab-dano'); setTimeout(function () { el.fx.classList.remove('ab-dano'); }, 300);
+    // encostou: perde uma pena
+    if (Math.abs(dx) < 0.8 && c.y - l.y < 0.95 && c.y - l.y > -1.0 && l.est !== 'atordoa') dano(1, l.x);
+  }
+
+  /* ── a Coisa: acorda atrás da coruja e persegue até a saída ──── */
+  function atualizarCoisa(dt) {
+    var k = coisa, c = cor, cc = SALA.caca;
+    if (!k.acordou && c.x > cc.gatilho - 2.5 && !k.avisou) { k.avisou = true; som.rosnado(); tremer(0.08); toast('…tem alguma coisa respirando atrás de você.', 2); }
+    if (!k.acordou && c.x > cc.gatilho) {
+      k.acordou = true; k.ativa = true; G.coisa.visible = true;
+      k.x = c.x - cc.atras; k.espera = 0.9;
+      c.cpX = cc.cpX; c.cpY = cc.cpY;
+      som.rugido(); tremer(0.6);
+      toast('CORRE!', 1.6);
     }
+    if (!k.ativa) return;
+    k.t += dt;
+    if (k.espera > 0) { k.espera -= dt; return; }
+    // fica mais rápida conforme a fuga avança; se a coruja abrir muita
+    // distância, ela acelera só até voltar a uns 11 m (some da tela, não do jogo)
+    var prog = clamp((c.x - cc.gatilho) / (SALA.saida - cc.gatilho), 0, 1);
+    var v = lerp(cc.velIni, cc.velFim, prog);
+    if (c.x - k.x > 11) v += 2.5;
+    k.x += v * dt;
+    if (k.x + 0.2 > c.x && c.invul <= 0) {
+      // pegou: duas penas e volta pro começo da fuga
+      som.dano(); tremer(0.5);
+      c.vida -= 2;
+      el.fx.classList.add('ab-dano'); setTimeout(function () { el.fx.classList.remove('ab-dano'); }, 300);
+      if (c.vida <= 0) { morrer(); return; }
+      respawn('Ela te alcançou. CORRE!');
+    }
+    if (c.x >= SALA.saida - 0.5) k.ativa = false;
   }
 
   function fim() {
     estado = 'fim';
     soltarTudo();
+    som.ronco(0);
     var seg = Math.round(jogo.t);
-    el.res.innerHTML = 'Tempo: <b>' + Math.floor(seg / 60) + ':' + ('0' + seg % 60).slice(-2) + '</b> · Vagalumes: <b>' + jogo.vagalumes + '/' + SALA.vagalumes.length + '</b><br>Quedas: ' + jogo.quedas + ' · Sustos: ' + jogo.sustos +
+    el.res.innerHTML = 'Tempo: <b>' + Math.floor(seg / 60) + ':' + ('0' + seg % 60).slice(-2) + '</b> · Vagalumes: <b>' + jogo.vagalumes + '/' + SALA.vagalumes.length + '</b><br>Quedas: ' + jogo.quedas + ' · Vezes que a brasa apagou: ' + jogo.mortes +
       '<br><small>Fim da sala de teste. O resto do Porão vem na F1.</small>';
     el.fim.style.display = '';
     el.toque.style.display = 'none';
@@ -741,6 +928,7 @@
     if (!c) return 'parado';
     if (c.tDano > 0) return 'dano';
     if (c.tGolpe > 0) return 'golpe';
+    if (c.tEsq > 0) return 'planar';
     if (!c.chao) {
       if (c.planando) return 'planar';
       if (c.vy < -12) return 'mergulho';
@@ -755,7 +943,7 @@
   }
 
   function desenhar(dt) {
-    var c = cor || { x: 1.4, y: 0, lado: 1, vx: 0, brasa: 1, calma: 1, chao: true, tParado: 0, tAnda: 0, invul: 0 };
+    var c = cor || { x: 1.4, y: 0, lado: 1, vx: 0, brasa: 1, calma: 1, vida: VIDA_MAX, chao: true, tParado: 0, tAnda: 0, invul: 0, tEsq: 0 };
     var t = tempoGlobal;
     // ── pose da coruja
     var pz = POSES[poseAtual()];
@@ -763,46 +951,88 @@
     var bob = (c.chao && Math.abs(c.vx) > 0.3) ? Math.abs(Math.sin(c.tAnda * 14)) * 0.05 : Math.sin(t * 2.2) * 0.012;
     var m = G.corMesh;
     m.position.x = c.x; m.position.y = c.y + bob;
-    m.scale.x = c.lado;
-    m.visible = !(c.invul > 0 && Math.floor(t * 16) % 2 === 0 && c.tDano <= 0);
-    // inclinação leve com a velocidade no ar
+    m.scale.x = c.lado * (c.tEsq > 0 ? 1.25 : 1);
+    m.scale.y = c.tEsq > 0 ? 0.85 : 1;
+    m.visible = !(c.invul > 0 && c.tEsq <= 0 && Math.floor(t * 16) % 2 === 0 && c.tDano <= 0);
     m.rotation.z = c.chao ? 0 : clamp(-c.vx * 0.02 * c.lado, -0.12, 0.12) * c.lado;
+    // rastro da esquiva
+    if (c.tEsq > 0) G.rastro.unshift({ x: c.x, y: c.y, t: 0.18 });
+    G.rastro.length = Math.min(G.rastro.length, G.fantasmas.length);
+    G.fantasmas.forEach(function (f, i) {
+      var r = G.rastro[i];
+      if (r) r.t -= dt;
+      f.visible = !!(r && r.t > 0);
+      if (f.visible) { f.position.set(r.x, r.y, 0.25 - i * 0.01); f.scale.x = c.lado; f.material.opacity = r.t * 1.8; }
+    });
 
     // ── brasa: luz real + brilho
     var lx = c.x + (pz.lx - 0.5) * CEL * c.lado, ly = c.y + bob + (1 - pz.ly) * CEL - 0.03;
     var tremor = 0.9 + Math.sin(t * 23) * 0.05 + Math.sin(t * 37.3) * 0.04 + (Math.random() - 0.5) * 0.06;
     var f = c.brasa;
     G.luz.position.set(lx, ly + 0.1, 1.4);
-    G.luz.intensity = (1.6 + 5.4 * f) * tremor;
-    G.luz.distance = 3 + 6 * f;
+    G.luz.intensity = (3 + 7 * f) * tremor;
+    G.luz.distance = 5 + 7 * f;
     G.brasa.position.set(lx, ly, 0.45);
-    var bs = (0.35 + 0.8 * f) * tremor;
+    var bs = (0.4 + 0.8 * f) * tremor;
     G.brasa.scale.set(bs, bs, 1);
-    G.brasa.material.opacity = 0.5 + 0.5 * f;
+    G.brasa.material.opacity = 0.55 + 0.45 * f;
+
+    // ── corte do golpe
+    var co = jogo && jogo.corte;
+    if (co && co.t < 0.16) {
+      co.t += dt;
+      var k = co.t / 0.16, s = 1.5 + k * 0.5;
+      G.corte.visible = true;
+      G.corte.material.opacity = (1 - k) * 0.95;
+      if (co.baixo) { G.corte.position.set(c.x, c.y - 0.15, 0.4); G.corte.rotation.z = -Math.PI / 2; G.corte.scale.set(s, s * co.lado, 1); }
+      else { G.corte.position.set(c.x + co.lado * 0.85, c.y + 0.5, 0.4); G.corte.rotation.z = 0; G.corte.scale.set(s * co.lado, s, 1); }
+    } else G.corte.visible = false;
 
     // ── larva
-    if (larva && !larva.fora) {
+    if (larva && larva.est !== 'fora') {
       var l = larva, lm = G.larvaMesh;
-      var mat = l.tAtordoa > 0 || l.sumir > 0 ? G.larvaMats[2] : G.larvaMats[(Math.floor(l.tPasso * 3) % 2) ? 1 : 0];
+      var parada = l.est === 'cansada' || l.est === 'atordoa' || l.est === 'sumindo';
+      var mat = parada ? G.larvaMats[2] : G.larvaMats[(Math.floor(l.tPasso * 3) % 2) ? 1 : 0];
       if (lm.material !== mat) lm.material = mat;
-      lm.position.set(l.x, l.y, 0.15);
+      var treme = l.est === 'prepara' ? (Math.random() - 0.5) * 0.12 : 0;
+      lm.position.set(l.x + treme, l.y, 0.15);
       lm.scale.x = l.lado < 0 ? 1 : -1;     // a imagem olha para a esquerda
-      lm.scale.y = 1 + Math.sin(l.tPasso * 4) * 0.025;
-      var op = l.sumir > 0 ? l.sumir : 1;
+      lm.scale.y = (l.est === 'prepara' ? 1.08 : 1) + Math.sin(l.tPasso * 4) * 0.025;
+      var op = l.est === 'sumindo' ? Math.max(0, l.t) : 1;
       mat.opacity = op;
-      // isca brilhando na ponta da antena (≈ 9% da largura, 88% da altura da imagem)
+      mat.emissive.setHex(l.flash > 0 ? 0xffffff : 0x3a3040);
+      // isca brilhando na ponta da antena; acende forte quando ela se arma
       var hL = 1.9 * AST.larva1.height / AST.larva1.width;
       G.isca.position.set(l.x - (0.5 - 0.09) * 1.9 * (l.lado < 0 ? 1 : -1), l.y + hL * 0.78 + Math.sin(t * 3) * 0.04, 0.3);
-      var pulso = 0.75 + Math.sin(t * 5) * 0.25;
-      G.isca.material.opacity = (l.tAtordoa > 0 ? 0.25 : pulso) * op;
+      var pulso = l.est === 'prepara' ? 1.6 : 0.75 + Math.sin(t * 5) * 0.25;
+      G.isca.material.opacity = (parada ? 0.25 : Math.min(1, pulso)) * op;
+      var is = l.est === 'prepara' ? 1.5 : 0.9;
+      G.isca.scale.set(is, is, 1);
     }
 
+    // ── a Coisa
+    var perto = 0;
+    if (G.coisa.visible) {
+      var kx = coisa.x;
+      perto = coisa.ativa ? clamp(1 - (c.x - kx) / 9, 0, 1) : 0;
+      G.coisa.position.set(kx, (G.camY - 1.2) + Math.sin(t * 1.7) * 0.15, 0.7);
+      G.coisaBracos.forEach(function (b, i) { b.rotation.z = b.userData.base + Math.sin(t * (1.3 + i * 0.4) + i) * 0.22; });
+      G.coisaOlhos.forEach(function (o, i) {
+        var pisca = Math.sin(t * 0.7 + i * 2.1) > 0.96 ? 0.1 : 1;
+        o.scale.y = o.userData.s * pisca;
+      });
+      G.luzCoisa.position.set(kx + 0.5, G.camY - 0.5, 1.5);
+      G.luzCoisa.intensity = coisa.ativa ? 4 + Math.sin(t * 3) * 1 : 0;
+      if (!coisa.ativa && estado === 'fim') G.coisa.position.x -= 0;
+      som.ronco(perto);
+    }
+
+    // ── fungos pulsando, vagalumes flutuando, saída
     G.saida.material.opacity = 0.55 + Math.sin(t * 0.9) * 0.15;
-    // ── fungos pulsando, vagalumes flutuando
     G.fungos.forEach(function (fg, i) { fg.brilho.material.opacity = 0.4 + Math.sin(t * 1.7 + i) * 0.15; });
     G.vagas.forEach(function (v, i) {
       v.s.position.set(v.x + Math.sin(t * 1.3 + i) * 0.25, v.y + Math.sin(t * 2.1 + i) * 0.18, 0.2);
-      var k = 0.45 + Math.abs(Math.sin(t * 6 + i)) * 0.35; v.s.scale.set(k, k, 1);
+      var kk = 0.45 + Math.abs(Math.sin(t * 6 + i)) * 0.35; v.s.scale.set(kk, kk, 1);
     });
 
     // ── plataforma escondida (piado)
@@ -822,26 +1052,29 @@
       G.anel.material.opacity = (1 - G.tAnel / 1.1) * 0.9;
     } else G.anel.material.opacity = 0;
 
-    // ── câmera: segue com atraso, olha um pouco à frente
-    var alvoX = clamp(c.x + c.lado * 1.4 + c.vx * 0.25, 5.5, SALA.larg - 5.5);
+    // ── câmera: segue com atraso, olha à frente (mais ainda na fuga)
+    // na fuga a câmera recua conforme a Coisa chega perto: ver ela vindo é o medo
+    var alvoX = coisa && coisa.ativa ? c.x + 1.4 - perto * 1.6 : c.x + c.lado * 1.4 + c.vx * 0.25;
+    alvoX = clamp(alvoX, 5.5, SALA.larg - 5.5);
     var alvoY = clamp(c.y + 1.3, 1.4, 6);
     G.camX = lerp(G.camX, alvoX, Math.min(1, dt * 3));
     G.camY = lerp(G.camY, alvoY, Math.min(1, dt * 2.2));
-    // tremor quando a calma está baixa
-    var calma = c.calma, sh = calma < 0.35 ? (0.35 - calma) * 0.12 : 0;
+    var calma = c.calma, sh = (calma < 0.35 ? (0.35 - calma) * 0.12 : 0) + perto * 0.06;
+    if (jogo) { sh += jogo.shake * 0.5; jogo.shake = Math.max(0, jogo.shake - dt * 1.5); }
     G.cam.position.set(G.camX + (Math.random() - 0.5) * sh, G.camY + (Math.random() - 0.5) * sh, CAM_Z);
     G.cam.lookAt(G.camX, G.camY - 0.5, 0);
     G.frente.position.y = G.camY - 0.4;
-    // (no x a frente fica parada no mundo: perto da câmera, ela passa mais rápido que o resto)
 
-    // ── HUD e efeitos de calma (DOM)
+    // ── HUD e efeitos (DOM)
     el.brasa.style.width = (f * 100).toFixed(1) + '%';
     el.calma.style.width = (calma * 100).toFixed(1) + '%';
     el.barraBrasa.classList.toggle('ab-baixa', f < 0.2);
     el.barraCalma.classList.toggle('ab-baixa', calma < 0.3);
+    for (var i = 0; i < el.penas.length; i++) el.penas[i].classList.toggle('ab-perdida', i >= c.vida);
     if (jogo) el.vaga.textContent = jogo.vagalumes;
     var dist = clamp((0.6 - calma) / 0.6, 0, 1);
     el.fx.style.opacity = dist.toFixed(2);
+    el.caca.style.opacity = perto.toFixed(2);
     if (dist > 0.45 && Math.random() < dt * 2.5) glifo();
 
     G.renderer.render(G.cena, G.cam);
@@ -869,8 +1102,11 @@
     if (dt > 0.05) dt = 0.05;
     tempoGlobal += dt;
     if (estado === 'jogando') {
-      atualizar(dt);
-      var perigo = clamp(1 - cor.calma, 0, 1) * 0.7 + (larva && !larva.fora && Math.abs(larva.x - cor.x) < 4 ? 0.3 : 0);
+      // hitstop: congela a simulação um instante no acerto/dano
+      if (jogo.hitstop > 0) jogo.hitstop -= dt;
+      else atualizar(dt);
+      var pc = coisa.ativa ? clamp(1 - (cor.x - coisa.x) / 9, 0, 1) : 0;
+      var perigo = Math.max(pc, clamp(1 - cor.calma, 0, 1) * 0.6 + (larva.est !== 'fora' && Math.abs(larva.x - cor.x) < 4 ? 0.3 : 0));
       som.quadro(dt, clamp(perigo, 0, 1));
     }
     desenhar(dt);
@@ -930,7 +1166,7 @@
   window.AbduzidaGame = {
     preparar: preparar, parar: parar,
     // Só para testes automáticos
-    _estado: function () { return { estado: estado, cor: cor, larva: larva, jogo: jogo }; },
+    _estado: function () { return { estado: estado, cor: cor, larva: larva, coisa: coisa, jogo: jogo }; },
     _ent: ent,
     _comecar: function () { comecar(); },
     _ir: function (x, y) { cor.x = x; cor.y = y; cor.vx = cor.vy = 0; cor.chao = false; G.camX = x; G.camY = y + 1.6; }

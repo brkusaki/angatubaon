@@ -45,8 +45,11 @@
 .ab-toque{position:absolute;inset:0;pointer-events:none;}
 .ab-tq{pointer-events:auto;touch-action:none;border:.12em solid rgba(160,230,220,.28);background:rgba(8,18,22,.42);color:rgba(220,245,240,.9);border-radius:50%;font-weight:800;line-height:1;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:0;}
 .ab-tq.ab-on{background:rgba(255,150,60,.4);border-color:rgba(255,180,100,.85);}
-.ab-setas{position:absolute;left:2em;bottom:2em;display:flex;gap:1.2em;pointer-events:auto;touch-action:none;}
-.ab-setas .ab-tq{width:2.7em;height:2.7em;font-size:4.2em;border-radius:.4em;pointer-events:none;}
+/* joystick flutuante: a zona é a metade esquerda (abaixo dos botões do topo) */
+.ab-zona{position:absolute;left:0;top:9em;bottom:0;width:46%;pointer-events:auto;touch-action:none;}
+.ab-stick{position:absolute;left:13em;bottom:auto;top:calc(100% - 13em);width:16em;height:16em;margin:-8em 0 0 -8em;border-radius:50%;border:.15em solid rgba(160,230,220,.28);background:radial-gradient(circle,rgba(8,18,22,.15),rgba(8,18,22,.45));opacity:.35;transition:opacity .15s;pointer-events:none;}
+.ab-stick.ab-on{opacity:1;transition:none;}
+.ab-knob{position:absolute;left:50%;top:50%;width:7em;height:7em;margin:-3.5em 0 0 -3.5em;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,200,140,.55),rgba(255,140,60,.25));border:.15em solid rgba(255,190,120,.6);}
 .ab-acoes{position:absolute;right:2em;bottom:2em;width:26em;height:24em;}
 .ab-acoes .ab-tq{position:absolute;}
 .ab-pular{right:0;bottom:0;width:3em;height:3em;font-size:4.6em;}

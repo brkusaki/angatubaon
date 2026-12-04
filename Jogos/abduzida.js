@@ -106,7 +106,7 @@
   var G = null;            // coisas do Three
   var carregandoThree = null, carregandoAst = null, AST = null;
   var estado = 'titulo';   // titulo | jogando | fim
-  var ent = { esq: false, dir: false, pulo: false, puloBorda: false, golpe: false, piado: false, esquiva: false };
+  var ent = { esq: false, dir: false, eixoX: 0, baixo: false, pulo: false, puloBorda: false, golpe: false, piado: false, esquiva: false };
   var cor, larva, coisa, jogo, tempoGlobal = 0;
 
   function novoJogo() {
@@ -249,7 +249,7 @@
           '<div class="ab-toast"></div>' +
         '</div>' +
         '<div class="ab-toque">' +
-          '<div class="ab-setas"><button class="ab-tq" data-d="-1" aria-label="Esquerda">◀</button><button class="ab-tq" data-d="1" aria-label="Direita">▶</button></div>' +
+          '<div class="ab-zona"></div><div class="ab-stick"><i class="ab-knob"></i></div>' +
           '<div class="ab-acoes">' +
             '<button class="ab-tq ab-piado" aria-label="Piado">◎</button>' +
             '<button class="ab-tq ab-golpe" aria-label="Golpe">✸</button>' +
@@ -260,7 +260,7 @@
         '</div>' +
         '<div class="ab-tela ab-titulo">' +
           '<h1>ABDUZIDA</h1><p class="ab-sub">sala de teste · F0</p>' +
-          '<p class="ab-dica">◀ ▶ andar · ⤒ pular (segure no ar para planar) · » esquiva<br>✸ golpe de brasa (no ar, em cima de um inimigo, golpeia para baixo e quica) · ◎ piado revela o que está escondido</p>' +
+          '<p class="ab-dica">Arraste o dedo na esquerda para andar · ⤒ pular (segure no ar para planar) · » esquiva<br>✸ golpe de brasa · no ar, puxe para baixo + ✸ = golpe para baixo (quica no inimigo)<br>para baixo + ⤒ desce da plataforma · ◎ piado revela o que está escondido</p>' +
           '<button class="ab-btn ab-comecar">Começar</button>' +
         '</div>' +
         '<div class="ab-tela ab-fim" style="display:none"><h1>Você atravessou a sala</h1><p class="ab-res"></p><button class="ab-btn ab-denovo">Jogar de novo</button></div>' +
@@ -272,31 +272,46 @@
       titulo: q('.ab-titulo'), fim: q('.ab-fim'), res: q('.ab-res'), toast: q('.ab-toast'),
       brasa: q('.ab-b-brasa b'), calma: q('.ab-b-calma b'), barraBrasa: q('.ab-b-brasa'), barraCalma: q('.ab-b-calma'),
       vaga: q('.ab-vaga b'), hud: q('.ab-hud'), penas: root.querySelectorAll('.ab-penas i'), caca: q('.ab-caca-fx'), esquiva: q('.ab-esquiva'), fx: q('.ab-calma-fx'), glifos: q('.ab-glifos'), toque: q('.ab-toque'),
-      pular: q('.ab-pular'), golpe: q('.ab-golpe'), piado: q('.ab-piado'), setas: q('.ab-setas'), somBtn: q('.ab-som')
+      pular: q('.ab-pular'), golpe: q('.ab-golpe'), piado: q('.ab-piado'), zona: q('.ab-zona'), stick: q('.ab-stick'), knob: q('.ab-knob'), somBtn: q('.ab-som')
     };
-    // setas: arrastar o dedo de uma pra outra troca a direção
-    var setaPonteiros = {};
-    // (o retângulo na tela já vem girado quando o palco gira 90°)
-    function setaDe(e) {
-      var bs = el.setas.children, melhor = 0, dMin = 1e9;
-      for (var i = 0; i < bs.length; i++) {
-        var r = bs[i].getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
-        var d = Math.hypot(e.clientX - cx, e.clientY - cy);
-        if (d < dMin) { dMin = d; melhor = +bs[i].getAttribute('data-d'); }
-      }
-      return melhor;
+    // joystick flutuante: encostou na metade esquerda, a base nasce ali e o
+    // pino segue o dedo. Eixo x = andar (analógico); para baixo = descer da
+    // plataforma (com pulo) e golpe para baixo (no ar).
+    var stick = { id: null, ox: 0, oy: 0 };
+    // ponto da tela → coordenadas do palco (que pode estar girado 90°)
+    function noPalco(e) {
+      var r = el.root.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      var sw = el.palco.offsetWidth, sh = el.palco.offsetHeight, dx = e.clientX - cx, dy = e.clientY - cy;
+      return girar ? { x: sw / 2 + dy, y: sh / 2 - dx } : { x: sw / 2 + dx, y: sh / 2 + dy };
     }
-    function setasAtualizar() {
-      var e = false, d = false;
-      for (var k in setaPonteiros) { if (setaPonteiros[k] < 0) e = true; if (setaPonteiros[k] > 0) d = true; }
-      ent.esq = e; ent.dir = d;
-      el.setas.children[0].classList.toggle('ab-on', e);
-      el.setas.children[1].classList.toggle('ab-on', d);
+    function stickRaio() { return parseFloat(el.palco.style.fontSize || '8') * 8; }
+    function stickSoltar() {
+      stick.id = null; ent.eixoX = 0; ent.esq = ent.dir = ent.baixo = false;
+      el.stick.classList.remove('ab-on');
+      el.stick.style.left = ''; el.stick.style.top = ''; el.knob.style.transform = '';
     }
-    el.setas.addEventListener('pointerdown', function (e) { e.preventDefault(); try { el.setas.setPointerCapture(e.pointerId); } catch (x) {} setaPonteiros[e.pointerId] = setaDe(e); setasAtualizar(); som.liga(); });
-    el.setas.addEventListener('pointermove', function (e) { if (e.pointerId in setaPonteiros) { setaPonteiros[e.pointerId] = setaDe(e); setasAtualizar(); } });
+    el.zona.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); som.liga();
+      if (stick.id !== null) return;
+      try { el.zona.setPointerCapture(e.pointerId); } catch (x) {}
+      var p = noPalco(e);
+      stick.id = e.pointerId; stick.ox = p.x; stick.oy = p.y;
+      el.stick.style.left = p.x + 'px'; el.stick.style.top = p.y + 'px';
+      el.stick.classList.add('ab-on');
+    });
+    el.zona.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== stick.id) return;
+      var p = noPalco(e), R = stickRaio(), dx = p.x - stick.ox, dy = p.y - stick.oy, d = Math.hypot(dx, dy);
+      // se o dedo for longe demais, a base vem atrás (não precisa voltar o dedo)
+      if (d > R) { stick.ox = p.x - dx / d * R; stick.oy = p.y - dy / d * R; dx = dx / d * R; dy = dy / d * R; el.stick.style.left = stick.ox + 'px'; el.stick.style.top = stick.oy + 'px'; }
+      el.knob.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      var ax = dx / R, ay = dy / R;
+      ent.eixoX = Math.abs(ax) < 0.18 ? 0 : clamp((Math.abs(ax) - 0.18) / 0.45, 0, 1) * (ax < 0 ? -1 : 1);
+      ent.esq = ent.eixoX < 0; ent.dir = ent.eixoX > 0;
+      ent.baixo = ay > 0.55 && Math.abs(ax) < 0.8;
+    });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) {
-      el.setas.addEventListener(n, function (e) { delete setaPonteiros[e.pointerId]; setasAtualizar(); });
+      el.zona.addEventListener(n, function (e) { if (e.pointerId === stick.id) stickSoltar(); });
     });
     function botao(b, chave) {
       b.addEventListener('pointerdown', function (e) {
@@ -319,7 +334,7 @@
     return true;
   }
 
-  var TECLAS = { ArrowLeft: 'esq', KeyA: 'esq', ArrowRight: 'dir', KeyD: 'dir', Space: 'pulo', ArrowUp: 'pulo', KeyW: 'pulo', KeyJ: 'golpe', KeyX: 'golpe', KeyK: 'piado', KeyC: 'piado', KeyL: 'esquiva', ShiftLeft: 'esquiva', KeyZ: 'esquiva' };
+  var TECLAS = { ArrowLeft: 'esq', KeyA: 'esq', ArrowRight: 'dir', KeyD: 'dir', Space: 'pulo', ArrowUp: 'pulo', KeyW: 'pulo', KeyJ: 'golpe', KeyX: 'golpe', KeyK: 'piado', KeyC: 'piado', KeyL: 'esquiva', ShiftLeft: 'esquiva', KeyZ: 'esquiva', ArrowDown: 'baixo', KeyS: 'baixo' };
   function aoTecla(e) {
     var k = TECLAS[e.code]; if (!k) return;
     e.preventDefault(); som.liga();
@@ -328,7 +343,7 @@
     if (G && estado !== 'jogando' && k === 'pulo') comecar();
   }
   function aoSoltar(e) { var k = TECLAS[e.code]; if (k) ent[k] = false; }
-  function soltarTudo() { ent.esq = ent.dir = ent.pulo = ent.golpe = ent.piado = ent.esquiva = false; }
+  function soltarTudo() { ent.esq = ent.dir = ent.pulo = ent.golpe = ent.piado = ent.esquiva = ent.baixo = false; ent.eixoX = 0; }
 
   /* ── layout: palco ocupa tudo; em pé, gira 90° ───────────────── */
   function layout() {
@@ -652,7 +667,9 @@
   function tremer(f) { jogo.shake = Math.max(jogo.shake, f); }
 
   function platSob(x, yAntes, yDepois) {
-    // plataforma de mão única: só segura caindo de cima
+    // plataforma de mão única: só segura caindo de cima (e não segura logo
+    // depois de "para baixo + pulo")
+    if (cor && cor.descer > 0) return null;
     for (var i = 0; i < G.plats.length; i++) {
       var p = G.plats[i];
       if (p.d.oculta && jogo.revela <= 0) continue;
@@ -662,6 +679,7 @@
     return null;
   }
   function noChao(x, y) {
+    if (cor && cor.descer > 0) return null;
     for (var i = 0; i < G.plats.length; i++) {
       var p = G.plats[i];
       if (p.d.oculta && jogo.revela <= 0) continue;
@@ -676,10 +694,11 @@
     // agarrada pela mão: só a Coisa se mexe até a fuga recomeçar
     if (coisa.est === 'pegou') { atualizarCoisa(dt); return; }
     // ── entrada horizontal
-    var dir = (ent.dir ? 1 : 0) - (ent.esq ? 1 : 0);
-    if (c.tDano > 0) dir = 0;
-    if (dir && c.tEsq <= 0) c.lado = dir;
-    var alvo = dir * (c.chao ? VEL : (c.planando ? VEL_AR * 1.08 : VEL_AR));
+    // joystick: analógico; teclado: esq/dir valem 1 inteiro
+    var eixo = ent.eixoX || ((ent.dir ? 1 : 0) - (ent.esq ? 1 : 0));
+    if (c.tDano > 0) eixo = 0;
+    if (eixo && c.tEsq <= 0) c.lado = eixo > 0 ? 1 : -1;
+    var alvo = eixo * (c.chao ? VEL : (c.planando ? VEL_AR * 1.08 : VEL_AR));
     if (c.tEsq > 0) c.vx = c.lado * ESQ_VEL;
     else c.vx = aprox(c.vx, alvo, (c.chao ? 34 : 18) * dt);
 
@@ -699,6 +718,11 @@
     c.coyote = c.chao ? COYOTE : c.coyote - dt;
     if (ent.puloBorda) { c.buffer = BUFFER; ent.puloBorda = false; }
     else c.buffer -= dt;
+    // para baixo + pulo, em pé numa plataforma: desce por ela
+    if (c.buffer > 0 && c.chao && ent.baixo) {
+      c.buffer = 0; c.descer = 0.22; c.chao = false; c.coyote = 0; c.y -= 0.04; c.vy = -1;
+    }
+    c.descer = (c.descer || 0) - dt;
     if (c.buffer > 0 && c.coyote > 0 && c.tDano <= 0) {
       c.vy = PULO; c.chao = false; c.coyote = 0; c.buffer = 0; c.tAgacha = 0; c.tEsq = 0;
       som.pulo();
@@ -812,8 +836,11 @@
     var vivo = l.est !== 'fora' && l.est !== 'sumindo';
     var dx = l.x - c.x, dy = l.y - c.y;
     // golpe para baixo: no ar, com o inimigo embaixo
-    var baixo = !c.chao && vivo && Math.abs(dx) < 1.2 && dy < -0.15 && dy > -2.4;
-    jogo.corte = { t: 0, baixo: baixo, lado: c.lado, x: c.x, y: c.y };
+    // golpe para baixo: no ar, puxando o joystick para baixo (ou, sem puxar,
+    // com o inimigo bem embaixo)
+    var paraBaixo = !c.chao && (ent.baixo || (vivo && Math.abs(dx) < 1.2 && dy < -0.15 && dy > -2.4));
+    var baixo = paraBaixo && vivo && Math.abs(dx) < 1.4 && dy < 0.2 && dy > -2.6;
+    jogo.corte = { t: 0, baixo: paraBaixo, lado: c.lado, x: c.x, y: c.y };
     if (!vivo) return;
     var acertou = baixo || (dx * c.lado > -0.3 && dx * c.lado < 1.8 && Math.abs(dy) < 1.1);
     if (!acertou) return;

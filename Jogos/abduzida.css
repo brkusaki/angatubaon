@@ -4,6 +4,10 @@
    1% da largura útil 16:9 (setado no JS): 1em aqui = esse 1%.
    ═══════════════════════════════════════════════════════════════ */
 #abduzida-root{position:relative;flex:1 1 auto;min-height:60vh;width:100%;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;}
+/* dentro do hub (tela cheia): o botão Voltar flutua por cima do jogo */
+body.games-fs-open #abduzida-root{min-height:0;}
+body.games-fs-open #games-hub.jogo-ativo #jogo-abduzida{position:relative;}
+body.games-fs-open #games-hub.jogo-ativo #jogo-abduzida .jogo-voltar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;z-index:6;margin:0;padding:8px 12px;background:rgba(4,10,12,.78);border-radius:999px;font-size:13px;}
 .ab-palco{position:absolute;left:50%;top:50%;overflow:hidden;background:#04080a;color:#e6efe9;font-family:'DM Sans',system-ui,sans-serif;transform-origin:center center;}
 :where(.ab-palco) button{font-family:inherit;-webkit-tap-highlight-color:transparent;cursor:pointer;}
 .ab-canvas{position:absolute;left:0;top:0;display:block;}
@@ -40,6 +44,11 @@
 .ab-vaga{position:absolute;top:1.5em;left:50%;transform:translateX(-50%);font-size:1.9em;font-weight:700;color:#ffe98c;letter-spacing:.06em;}
 .ab-toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);max-width:70%;text-align:center;font-size:2.1em;font-weight:600;color:#e8f2ee;background:rgba(4,10,12,.62);padding:.5em 1.1em;border-radius:.6em;opacity:0;transition:opacity .3s;}
 .ab-toast.ab-mostra{opacity:1;}
+/* barra do chefe (embaixo, no meio) */
+.ab-chefe{position:absolute;left:50%;bottom:2.2em;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.35em;}
+.ab-chefe b{font-family:'Syne','DM Sans',sans-serif;font-weight:800;font-size:1.7em;letter-spacing:.2em;text-transform:uppercase;color:#f2c8d4;}
+.ab-chefe span{display:block;width:34em;height:1em;border-radius:1em;background:rgba(0,0,0,.5);border:.12em solid rgba(240,150,170,.45);overflow:hidden;}
+.ab-chefe i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#6e0a24,#e0506a);transition:width .2s;}
 
 /* ── Toque ── */
 .ab-toque{position:absolute;inset:0;pointer-events:none;}

@@ -3,9 +3,15 @@
    ------------------------------------------------------------
    - Doc do projeto: claude/jogo-alienigena-design.md e
      claude/abduzida-f1-status.md.
-   - Ainda NÃO está no hub. Abre pela página de teste
-     /Jogos/abduzida-teste.html. Expõe window.AbduzidaGame =
-     { preparar, parar } (mesmo contrato dos outros jogos).
+   - Está no hub (card "Abduzida", #abduzida-root) e continua abrindo
+     pela página de teste /Jogos/abduzida-teste.html. Expõe
+     window.AbduzidaGame = { preparar, parar } (contrato dos outros jogos).
+   - 10 salas: ... Abismo → Galeria dos Olhos (olhos de parede, dedos)
+     → Câmara da Mão (chefe: A Mão Coletora) → Corredor da Fuga.
+   - Bichos de Angatuba nos casulos (galinha, tatu, capivara): soltos,
+     vão para o Ninho e cada um dá uma ajuda. Calma zerada = pânico.
+   - Olhos, dedos, membranas e bichos ainda são desenhos por código;
+     o chefe usa os vídeos da Coisa (menor e pálido) até ter arte própria.
    - Mundo em salas fechadas feitas de quadradinhos de 1 m (SALAS,
      abaixo). Cada sala é montada quando a coruja entra e desmontada
      quando sai. As salas se encaixam num mapa único (mx/my = posição
@@ -18,7 +24,8 @@
      lampião. A luz vermelha da Coisa já nasce na cena (sem recompilar).
    - Habilidades: começa sem planar (a Pena do Vento, na Câmara da
      Pena, libera). O piado abre paredes falsas (P).
-   - Ninho = ponto de salvar. Progresso fica no localStorage.
+   - Ninho = ponto de salvar. Progresso no localStorage; com conta logada
+     o hub sobe a mesma chave para progresso/{uid} (save na nuvem).
    - Três.js: /Jogos/vendor/three-naopare.min.js (window.NPTHREE).
    - Celular em pé: o palco gira 90° por CSS. Botões são DOM.
    - Som: amostras do ElevenLabs (sons/*.mp3) + síntese (Web Audio).
@@ -61,6 +68,8 @@
   // # sólido · = plataforma (só segura de cima) · . vazio · o início
   // F fungo · L larva · N ninho · C casulo · c casulo vazio (enfeite)
   // V vagalume · P parede falsa (o piado abre) · E Pena do Vento · ^ espinho
+  // O olho de parede · D dedos (saem do chão no ritmo) · M membrana que fecha
+  // atrás de você na luta · X membrana que só abre quando o chefe cai
   // Gerado por ferramentas (rascunho em claude/abduzida-f1-status.md).
   var SALAS = {
     casulo: { nome: 'Casulo', mx: 0, my: 3, saidas: {'d0': ['prateleiras', 'e0']}, mapa: [
@@ -146,7 +155,7 @@
       '##############',
       '##############'
     ] },
-    abismo: { nome: 'Abismo', mx: 95, my: 22, saidas: {'e0': ['poco', 'd1'], 'b0': ['pena', 'c0'], 'd0': ['fuga', 'e0']}, mapa: [
+    abismo: { nome: 'Abismo', mx: 95, my: 22, saidas: {'e0': ['poco', 'd1'], 'b0': ['pena', 'c0'], 'd0': ['galeria', 'e0']}, mapa: [
       '################################################',
       '################################################',
       '###.........................................####',
@@ -176,7 +185,37 @@
       '################################',
       '################################'
     ] },
-    fuga: { nome: 'Corredor da Fuga', mx: 143, my: 24, saidas: {'e0': ['abismo', 'd0'], 'd0': ['fim', '']}, caca: { gatilho: 10 }, mapa: [
+    galeria: { nome: 'Galeria dos Olhos', mx: 143, my: 24, saidas: {'e0': ['abismo', 'd0'], 'd0': ['mao', 'e0']}, mapa: [
+      '########################################################',
+      '########################################################',
+      '###...............................................O...##',
+      '##..........................................C.........##',
+      '##......................................========......##',
+      '##....................................................##',
+      '##..........O.............O.......=====...............##',
+      '##....................................................##',
+      '..............................====......................',
+      '.....F........DD......DDD..L........DD..DD..........F...',
+      '########################################################',
+      '########################################################'
+    ] },
+    mao: { nome: 'Câmara da Mão', mx: 199, my: 22, saidas: {'e0': ['galeria', 'd0'], 'd0': ['fuga', 'e0']}, chefe: 'mao', mapa: [
+      '########################################',
+      '########################################',
+      '###..................................###',
+      '##....................................##',
+      '##....................................##',
+      '##....................................##',
+      '##....................................##',
+      '##....................................##',
+      '##...............======...............##',
+      '##....................................##',
+      '.M......====................====......X.',
+      '.M....................................X.',
+      '########################################',
+      '########################################'
+    ] },
+    fuga: { nome: 'Corredor da Fuga', mx: 239, my: 24, saidas: {'e0': ['mao', 'd0'], 'd0': ['fim', '']}, caca: { gatilho: 10 }, mapa: [
       '############################################################################',
       '############################################################################',
       '###.......................................................................##',
@@ -195,7 +234,8 @@
   // enfeites de cada sala (imagens enf-*.webp)
   var ENFEITES = {
     casulo: ['vagem', 'ovos'], prateleiras: ['jarra1', 'jarra2', 'tubos', 'jarra1'], poco: ['costela', 'vagem'], ninho: ['ovos'],
-    esconderijo: ['vagem'], abismo: ['costela', 'costela', 'vagem'], pena: ['costela'], fuga: ['vagem', 'costela']
+    esconderijo: ['vagem'], abismo: ['costela', 'costela', 'vagem'], pena: ['costela'], fuga: ['vagem', 'costela'],
+    galeria: ['jarra2', 'costela', 'tubos'], mao: ['costela', 'costela']
   };
   // clima de cada sala: fundo próprio (carrega quando entra), névoa, luz do
   // ambiente, cor dos esporos e as duas cores da sala no mapa
@@ -207,6 +247,8 @@
     esconderijo: { nevoa: 0x140a1c, ceu: 0x9a80c0, chao: 0x2a1a20, tinta: 0xccbcdc, esporo: 0xe6beff, mapa: ['#2e1f3c', '#46305a'] },
     abismo:      { nevoa: 0x1a0808, ceu: 0x8a5a5a, chao: 0x3a1010, tinta: 0xd2b4b4, esporo: 0xff7a5a, mapa: ['#3a1c1c', '#5a2a2a'] },
     pena:        { nevoa: 0x0e161e, ceu: 0x9ab8d0, chao: 0x1e2430, tinta: 0xd4dee8, esporo: 0xdcf0ff, mapa: ['#22303e', '#34485c'] },
+    galeria:     { nevoa: 0x160a14, ceu: 0xa07898, chao: 0x2a1020, tinta: 0xd0b8c8, esporo: 0xff9ad8, mapa: ['#341c30', '#522a48'], fundo: 'esconderijo' },
+    mao:         { nevoa: 0x12060c, ceu: 0x8a5068, chao: 0x300a14, tinta: 0xc8a8b4, esporo: 0xff6a8a, mapa: ['#3a1424', '#5a1e36'], fundo: 'abismo' },
     fuga:        { nevoa: 0x1c0606, ceu: 0xa05050, chao: 0x3a0c0c, tinta: 0xd4acac, esporo: 0xff5a46, mapa: ['#3c1616', '#5c2020'] }
   };
 
@@ -216,7 +258,20 @@
   var BRASA_GASTO = 1 / 140, GOLPE_GASTO = 0.03, GOLPE_CD = 0.14;
   var VIDA_MAX = 5;                               // penas (como as máscaras do Hollow Knight)
   var ESQ_VEL = 12.5, ESQ_DUR = 0.17, ESQ_CD = 0.55; // esquiva
-  var SALVO = 'angatuba_abduzida_save1';
+  var SALVO = 'angatuba_abduzida_save1';   // também vai para a nuvem com a conta (hub.js, _progressoChaves)
+
+  /* ── bichos de Angatuba presos nos casulos: soltos, correm para o Ninho;
+     quando você descansa lá, eles chegam e cada um ajuda de um jeito ──── */
+  var BICHO_DA_SALA = { ninho: 'galinha', esconderijo: 'tatu', galeria: 'capivara' };
+  var BICHOS = {
+    galinha:  { nome: 'a galinha',  ajuda: 'uma pena a mais (vida)' },
+    tatu:     { nome: 'o tatu',     ajuda: 'a brasa dura mais' },
+    capivara: { nome: 'a capivara', ajuda: 'a Calma cai mais devagar' }
+  };
+  function noNinho(b) { return !!(prog && prog.bichos && prog.bichos[b] === 'ninho'); }
+  function vidaMax() { return VIDA_MAX + (noNinho('galinha') ? 1 : 0); }
+  function fatorBrasa() { return noNinho('tatu') ? 0.6 : 1; }
+  function fatorCalma() { return noNinho('capivara') ? 0.6 : 1; }
 
   /* ══════════════════════════════════════════════════════════════
      ESTADO
@@ -231,10 +286,21 @@
   var prog = null;
 
   function progNovo() {
-    return { sala: SALA_INICIO, x: null, y: null, hab: { planar: false }, casulos: {}, vagas: {}, paredes: {}, visitadas: {}, t: 0, mortes: 0, quedas: 0, pegas: 0 };
+    return { sala: SALA_INICIO, x: null, y: null, hab: { planar: false }, casulos: {}, vagas: {}, paredes: {}, visitadas: {}, bichos: {}, chefes: {}, t: 0, mortes: 0, quedas: 0, pegas: 0 };
   }
   function progLer() {
-    try { var s = localStorage.getItem(SALVO); if (s) { var p = JSON.parse(s); if (p && SALAS[p.sala]) return p; } } catch (e) {}
+    try {
+      var s = localStorage.getItem(SALVO);
+      if (s) {
+        var p = JSON.parse(s);
+        if (p && SALAS[p.sala]) {
+          // saves antigos (antes dos bichos e do chefe)
+          p.bichos = p.bichos || {}; p.chefes = p.chefes || {};
+          Object.keys(p.casulos || {}).forEach(function (uid) { var b = BICHO_DA_SALA[uid.split(':')[0]]; if (b && !p.bichos[b]) p.bichos[b] = 'livre'; });
+          return p;
+        }
+      }
+    } catch (e) {}
     return null;
   }
   function progGravar() {
@@ -246,7 +312,7 @@
   function novoJogo() {
     cor = { x: 0, y: 0, vx: 0, vy: 0, chao: true, lado: 1, coyote: 0, buffer: 0,
       planando: false, tGolpe: 0, tDano: 0, tAgacha: 0, tAnda: 0, tParado: 0, invul: 0,
-      brasa: 1, calma: 1, vida: VIDA_MAX, cpX: 0, cpY: 0, sx: 0, sy: 0, piadoCd: 0, tOlhar: 0,
+      brasa: 1, calma: 1, vida: vidaMax(), cpX: 0, cpY: 0, sx: 0, sy: 0, piadoCd: 0, tOlhar: 0,
       tEsq: 0, esqCd: 0, esqAr: true, descer: 0 };
     coisa = { acordou: false, avisou: false, ativa: false, x: -40, vx: 0, est: 'espera', t: 0, q: 0, tq: 0, ti: 0, cd: 0, vSurto: 0, tPlante: 0 };
     jogo = { t: prog.t || 0, hitstop: 0, shake: 0, corte: null, toast: 0, trava: 0 };
@@ -353,6 +419,11 @@
       queda: function () { ton('sine', 500, 60, 0.9, 0.2); },
       susto: function () { ton('sawtooth', 70, 40, 1.2, 0.3); ruido(0.9, 180, 0.35, 0.7); },
       larva: function () { ruido(0.25, 1600, 0.06, 6); },
+      // olho de parede gritando, dedos saindo do chão, membrana, golpe que não entra
+      olho: function () { ton('sawtooth', 520, 1900, 0.7, 0.16); ton('sawtooth', 780, 2400, 0.6, 0.08, 0.05); ruido(0.8, 3000, 0.18, 3); },
+      dedo: function () { ruido(0.18, 700, 0.14, 1.5); ton('sine', 160, 70, 0.14, 0.12); },
+      membrana: function () { ruido(0.7, 220, 0.3, 0.8); ton('sine', 80, 45, 0.6, 0.2); },
+      clink: function () { ton('square', 900, 520, 0.12, 0.07); ruido(0.1, 2600, 0.12, 3); },
       esquiva: function () { ruido(0.14, 1400, 0.16, 0.7); },
       chiado: function () { if (!amostra('chiado', 0.5, 0.95 + Math.random() * 0.15)) { ruido(0.5, 3200, 0.1, 4); ton('sawtooth', 900, 1500, 0.45, 0.04); } },
       rosnado: function () { ton('sawtooth', 55, 42, 1.6, 0.22); ruido(1.4, 140, 0.18, 0.6); },
@@ -413,12 +484,13 @@
         '<div class="ab-glifos"></div>' +
         '<div class="ab-hud">' +
           '<div class="ab-barras">' +
-            '<div class="ab-penas"><i></i><i></i><i></i><i></i><i></i></div>' +
+            '<div class="ab-penas"><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
             '<div class="ab-barra ab-b-brasa"><i></i><span><b></b></span></div>' +
             '<div class="ab-barra ab-b-calma"><i></i><span><b></b></span></div>' +
           '</div>' +
           '<div class="ab-vaga"><i class="ab-ic ab-ic-vaga">✦</i><b>0</b><i class="ab-ic ab-ic-cas">◍</i><b class="ab-n-cas">0</b></div>' +
           '<div class="ab-sala-nome"></div>' +
+          '<div class="ab-chefe" style="display:none"><b>A Mão Coletora</b><span><i></i></span></div>' +
           '<div class="ab-toast"></div>' +
         '</div>' +
         '<div class="ab-toque">' +
@@ -438,7 +510,7 @@
           '<div class="ab-mapa-zoom"><button class="ab-tq ab-tq-texto ab-zmais" aria-label="Aproximar">+</button><button class="ab-tq ab-tq-texto ab-zmenos" aria-label="Afastar">−</button></div></div>' +
         '<div class="ab-tela ab-titulo">' +
           '<h1>ABDUZIDA</h1><p class="ab-sub">o Porão de Amostras · F1</p>' +
-          '<p class="ab-dica">Arraste o dedo na esquerda para andar · ⤒ pular · » esquiva · ✸ golpe de brasa<br>no ar, puxe para baixo + ✸ = golpe para baixo (quica no inimigo) · para baixo + ⤒ desce da plataforma<br>◎ piado: o eco revela o que está escondido · ▦ mapa · o Ninho guarda o jogo</p>' +
+          '<p class="ab-dica">Arraste o dedo na esquerda para andar · ⤒ pular · » esquiva · ✸ golpe de brasa<br>no ar, puxe para baixo + ✸ = golpe para baixo (quica no inimigo) · para baixo + ⤒ desce da plataforma<br>◎ piado: o eco revela o que está escondido e fecha os olhos das paredes · ▦ mapa · o Ninho guarda o jogo<br>solte os bichos de Angatuba presos nos casulos: no Ninho, cada um te ajuda</p>' +
           '<button class="ab-btn ab-continuar" style="display:none">Continuar</button> ' +
           '<button class="ab-btn ab-comecar">Novo jogo</button>' +
         '</div>' +
@@ -450,7 +522,7 @@
       root: root, palco: q('.ab-palco'), canvas: q('.ab-canvas'), carregando: q('.ab-carregando'),
       titulo: q('.ab-titulo'), fim: q('.ab-fim'), res: q('.ab-res'), toast: q('.ab-toast'),
       brasa: q('.ab-b-brasa b'), calma: q('.ab-b-calma b'), barraBrasa: q('.ab-b-brasa'), barraCalma: q('.ab-b-calma'),
-      vaga: q('.ab-vaga b'), nCas: q('.ab-n-cas'), salaNome: q('.ab-sala-nome'), fade: q('.ab-fade'), mapa: q('.ab-mapa'), mapaCv: q('.ab-mapa-cv'), continuar: q('.ab-continuar'), hud: q('.ab-hud'), penas: root.querySelectorAll('.ab-penas i'), caca: q('.ab-caca-fx'), esquiva: q('.ab-esquiva'), fx: q('.ab-calma-fx'), glifos: q('.ab-glifos'), toque: q('.ab-toque'),
+      vaga: q('.ab-vaga b'), nCas: q('.ab-n-cas'), chefe: q('.ab-chefe'), chefeVida: q('.ab-chefe i'), salaNome: q('.ab-sala-nome'), fade: q('.ab-fade'), mapa: q('.ab-mapa'), mapaCv: q('.ab-mapa-cv'), continuar: q('.ab-continuar'), hud: q('.ab-hud'), penas: root.querySelectorAll('.ab-penas i'), caca: q('.ab-caca-fx'), esquiva: q('.ab-esquiva'), fx: q('.ab-calma-fx'), glifos: q('.ab-glifos'), toque: q('.ab-toque'),
       pular: q('.ab-pular'), golpe: q('.ab-golpe'), piado: q('.ab-piado'), zona: q('.ab-zona'), stick: q('.ab-stick'), knob: q('.ab-knob'), somBtn: q('.ab-som')
     };
     // joystick flutuante: encostou na metade esquerda, a base nasce ali e o
@@ -739,6 +811,96 @@
     var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; return t;
   }
   function repetir(t) { t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
+  function texCanvas(w, h, desenha) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    desenha(c.getContext('2d'), w, h);
+    var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  /* desenhos por código (provisórios, até chegar a arte do Gemini):
+     olho de parede, pupila, dedos, membrana e os bichos do Ninho */
+  function texOlho() {
+    return texCanvas(256, 160, function (x, w, h) {
+      function amendoa(rx, ry) { x.beginPath(); x.moveTo(w / 2 - rx, h / 2); x.quadraticCurveTo(w / 2, h / 2 - ry * 2, w / 2 + rx, h / 2); x.quadraticCurveTo(w / 2, h / 2 + ry * 2, w / 2 - rx, h / 2); x.closePath(); }
+      // carne em volta
+      amendoa(124, 70); var g = x.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 130);
+      g.addColorStop(0, '#6a2a34'); g.addColorStop(0.7, '#3a1420'); g.addColorStop(1, 'rgba(30,8,16,0)');
+      x.fillStyle = g; x.fill();
+      // branco do olho, amarelado e rosado nas pontas
+      amendoa(100, 52); g = x.createRadialGradient(w / 2, h / 2, 6, w / 2, h / 2, 104);
+      g.addColorStop(0, '#f4ecd6'); g.addColorStop(0.6, '#e2cdb4'); g.addColorStop(1, '#b06a6a');
+      x.fillStyle = g; x.fill();
+      // veias
+      x.strokeStyle = 'rgba(170,30,40,.55)'; x.lineWidth = 1.6;
+      for (var i = 0; i < 14; i++) {
+        var a = i / 14 * Math.PI * 2, r0 = 96, px = w / 2 + Math.cos(a) * r0, py = h / 2 + Math.sin(a) * r0 * 0.5;
+        x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(w / 2 + Math.cos(a + 0.3) * 60, h / 2 + Math.sin(a + 0.3) * 24, w / 2 + Math.cos(a) * 38, h / 2 + Math.sin(a) * 16); x.stroke();
+      }
+      amendoa(100, 52); x.strokeStyle = '#2a0a12'; x.lineWidth = 6; x.stroke();
+    });
+  }
+  function texPupila() {
+    return texCanvas(96, 96, function (x) {
+      var g = x.createRadialGradient(48, 48, 4, 48, 48, 46);
+      g.addColorStop(0, '#ffd27a'); g.addColorStop(0.35, '#e0502a'); g.addColorStop(0.8, '#5a0a14'); g.addColorStop(1, 'rgba(40,0,8,0)');
+      x.fillStyle = g; x.beginPath(); x.arc(48, 48, 46, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#050102'; x.beginPath(); x.ellipse(48, 48, 7, 30, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(36, 34, 5, 0, Math.PI * 2); x.fill();
+    });
+  }
+  function texDedo() {
+    return texCanvas(128, 192, function (x, w, h) {
+      [[30, 150, -0.12], [64, 182, 0.02], [98, 140, 0.16]].forEach(function (d) {
+        var bx = d[0], alt = d[1], inc = d[2], tx = bx + inc * alt, ty = h - alt;
+        var g = x.createLinearGradient(0, h, 0, ty);
+        g.addColorStop(0, '#3a1a20'); g.addColorStop(0.5, '#b8a48e'); g.addColorStop(1, '#e8dccb');
+        x.fillStyle = g;
+        x.beginPath(); x.moveTo(bx - 13, h); x.quadraticCurveTo(bx - 11 + inc * alt * 0.5, h - alt * 0.5, tx - 6, ty + 10);
+        x.quadraticCurveTo(tx, ty - 4, tx + 6, ty + 10); x.quadraticCurveTo(bx + 11 + inc * alt * 0.5, h - alt * 0.5, bx + 13, h); x.fill();
+        // juntas e unha
+        x.strokeStyle = 'rgba(70,30,30,.6)'; x.lineWidth = 2;
+        [0.35, 0.62, 0.82].forEach(function (k) { var jx = bx + inc * alt * k, jy = h - alt * k; x.beginPath(); x.moveTo(jx - 9, jy); x.quadraticCurveTo(jx, jy + 4, jx + 9, jy); x.stroke(); });
+        x.fillStyle = '#4a2a2a'; x.beginPath(); x.ellipse(tx, ty + 8, 4.5, 7, inc, 0, Math.PI * 2); x.fill();
+      });
+    });
+  }
+  function texMembrana() {
+    return texCanvas(128, 128, function (x, w, h) {
+      var g = x.createRadialGradient(64, 64, 8, 64, 64, 92);
+      g.addColorStop(0, 'rgba(190,60,90,.95)'); g.addColorStop(0.7, 'rgba(110,20,50,.95)'); g.addColorStop(1, 'rgba(60,8,28,.98)');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+      x.strokeStyle = 'rgba(255,150,170,.45)'; x.lineWidth = 2.2;
+      for (var i = 0; i < 7; i++) {
+        var y0 = i * 20 + 4; x.beginPath(); x.moveTo(0, y0); x.bezierCurveTo(40, y0 + 14, 80, y0 - 12, 128, y0 + 4); x.stroke();
+      }
+      x.strokeStyle = 'rgba(40,0,10,.5)'; x.lineWidth = 5; x.strokeRect(0, 0, w, h);
+    });
+  }
+  function texBicho(tipo) {
+    return texCanvas(128, 128, function (x) {
+      function elipse(cx, cy, rx, ry, cor) { x.fillStyle = cor; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); x.fill(); }
+      function olho(cx, cy) { elipse(cx, cy, 5, 5, '#fff'); elipse(cx + 1, cy, 3, 3, '#111'); }
+      if (tipo === 'galinha') {
+        elipse(58, 84, 36, 30, '#f2ece2'); elipse(30, 70, 12, 18, '#e4dccf');          // corpo e rabo
+        elipse(84, 52, 18, 18, '#f6f0e6');                                              // cabeça
+        x.fillStyle = '#d83a2a'; x.beginPath(); x.arc(80, 34, 6, 0, Math.PI * 2); x.arc(88, 32, 6, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#f0a82a'; x.beginPath(); x.moveTo(100, 52); x.lineTo(112, 56); x.lineTo(100, 60); x.fill();
+        elipse(98, 64, 4, 6, '#d83a2a'); olho(90, 50);
+        x.strokeStyle = '#e0a030'; x.lineWidth = 4; x.beginPath(); x.moveTo(50, 112); x.lineTo(48, 124); x.moveTo(66, 112); x.lineTo(68, 124); x.stroke();
+      } else if (tipo === 'tatu') {
+        elipse(60, 92, 44, 26, '#8d8478');
+        x.strokeStyle = '#5e564c'; x.lineWidth = 3;
+        for (var i = 0; i < 6; i++) { x.beginPath(); x.moveTo(28 + i * 12, 70); x.quadraticCurveTo(30 + i * 12, 92, 28 + i * 12, 114); x.stroke(); }
+        elipse(106, 98, 14, 9, '#a39a8c'); x.fillStyle = '#a39a8c'; x.beginPath(); x.moveTo(98, 90); x.lineTo(102, 76); x.lineTo(108, 90); x.fill();
+        olho(108, 95); x.fillStyle = '#6e665a'; x.fillRect(32, 112, 8, 10); x.fillRect(80, 112, 8, 10);
+      } else {
+        x.fillStyle = '#8a5a34'; x.beginPath(); x.ellipse(56, 84, 46, 30, 0, 0, Math.PI * 2); x.fill();
+        x.beginPath(); x.ellipse(98, 66, 22, 18, -0.2, 0, Math.PI * 2); x.fill();
+        elipse(110, 70, 12, 12, '#7a4e2c'); elipse(88, 48, 5, 7, '#6a4022'); olho(100, 60);
+        elipse(118, 72, 2.5, 2.5, '#2a1a10');
+        x.fillStyle = '#6a4424'; x.fillRect(24, 106, 10, 16); x.fillRect(74, 106, 10, 16);
+      }
+    });
+  }
 
   function montarCena() {
     var cena = new T.Scene();
@@ -786,15 +948,22 @@
       vazio: lambert(tex.casulovazio, 0xc8bcc0, 0x2a1e24, { transparent: true, alphaTest: 0.3 }),
       enfeite: lambert(tex.casulovazio, 0x6a6266, 0x140c10, { transparent: true, alphaTest: 0.3 }),
       pena: new T.MeshBasicMaterial({ map: tex.pena, transparent: true, depthWrite: false, fog: false }),
+      olho: lambert(texOlho(), 0xffffff, 0x3a2024, { transparent: true, alphaTest: 0.05, depthWrite: false }),
+      pupila: new T.MeshBasicMaterial({ map: texPupila(), transparent: true, depthWrite: false }),
+      dedo: lambert(texDedo(), 0xe0d4c8, 0x2a1a1a, { transparent: true, alphaTest: 0.3 }),
+      membrana: lambert(repetir(texMembrana()), 0xffffff, 0x4a1020, { transparent: true }),
       vapor: null
     };
+    ['galinha', 'tatu', 'capivara'].forEach(function (b) {
+      mats['bicho-' + b] = new T.MeshBasicMaterial({ map: texBicho(b), transparent: true, alphaTest: 0.3, color: 0xe8ddd0 });
+    });
     // enfeites do cenário (jarras, tubos, ovos, costela, vagem)
     Object.keys(AST).forEach(function (k) {
       if (k.indexOf('enf-') === 0) mats[k] = lambert(tex[k], 0xd0c8c8, 0x2a2228, { transparent: true, alphaTest: 0.35 });
     });
     var brilhos = {
       verde: texBrilho(90, 240, 200), amarelo: texBrilho(255, 236, 140), brasa: texBrilho(255, 150, 60),
-      frio: texBrilho(170, 220, 255), quente: texBrilho(255, 190, 110), branco: texBrilho(255, 255, 255)
+      frio: texBrilho(170, 220, 255), quente: texBrilho(255, 190, 110), branco: texBrilho(255, 255, 255), vermelho: texBrilho(255, 50, 60)
     };
 
     // coruja: um plano só, a pose troca pelo offset da textura
@@ -861,12 +1030,12 @@
   /* ══════════════════════════════════════════════════════════════
      SALAS: grade, colisão e montagem
   ══════════════════════════════════════════════════════════════ */
-  // códigos da grade: 0 vazio · 1 sólido · 2 plataforma · 3 espinho · 4 parede falsa
+  // códigos da grade: 0 vazio · 1 sólido · 2 plataforma · 3 espinho · 4 parede falsa · 5 membrana fechada
   function cel(cx, cy) {
     if (cx < 0 || cy < 0 || cx >= sala.W || cy >= sala.H) return 0;
     return sala.grade[(sala.H - 1 - cy) * sala.W + cx];
   }
-  function bloqueia(v) { return v === 1 || v === 3 || v === 4; }
+  function bloqueia(v) { return v === 1 || v === 3 || v === 4 || v === 5; }
   function livre(x, y) {
     var c0 = Math.floor(x - MEIA_L + 0.001), c1 = Math.floor(x + MEIA_L - 0.001);
     var y0 = Math.floor(y + 0.001), y1 = Math.floor(y + ALT - 0.001);
@@ -939,12 +1108,18 @@
     var S = SALAS[id], m = S.mapa, H = m.length, W = m[0].length, gr = new T.Group(), M = G.mats;
     G.grupo = gr; G.cena.add(gr);
     sala = { id: id, S: S, H: H, W: W, grade: new Uint8Array(W * H), larvas: [], fungos: [], vagas: [], casulos: [], ninho: null, pena: null,
-      saidas: [], falsas: [], matFalsa: null, aberta: !!prog.paredes[id], inicio: null, caca: null, noNinho: false };
+      saidas: [], falsas: [], matFalsa: null, aberta: !!prog.paredes[id], inicio: null, caca: null, noNinho: false,
+      olhos: [], dedos: [], membranas: [], memb: {}, chefe: null, grupoSala: gr, bichosV: [], vigiada: false };
     var cods = { '#': 1, '=': 2, '^': 3, 'P': 4 }, r, c, ch;
     for (r = 0; r < H; r++) for (c = 0; c < W; c++) {
       ch = m[r][c];
       var v = cods[ch] || 0;
       if (v === 4) { sala.falsas.push({ c: c, r: r }); if (sala.aberta) v = 0; }
+      if (ch === 'M' || ch === 'X') {
+        sala.membranas.push({ c: c, r: r, tipo: ch });
+        // X: fechada até o chefe cair; M: aberta até a luta começar
+        v = ch === 'X' && !(S.chefe && prog.chefes[S.chefe]) ? 5 : 0;
+      }
       sala.grade[r * W + c] = v;
     }
     function yDe(rr) { return H - 1 - rr; }
@@ -1034,6 +1209,21 @@
       gr.add(sala.meshFalsa);
     }
 
+    // ── membranas (M e X): uma malha por tipo, que some/aparece
+    ['M', 'X'].forEach(function (tipo) {
+      var cels = sala.membranas.filter(function (q) { return q.tipo === tipo; });
+      if (!cels.length) return;
+      var mm = new Malha();
+      cels.forEach(function (q) {
+        var x0 = q.c - 0.1, x1 = q.c + 1.1, y0 = yDe(q.r), y1 = y0 + 1;
+        mm.quad([x0, y0, 0.02], [x1, y0, 0.02], [x1, y1, 0.02], [x0, y1, 0.02], [0, 0, 1], [0, y0], [1, y0], [1, y1], [0, y1]);
+      });
+      var fechada = sala.grade[cels[0].r * W + cels[0].c] === 5, mat = M.membrana.clone();
+      mat.opacity = fechada ? 0.95 : 0;
+      var me = mm.mesh(mat); me.visible = fechada; gr.add(me);
+      sala.memb[tipo] = { fechada: fechada, mat: mat, mesh: me };
+    });
+
     // ── fundo (z −12) e meio (z −4): painéis cobrindo a sala com folga
     // fundo próprio da sala (imagem do Gemini, carrega na primeira visita);
     // painéis espelhados em volta do do meio para cobrir a paralaxe
@@ -1108,6 +1298,16 @@
         var pe = plano(pw, ph, M.pena); pe.position.set(ex, ey + 0.8, 0.25); gr.add(pe);
         var pg = brilho(G.brilhos.quente, 2.2, 0.7); pg.position.set(ex, ey + 0.8, 0.2); gr.add(pg);
         sala.pena = { x: ex, y: ey + 0.8, mesh: pe, brilho: pg };
+      } else if (ch === 'O') {
+        // olho de parede: branco + pupila que segue a coruja + brilho vermelho da mira
+        var oM = plano(1.7, 1.06, M.olho); oM.position.set(ex, ey + 0.5, -0.3); gr.add(oM);
+        var pM = plano(0.62, 0.62, M.pupila.clone()); pM.position.set(ex, ey + 0.5, -0.28); gr.add(pM);
+        var oG = brilho(G.brilhos.vermelho, 3, 0); oG.position.set(ex, ey + 0.5, -0.32); gr.add(oG);
+        sala.olhos.push({ x: ex, y: ey + 0.5, mira: 0, aberto: 1, fecha: 0, flash: 0, px: 0, py: 0, grito: 0, mesh: oM, pupila: pM, glow: oG });
+      } else if (ch === 'D') {
+        chao = chaoAbaixo(ex, ey + 0.5);
+        var dM = plano(0.95, 1.45, M.dedo, 0, 0.72); dM.position.set(ex, chao - 0.08, 0.08); dM.scale.y = 0.001; gr.add(dM);
+        sala.dedos.push({ x: ex, y: chao, h: 0, off: -ex * 0.16, mesh: dM, avisou: false });
       } else if (ch === 'L') {
         chao = chaoAbaixo(ex, ey + 0.5);
         // patrulha: até a parede ou até acabar o chão
@@ -1144,6 +1344,15 @@
       sala.caca = { gatilho: S.caca.gatilho, cpX: gx, cpY: chaoAbaixo(gx, gy) };
     }
 
+    // ── chefe (ainda vivo)
+    if (S.chefe && !prog.chefes[S.chefe]) {
+      var ch0 = chaoAbaixo(5.5, 3.5);   // o chão da arena (fora das plataformas)
+      sala.chefe = { ativo: false, vida: CH_VIDA, est: 'dorme', t: 0, bx: W + 9, by: ch0 + 3, rot: 0, flip: -1, esc: CH_ESC, alpha: 1,
+        clipe: 'espera', q: 0, tq: 0, ti: 0, flash: 0, chao: ch0, tipX0: W - 10, ultimo: '', penultimo: '', fase2: false, duplo: false, impacto: 0, alvoX: W / 2 };
+      sala.chefe.aviso = brilho(G.brilhos.vermelho, 1, 0); sala.chefe.aviso.position.set(W / 2, ch0 + 0.3, 0.3); gr.add(sala.chefe.aviso);
+    }
+    colocarBichos();
+
     // ── frente (z +4): refeita na largura desta sala
     while (G.frente.children.length) { var fc = G.frente.children.pop(); fc.geometry.dispose(); }
     var frH = 4.8, frW = frH * AST.frente.width / AST.frente.height;
@@ -1164,7 +1373,7 @@
     p.g = tipo === 'gota' ? -9 : tipo === 'poeira' ? 0.6 : tipo === 'faisca' ? -2 : 0;
     var m = p.s.material;
     m.map = tipo === 'gota' ? G.texGota : G.brilhos.branco;
-    m.blending = tipo === 'faisca' ? T.AdditiveBlending : T.NormalBlending;
+    m.blending = tipo === 'faisca' || tipo === 'olhinho' ? T.AdditiveBlending : T.NormalBlending;
     m.color.setHex(cor || 0xffffff);
     p.s.visible = true;
   }
@@ -1214,10 +1423,10 @@
       }
       var k2 = Math.max(0, p.vida / p.ini);
       p.s.visible = p.vida > 0;
-      p.s.position.set(p.x, p.y, p.tipo === 'poeira' ? 0.35 : 0.5);
+      p.s.position.set(p.x, p.y, p.tipo === 'poeira' ? 0.35 : p.tipo === 'olhinho' ? -1.5 : 0.5);
       var es = p.tipo === 'poeira' ? p.esc * (1.6 - k2 * 0.6) : p.esc;
       p.s.scale.set(es, p.tipo === 'gota' ? es * 2 : es, 1);
-      p.s.material.opacity = p.tipo === 'poeira' ? k2 * 0.35 : Math.min(1, k2 * 2);
+      p.s.material.opacity = p.tipo === 'poeira' ? k2 * 0.35 : p.tipo === 'olhinho' ? Math.sin(k2 * Math.PI) * (k2 > 0.4 && k2 < 0.45 ? 0 : 0.9) : Math.min(1, k2 * 2);
     });
   }
   // fundo de cada sala: material próprio, a imagem chega depois (até lá, o fundo comum tingido)
@@ -1228,7 +1437,7 @@
     G.fundos[id] = mat;
     var im = new Image();
     im.onload = function () { mat.map = textura(im); mat.color = new T.Color(0xc8ccd0); mat.needsUpdate = true; };
-    im.src = A + 'fundo-' + id + '-v1.webp';
+    im.src = A + 'fundo-' + (at.fundo || id) + '-v1.webp';   // salas sem fundo próprio usam o de outra
     return mat;
   }
   function brilho(tx, esc, op) {
@@ -1246,6 +1455,8 @@
     c.sx = c.x; c.sy = c.y; c.cpX = c.x; c.cpY = c.y;
     coisa.acordou = false; coisa.avisou = false; coisa.ativa = false; coisa.est = 'espera';
     G.coisaPartes.forEach(function (p) { p.visible = false; });
+    G.coisa.rotation.z = 0; G.coisa.scale.set(1, 1, 1); G.luzCoisa.intensity = 0;
+    if (el.chefe) el.chefe.style.display = 'none';
     G.gotas.forEach(function (g) { g.vida = 0; g.s.visible = false; });
     som.ronco(0);
     var nova = !prog.visitadas[id];
@@ -1444,7 +1655,7 @@
     if (sai) { trocarSala(sai); return; }
 
     // ── brasa (luz): apaga devagar
-    c.brasa = Math.max(0, c.brasa - BRASA_GASTO * dt);
+    c.brasa = Math.max(0, c.brasa - BRASA_GASTO * fatorBrasa() * dt);
 
     // ── golpe de brasa (no ar, por cima de um inimigo, vira golpe para baixo)
     c.tGolpe -= dt;
@@ -1462,6 +1673,9 @@
         som.piado(); G.tAnel = 0;
         if (!sala.aberta && sala.falsas.some(function (f) { return Math.abs(f.c + 0.5 - c.x) < 8 && Math.abs(sala.H - 0.5 - f.r - c.y) < 6; })) abrirParede();
         sala.larvas.forEach(function (l) { if (Math.abs(l.x - c.x) < 9 && l.est === 'patrulha') l.alerta = 2.5; });
+        var fechou = false;
+        sala.olhos.forEach(function (o) { if (Math.abs(o.x - c.x) < 10 && Math.abs(o.y - c.y) < 9 && o.fecha <= 0) { o.fecha = 5; o.mira = 0; fechou = true; } });
+        if (fechou && !jogo.avisoPiadoOlho) { jogo.avisoPiadoOlho = true; toast('O eco ofuscou os olhos. Eles se fecharam por um tempo.', 2.6); }
       }
     }
     c.tOlhar -= dt;
@@ -1469,8 +1683,8 @@
     // ── fungos: reacende a brasa, devolve as penas e vira ponto de volta
     sala.fungos.forEach(function (f) {
       if (Math.abs(f.x - c.x) < 0.9 && Math.abs(f.y - c.y) < 1.2) {
-        if (c.brasa < 0.9 || c.vida < VIDA_MAX) som.fungo();
-        c.brasa = 1; c.vida = VIDA_MAX;
+        if (c.brasa < 0.9 || c.vida < vidaMax()) som.fungo();
+        c.brasa = 1; c.vida = vidaMax();
         if (!coisa.ativa) { c.cpX = f.x; c.cpY = f.y; c.sx = f.x; c.sy = f.y; }
         c.calma = Math.min(1, c.calma + 0.25 * dt);
       }
@@ -1480,9 +1694,13 @@
     if (nn) {
       var dentro = Math.abs(nn.x - c.x) < 1.1 && Math.abs(nn.y - c.y) < 1.2;
       if (dentro && !sala.noNinho) {
-        c.brasa = 1; c.vida = VIDA_MAX; c.calma = 1;
+        var chegou = Object.keys(prog.bichos).filter(function (b) { return prog.bichos[b] === 'livre'; });
+        chegou.forEach(function (b) { prog.bichos[b] = 'ninho'; });
+        c.brasa = 1; c.vida = vidaMax(); c.calma = 1;
         prog.sala = sala.id; prog.x = nn.x; prog.y = nn.y; progGravar();
-        som.ninho(); toast('O Ninho. Você descansou e o jogo foi salvo.', 3);
+        som.ninho();
+        if (chegou.length) { colocarBichos(); toast(chegou.map(function (b) { return maiuscula(BICHOS[b].nome) + ' chegou ao Ninho: ' + BICHOS[b].ajuda; }).join(' · ') + '. Jogo salvo.', 4.5); }
+        else toast('O Ninho. Você descansou e o jogo foi salvo.', 3);
       }
       sala.noNinho = dentro;
     }
@@ -1503,6 +1721,10 @@
     }
 
     sala.larvas.forEach(function (l) { atualizarLarva(l, dt); });
+    atualizarOlhos(dt);
+    atualizarDedos(dt);
+    if (sala.chefe) atualizarChefe(dt);
+    if (estado !== 'jogando') return;
     sala.casulos.forEach(function (k) { k.flash -= dt; k.treme -= dt; });
     atualizarCoisa(dt);
     if (estado !== 'jogando') return;
@@ -1510,11 +1732,15 @@
     // ── calma (sanidade): só mexe na imagem e no som, não mata
     var pertoLarva = sala.larvas.some(function (l) { return l.est !== 'fora' && Math.abs(l.x - c.x) < 4 && Math.abs(l.y - c.y) < 2.5; });
     var pc = pertoCoisa();
-    if (pertoLarva) c.calma -= 0.05 * dt;
-    if (pc > 0) c.calma -= 0.22 * pc * dt;
-    if (c.brasa < 0.15) c.calma -= 0.035 * dt;
-    if (!pertoLarva && !pc && c.brasa > 0.4) c.calma += 0.05 * dt;
+    var fc = fatorCalma(), lutando = !!(sala.chefe && sala.chefe.ativo);
+    if (pertoLarva) c.calma -= 0.05 * fc * dt;
+    if (pc > 0) c.calma -= 0.22 * pc * fc * dt;
+    if (c.brasa < 0.15) c.calma -= 0.035 * fc * dt;
+    if (sala.vigiada) c.calma -= 0.07 * fc * dt;
+    if (lutando) c.calma -= 0.018 * fc * dt;
+    if (!pertoLarva && !pc && !sala.vigiada && !lutando && c.brasa > 0.4) c.calma += 0.05 * dt;
     c.calma = clamp(c.calma, 0, 1);
+    if (c.calma <= 0) panico();
 
     c.tDano -= dt; c.invul -= dt; c.tAgacha -= dt;
     if (c.chao && Math.abs(c.vx) > 0.3) { c.tAnda += dt; c.tParado = 0; } else { c.tAnda = 0; c.tParado += dt; }
@@ -1547,6 +1773,16 @@
     });
     if (alvo && baixoAlvo) paraBaixo = true;
     jogo.corte = { t: 0, baixo: paraBaixo, lado: c.lado, x: c.x, y: c.y };
+    // o chefe e os olhos de parede
+    if (!alvo && sala.chefe && golpeChefe(paraBaixo)) return;
+    if (!alvo) sala.olhos.forEach(function (o) {
+      if (o.fecha > 0 || o.aberto < 0.5) return;
+      var dx = o.x - c.x, dy = o.y - (c.y + 0.5);
+      if (Math.abs(dy) < 1.4 && dx * c.lado > -0.4 && dx * c.lado < 1.9) {
+        o.fecha = 7; o.mira = 0; o.flash = 0.15; som.acerto(); tremer(0.1); jogo.hitstop = 0.04;
+        toast('Você acertou o olho. Ele se fechou, sangrando luz.', 2.4);
+      }
+    });
     // casulos (não quicam)
     if (!alvo) {
       sala.casulos.forEach(function (k) {
@@ -1577,7 +1813,267 @@
     k.mesh.material = G.mats.vazio;
     som.casulo(); tremer(0.3);
     cor.brasa = Math.min(1, cor.brasa + 0.2);
-    toast('Você soltou a criatura presa no casulo! (' + contar(prog.casulos) + '/' + TOTAL.casulos + ')', 3);
+    var b = BICHO_DA_SALA[sala.id], n = ' (' + contar(prog.casulos) + '/' + TOTAL.casulos + ')';
+    if (!b) { toast('Você soltou a criatura presa no casulo!' + n, 3); return; }
+    if (sala.ninho) {   // já está no Ninho: chega na hora
+      prog.bichos[b] = 'ninho'; progGravar(); colocarBichos();
+      cor.vida = vidaMax();
+      toast('Você soltou ' + BICHOS[b].nome + '! Ela ficou no Ninho: ' + BICHOS[b].ajuda + '.' + n, 4.2);
+    } else {
+      prog.bichos[b] = 'livre'; progGravar();
+      toast('Você soltou ' + BICHOS[b].nome + '! Correu para o Ninho. Descanse lá para ela ajudar.' + n, 4.2);
+    }
+  }
+  function maiuscula(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+
+  // calma zerada: um susto e volta para o último ponto de luz (nunca mata)
+  function panico() {
+    var c = cor;
+    som.susto(); tremer(0.4);
+    el.fx.classList.add('ab-susto'); setTimeout(function () { el.fx.classList.remove('ab-susto'); }, 700);
+    c.calma = 0.45;
+    if (coisa.ativa || (sala.chefe && sala.chefe.ativo)) { toast('Respira… respira.', 1.6); return; }
+    c.x = c.cpX; c.y = c.cpY; c.vx = c.vy = 0; c.chao = 0; c.invul = 1; c.tDano = 0; c.tEsq = 0;
+    desencalhar(c); piscarFade();
+    toast('O pânico tomou conta. Você correu de volta para a luz.', 3);
+  }
+
+  /* ── olhos de parede: não atacam; se você ficar na mira, gritam e
+     agitam a sala (larvas em alerta, dedos mais rápidos). O piado ou um
+     golpe fazem eles fecharem por um tempo. ─────────────────────────── */
+  function atualizarOlhos(dt) {
+    var c = cor;
+    sala.vigiada = false;
+    sala.olhos.forEach(function (o) {
+      o.fecha -= dt; o.flash -= dt;
+      o.aberto = aprox(o.aberto, o.fecha > 0 ? 0 : 1, dt * (o.fecha > 0 ? 7 : 1.2));
+      var dx = c.x - o.x, dy = (c.y + 0.5) - o.y;
+      o.px = lerp(o.px, clamp(dx / 6, -1, 1), Math.min(1, dt * 4));
+      o.py = lerp(o.py, clamp(dy / 6, -1, 1), Math.min(1, dt * 4));
+      var naMira = o.aberto > 0.8 && Math.abs(dx) < 6.5 && dy < 1.5 && dy > -10;
+      if (naMira) {
+        o.mira += dt / 1.5 * (0.45 + c.brasa * 0.75);   // a luz da brasa chama atenção
+        sala.vigiada = true;
+        if (!jogo.avisoOlho) { jogo.avisoOlho = true; toast('Um olho na parede te encarando… saia da mira. O piado ◎ faz ele fechar.', 3.6); }
+      } else o.mira = Math.max(0, o.mira - dt * 0.7);
+      if (o.mira >= 1) {
+        o.mira = 0; o.fecha = -2;
+        som.olho(); tremer(0.25);
+        c.calma = Math.max(0, c.calma - 0.15);
+        sala.frenesi = 6;
+        sala.larvas.forEach(function (l) { if (l.est === 'patrulha') l.alerta = 3; });
+        o.grito = 1.2;
+        if (!jogo.avisoGrito) { jogo.avisoGrito = true; toast('O olho gritou! A sala inteira se agitou.', 2.6); }
+      }
+      o.grito = (o.grito || 0) - dt;
+    });
+  }
+
+  /* ── dedos: saem do chão em onda. Avisam (o chão treme e solta poeira),
+     sobem, ficam um instante e voltam. Mais rápidos quando um olho grita. */
+  var DEDO_CICLO = 2.8;
+  function atualizarDedos(dt) {
+    if (!sala.dedos.length) return;
+    var c = cor;
+    sala.frenesi = (sala.frenesi || 0) - dt;
+    sala.tDedos = (sala.tDedos || 0) + dt * (sala.frenesi > 0 ? 1.75 : 1);
+    sala.dedos.forEach(function (d) {
+      var u = ((sala.tDedos + d.off) % DEDO_CICLO + DEDO_CICLO) % DEDO_CICLO, h;
+      if (u < 0.6) h = 0.06 + Math.abs(Math.sin(u * 30)) * 0.03;
+      else if (u < 0.72) h = (u - 0.6) / 0.12;
+      else if (u < 1.35) h = 1;
+      else if (u < 1.65) h = 1 - (u - 1.35) / 0.3;
+      else h = 0;
+      if (u < 0.6 && !d.avisou) { d.avisou = true; if (Math.abs(c.x - d.x) < 10) poeira(d.x, d.y, 2); }
+      if (u >= 0.6) d.avisou = false;
+      if (d.h < 0.5 && h >= 0.5 && Math.abs(c.x - d.x) < 7) som.dedo();
+      d.h = h;
+      if (h > 0.6 && Math.abs(c.x - d.x) < 0.62 && c.y < d.y + 1.3 * h && c.y > d.y - 0.6) dano(1, d.x);
+    });
+  }
+
+  /* ── membranas: M fecha atrás de você quando a luta começa; X só abre
+     quando o chefe cai ──────────────────────────────────────────────── */
+  function membrana(tipo, fechada) {
+    var mb = sala.memb[tipo];
+    if (!mb || mb.fechada === fechada) return;
+    mb.fechada = fechada;
+    sala.membranas.forEach(function (q) { if (q.tipo === tipo) sala.grade[q.r * sala.W + q.c] = fechada ? 5 : 0; });
+    som.membrana();
+  }
+
+  /* ── A Mão Coletora (chefe do Porão). Por enquanto usa os vídeos da
+     Coisa (menor e mais pálida), até ganhar arte própria.
+     ronda → arma → varre (bote rente ao chão) → exausta (VULNERÁVEL) → recolhe
+     ronda → mira (some e reaparece no teto, sombra vermelha no chão) →
+       esmaga (desce os braços) → presa no chão (VULNERÁVEL) → sobe → volta
+     Na metade da vida ela fica furiosa: tudo mais rápido e esmaga duas vezes. */
+  var CH_VIDA = 9, CH_ESC = 0.8;
+  function chefeLargura(k) { return CORPO_W * k.esc; }
+  function chefeAltura(k) { return CORPO_H * k.esc; }
+  // ponta dos braços no eixo x do próprio desenho (sem espelhar nem girar)
+  function pontaChefe(k) { var inf = infoClipe(k.clipe); return (-0.5 + inf.alcance[k.q % inf.n] / GRADE.gc) * chefeLargura(k); }
+  function chefeOcupa(k, px, py) {
+    var inf = infoClipe(k.clipe), w = chefeLargura(k), h = chefeAltura(k);
+    var dx = px - k.bx, dy = py - k.by, cs = Math.cos(k.rot), sn = Math.sin(k.rot);
+    var lx = dx * cs + dy * sn, ly = -dx * sn + dy * cs;
+    if (k.flip < 0) lx = -lx;
+    var u = lx / w + 0.5, v = 0.5 - ly / h;
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
+    var bit = Math.floor(v * GRADE.gr) * GRADE.gc + Math.floor(u * GRADE.gc), g = inf.bits[k.q % inf.n];
+    return !!(g[bit >> 3] & (128 >> (bit & 7)));
+  }
+  function chefeRepouso(k) { return { bx: k.tipX0 + pontaChefe(k), by: k.chao + chefeAltura(k) / 2 - 0.35 }; }
+  function chefeVulneravel(k) { return k.est === 'exausta' || k.est === 'presa'; }
+  function chefeAtaca(k) { return k.est !== 'exausta' && k.est !== 'presa' && k.est !== 'morre' && k.est !== 'fim' && k.est !== 'dorme' && k.alpha > 0.6; }
+
+  function atualizarChefe(dt) {
+    var k = sala.chefe, c = cor;
+    if (!GRADE || k.est === 'fim') return;
+    k.t -= dt; k.flash -= dt;
+    if (k.est === 'dorme') {
+      if (c.x > 6.5) {
+        k.ativo = true; k.est = 'surge'; k.clipe = 'arrasta'; k.alpha = 1; k.rot = 0; k.flip = -1;
+        var r0 = chefeRepouso(k); k.bx = sala.W + 9; k.by = r0.by;
+        membrana('M', true);
+        som.rugido(); tremer(0.6);
+        nomeSala('A MÃO COLETORA');
+        el.chefe.style.display = '';
+      }
+      return;
+    }
+    // quadro do vídeo
+    if (k.clipe === 'investida') {
+      k.ti += dt;
+      if (k.est === 'exausta' || k.est === 'presa') k.q = INV_BOTE - 1;
+      else if (k.ti < INV_BOTE / INV_FPS_BOTE) k.q = Math.floor(k.ti * INV_FPS_BOTE);
+      else k.q = INV_BOTE - 1;
+    } else {
+      k.tq += dt * (k.est === 'arma' ? 20 : k.clipe === 'arrasta' ? 9 : 9);
+      k.q = Math.floor(k.tq) % infoClipe(k.clipe).n;
+    }
+    var rp = chefeRepouso(k), rapido = k.fase2 ? 0.7 : 1;
+    if (k.est === 'surge' || k.est === 'recolhe' || k.est === 'volta') {
+      k.bx = aprox(k.bx, rp.bx, (k.est === 'recolhe' ? 5 : 7) * dt);
+      k.by = aprox(k.by, rp.by, 6 * dt);
+      if (Math.abs(k.bx - rp.bx) < 0.05) { k.t = (k.est === 'surge' ? 1.4 : 0.8 + Math.random() * 0.8) * rapido; k.est = 'ronda'; k.clipe = 'espera'; }
+    } else if (k.est === 'ronda') {
+      if (k.t <= 0) {
+        // escolhe o ataque: longe da mão, ela esmaga de cima; perto, varre. Nunca 3 iguais.
+        var varre = c.x > 9 && Math.random() < 0.55;
+        if (k.ultimo === k.penultimo && k.ultimo) varre = k.ultimo !== 'varre';
+        k.penultimo = k.ultimo; k.ultimo = varre ? 'varre' : 'esmaga';
+        if (varre) { k.est = 'arma'; k.t = 0.62 * rapido; k.tq = 0; som.inspira(); }
+        else { k.est = 'some'; k.t = 0.3; som.rosnado(); }
+      }
+    } else if (k.est === 'arma') {
+      if (k.t <= 0) {
+        k.est = 'varre'; k.clipe = 'investida'; k.ti = 0; k.q = 0;
+        var alvoTip = clamp(c.x + c.vx * 0.3 - 0.35, 4.2, k.tipX0);
+        k.vSurto = (alvoTip - (k.bx - pontaChefe(k))) / INV_PICO;
+        som.investida(); tremer(0.35);
+      }
+    } else if (k.est === 'varre') {
+      if (k.ti < INV_PICO) k.bx += k.vSurto * dt;
+      if (k.ti >= INV_BOTE / INV_FPS_BOTE + INV_SEGURA * 0.5) {
+        k.est = 'exausta'; k.t = 2.2 * rapido;
+        if (!jogo.avisoChefe) { jogo.avisoChefe = true; toast('Ela cansou! Golpeie os braços ✸ agora!', 2.4); }
+      }
+    } else if (k.est === 'exausta') {
+      if (k.t <= 0) { k.est = 'recolhe'; k.clipe = 'arrasta'; k.tq = 0; }
+    } else if (k.est === 'some') {
+      k.alpha = Math.max(0, k.t / 0.3);
+      if (k.t <= 0) mirarEsmaga(k);
+    } else if (k.est === 'mira') {
+      // a sombra segue a coruja no começo e trava no fim
+      if (k.t > 0.45 * rapido) k.alvoX = lerp(k.alvoX, clamp(c.x, 3.5, sala.W - 3.5), Math.min(1, dt * 3));
+      k.bx = k.alvoX;
+      if (Math.random() < dt * 14) soltarFx('poeira', k.alvoX + (Math.random() - 0.5) * 3, sala.H - 3, 0, -1.5, 0.9, 0.18, 0x8a5a6a);
+      if (k.t <= 0) { k.est = 'esmaga'; k.clipe = 'investida'; k.ti = 0; k.q = 0; som.investida(); }
+    } else if (k.est === 'esmaga') {
+      var byHit = k.chao + pontaChefe(k) - 0.05;
+      k.by = aprox(k.by, byHit, 70 * dt);
+      if (k.by <= byHit + 0.001) {
+        k.est = 'presa'; k.t = 1.9 * rapido; k.impacto = 0.15;
+        som.plante(); som.pouso(); tremer(0.75);
+        for (var i = 0; i < 8; i++) poeira(k.bx + (Math.random() - 0.5) * 4, k.chao, 1);
+      }
+    } else if (k.est === 'presa') {
+      k.impacto -= dt;
+      if (k.t <= 0) { k.est = 'sobe'; k.clipe = 'espera'; k.tq = 0; }
+    } else if (k.est === 'sobe') {
+      k.by += 10 * dt;
+      if (k.by > sala.H + chefeLargura(k) / 2 + 1) {
+        if (k.fase2 && !k.duplo) { k.duplo = true; mirarEsmaga(k); }
+        else {
+          k.duplo = false; k.est = 'volta'; k.rot = 0; k.flip = -1; k.clipe = 'arrasta'; k.tq = 0;
+          k.bx = sala.W + 9; k.by = rp.by; k.alpha = 1;
+        }
+      }
+    } else if (k.est === 'morre') {
+      k.alpha = Math.max(0, k.t / 2.4); k.by -= 0.6 * dt;
+      if (Math.random() < dt * 10) tremer(0.2);
+      if (k.t <= 0) {
+        k.est = 'fim'; k.ativo = false; G.coisa.visible = false; G.luzCoisa.intensity = 0;
+        prog.chefes.mao = true; progGravar();
+        membrana('M', false); membrana('X', false);
+        el.chefe.style.display = 'none';
+        som.ronco(0);
+        c.vida = vidaMax(); c.brasa = 1;
+        toast('A Mão Coletora caiu. A passagem se abriu… e algo acordou mais adiante.', 4.5);
+      }
+      return;
+    }
+    // encostou no corpo quando ela ataca: perde uma pena
+    var ataca = chefeAtaca(k) && (k.est !== 'presa' || k.impacto > 0) && (k.est !== 'varre' || k.ti < INV_PICO + 0.2);
+    if (ataca && c.invul <= 0 && (chefeOcupa(k, c.x, c.y + 0.2) || chefeOcupa(k, c.x, c.y + 0.55) || chefeOcupa(k, c.x, c.y + 0.9))) {
+      dano(1, k.rot ? k.bx : k.bx + 3);
+    }
+  }
+  function mirarEsmaga(k) {
+    k.est = 'mira'; k.t = 1.05 * (k.fase2 ? 0.75 : 1);
+    k.rot = -Math.PI / 2; k.flip = 1; k.clipe = 'investida'; k.q = 0; k.ti = 0; k.alpha = 1;
+    k.alvoX = clamp(cor.x, 3.5, sala.W - 3.5); k.bx = k.alvoX;
+    k.by = sala.H + chefeLargura(k) / 2 + 1;   // escondida acima do teto
+  }
+  // golpe da coruja contra o chefe: devolve true se tocou nele
+  function golpeChefe(paraBaixo) {
+    var k = sala.chefe, c = cor;
+    if (!k.ativo || k.est === 'morre' || k.alpha < 0.6) return false;
+    var pts = paraBaixo ? [[0, -0.3], [0, -0.9], [0, -1.5]] : [[0.3, 0.4], [0.7, 0.4], [1.1, 0.4], [1.5, 0.4], [0.7, 0.9], [1.2, 0.9]];
+    var toca = pts.some(function (p) { return chefeOcupa(k, c.x + p[0] * c.lado, c.y + p[1]); });
+    if (!toca) return false;
+    if (!chefeVulneravel(k)) {
+      som.clink(); c.vx = -c.lado * 4; tremer(0.08);
+      if (!jogo.avisoClink) { jogo.avisoClink = true; toast('Não adianta agora. Espere ela cansar ou ficar presa no chão.', 2.6); }
+      return true;
+    }
+    k.vida--; k.flash = 0.12;
+    som.acerto(); jogo.hitstop = 0.07; tremer(0.15);
+    c.brasa = Math.min(1, c.brasa + 0.07);
+    if (paraBaixo) { c.vy = 10; c.esqAr = true; c.planando = false; }
+    else if (c.chao) c.vx = -c.lado * 3.2;
+    if (k.vida <= Math.floor(CH_VIDA / 2) && !k.fase2) { k.fase2 = true; som.rugido(); toast('Ela ficou furiosa!', 1.8); }
+    if (k.vida <= 0) { k.est = 'morre'; k.t = 2.4; som.rugido(); tremer(0.9); jogo.hitstop = 0.2; }
+    return true;
+  }
+
+  // os bichos que já chegaram ao Ninho ficam em volta dele (desenhos provisórios)
+  function colocarBichos() {
+    if (!sala.ninho) return;
+    if (sala.bichosG) { sala.grupoSala.remove(sala.bichosG); }
+    sala.bichosV = [];
+    var gB = new T.Group(), lugar = { galinha: -2.1, tatu: 2.2, capivara: -3.9 };
+    Object.keys(BICHOS).forEach(function (b, i) {
+      if (!noNinho(b)) return;
+      var tam = b === 'capivara' ? 1.3 : 0.95, mb = plano(tam, tam, G.mats['bicho-' + b], 0, tam / 2 - 0.05);
+      var bx = sala.ninho.x + lugar[b];
+      mb.position.set(bx, chaoAbaixo(bx, sala.ninho.y + 0.5), 0.08 + i * 0.01);
+      if (lugar[b] > 0) mb.scale.x = -1;
+      gB.add(mb);
+      sala.bichosV.push({ m: mb, f: i * 2.1 });
+    });
+    sala.bichosG = gB; sala.grupoSala.add(gB);
   }
 
   function dano(qtd, origemX) {
@@ -1611,7 +2107,7 @@
     prog.mortes++; som.susto();
     el.fx.classList.add('ab-susto'); setTimeout(function () { el.fx.classList.remove('ab-susto'); }, 700);
     var c = cor;
-    c.vida = VIDA_MAX; c.brasa = 1; c.calma = 0.7; c.vx = c.vy = 0; c.invul = 1.5; c.tDano = 0; c.tEsq = 0;
+    c.vida = vidaMax(); c.brasa = 1; c.calma = 0.7; c.vx = c.vy = 0; c.invul = 1.5; c.tDano = 0; c.tEsq = 0;
     entrarSala(prog.sala, prog.x, prog.y);
     piscarFade();
     toast(prog.x !== null ? 'A brasa quase apagou. Você acordou no Ninho.' : 'A brasa quase apagou. Tente de novo.');
@@ -1782,7 +2278,8 @@
     som.ronco(0);
     progGravar();
     var seg = Math.round(jogo.t);
-    el.res.innerHTML = 'Tempo: <b>' + Math.floor(seg / 60) + ':' + ('0' + seg % 60).slice(-2) + '</b> · Vagalumes: <b>' + contar(prog.vagas) + '/' + TOTAL.vagas + '</b> · Casulos abertos: <b>' + contar(prog.casulos) + '/' + TOTAL.casulos + '</b>' +
+    var nb = Object.keys(BICHOS).filter(function (b) { return prog.bichos[b]; }).length;
+    el.res.innerHTML = 'Tempo: <b>' + Math.floor(seg / 60) + ':' + ('0' + seg % 60).slice(-2) + '</b> · Vagalumes: <b>' + contar(prog.vagas) + '/' + TOTAL.vagas + '</b> · Bichos salvos: <b>' + nb + '/' + Object.keys(BICHOS).length + '</b>' +
       '<br>Quedas: ' + prog.quedas + ' · Vezes que a brasa apagou: ' + prog.mortes + ' · Vezes que a mão te pegou: ' + prog.pegas +
       '<br><small>Fim do Porão de Amostras. O resto da nave vem na F2.</small>';
     el.fim.style.display = '';
@@ -1875,6 +2372,7 @@
         else if (ch === 'V' && !prog.vagas[uid]) iconeMapa(x, 'vagalume', ix, iy, raio);
         else if (ch === 'E' && !prog.hab.planar) iconeMapa(x, 'pena', ix, iy, raio * 1.3);
       }
+      if (S.chefe && !prog.chefes[S.chefe]) iconeMapa(x, 'chefe', X(S.mx + S.mapa[0].length / 2), Y(S.my + S.mapa.length / 2), Math.max(8 * dpr, e * 2.2));
       // portas para o desconhecido: seta pulsante
       Object.keys(S.saidas).forEach(function (sk) {
         var id = S.saidas[sk][0];
@@ -1918,6 +2416,11 @@
     else if (tipo === 'casulo' || tipo === 'casuloaberto') { x.fillStyle = tipo === 'casulo' ? '#ff8a4a' : '#5d6a68'; x.beginPath(); x.ellipse(0, 0, r * 0.5, r * 0.75, 0, 0, Math.PI * 2); x.fill(); }
     else if (tipo === 'vagalume') { x.fillStyle = '#ffe98c'; x.beginPath(); x.arc(0, 0, r * 0.45, 0, Math.PI * 2); x.fill(); }
     else if (tipo === 'pena') { x.strokeStyle = '#ffd08a'; x.lineWidth = r * 0.25; x.beginPath(); x.moveTo(-r * 0.5, r * 0.7); x.quadraticCurveTo(r * 0.2, 0, r * 0.4, -r * 0.8); x.stroke(); }
+    else if (tipo === 'chefe') {
+      x.fillStyle = 'rgba(200,40,60,.85)'; x.beginPath(); x.ellipse(0, 0, r, r * 0.55, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#ffd27a'; x.beginPath(); x.arc(0, 0, r * 0.32, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#100204'; x.beginPath(); x.ellipse(0, 0, r * 0.08, r * 0.28, 0, 0, Math.PI * 2); x.fill();
+    }
     else if (tipo === 'saida') {
       var ang = { e: Math.PI, d: 0, c: -Math.PI / 2, b: Math.PI / 2 }[lado] || 0, pul = 0.8 + Math.sin(tempoGlobal * 4) * 0.2;
       x.rotate(ang); x.fillStyle = 'rgba(170,220,255,' + (0.6 + 0.3 * pul) + ')';
@@ -1930,9 +2433,11 @@
      DESENHO
   ══════════════════════════════════════════════════════════════ */
   // câmera presa na sala: nunca mostra o lado de fora das paredes
-  function alvoCamera(fuga, perto) {
+  function alvoCamera(fuga, perto, foco) {
     var c = cor, hh = Math.tan(FOV * Math.PI / 360) * G.camZ, hw = hh * G.cam.aspect;
     var ax = fuga ? c.x - 1.8 - perto * 0.6 : c.x + c.lado * 1.4 + c.vx * 0.25;
+    // luta: enquadra a coruja e a ponta dos braços do chefe (a coruja nunca sai da tela)
+    if (foco !== undefined) ax = clamp((c.x + foco) / 2, c.x - hw + 2.2, c.x + hw - 2.2);
     var ay = c.y + 0.9 + (c.vy < -8 ? -1.6 : 0);   // caindo: olha para baixo
     ax = sala.W > hw * 2 ? clamp(ax, hw, sala.W - hw) : sala.W / 2;
     ay = sala.H > hh * 2 ? clamp(ay, hh, sala.H - hh) : sala.H / 2;
@@ -1963,7 +2468,7 @@
   }
 
   function desenhar(dt) {
-    var c = cor || { x: 1.4, y: 0, lado: 1, vx: 0, brasa: 1, calma: 1, vida: VIDA_MAX, chao: true, tParado: 0, tAnda: 0, invul: 0, tEsq: 0 };
+    var c = cor || { x: 1.4, y: 0, lado: 1, vx: 0, brasa: 1, calma: 1, vida: 5, chao: true, tParado: 0, tAnda: 0, invul: 0, tEsq: 0 };
     var t = tempoGlobal;
     // ── pose da coruja
     var nomePose = poseAtual(), pz = POSES[nomePose];
@@ -2052,8 +2557,10 @@
 
     // ── a Coisa
     var perto = 0;
-    if (G.coisa.visible && coisa && GRADE) {
+    if (sala.chefe) desenharChefe(dt, t);
+    else if (G.coisa.visible && coisa && GRADE) {
       var k = coisa, by = corpoY(), nomeC = clipeAtual(), inf = infoClipe(nomeC), mt = G.coisaMats[nomeC];
+      G.coisa.rotation.z = 0; G.coisa.scale.set(1, 1, 1); mt.opacity = 1; mt.color.setHex(0xe2d8d8);
       perto = pertoCoisa();
       if (G.coisa.material !== mt) G.coisa.material = mt;
       var q = k.q % inf.n;
@@ -2083,6 +2590,35 @@
       G.luzCoisa.position.set(frenteCoisa() - 1.5, by + 0.3, 1.6);
       G.luzCoisa.intensity = k.ativa ? (bote ? 8 : 3.5) + Math.sin(t * 3) : 0;
       som.ronco(k.ativa ? Math.max(perto, 0.25) : 0);
+    }
+
+    // ── olhos de parede, dedos, membranas, bichos do Ninho
+    sala.olhos.forEach(function (o) {
+      var ab = Math.max(0.06, o.aberto), grita = o.grito > 0;
+      o.mesh.scale.y = ab * (grita ? 1.15 : 1); o.mesh.scale.x = grita ? 1.12 : 1;
+      o.mesh.material.emissive.setHex(o.flash > 0 ? 0xffffff : 0x3a2024);
+      o.pupila.visible = o.aberto > 0.35;
+      o.pupila.position.set(o.x + o.px * 0.42 + (grita ? (Math.random() - 0.5) * 0.08 : 0), o.y + o.py * 0.14, -0.28);
+      var dil = 1 - o.mira * 0.35; o.pupila.scale.set(dil, dil * ab, 1);
+      o.glow.material.opacity = grita ? 0.9 : o.mira * 0.75;
+      var gs = 2.2 + o.mira * 1.6 + (grita ? 1.2 : 0); o.glow.scale.set(gs, gs * 0.7, 1);
+    });
+    sala.dedos.forEach(function (d) {
+      d.mesh.scale.y = Math.max(0.001, d.h);
+      d.mesh.position.x = d.x + (d.h < 0.15 && d.h > 0.05 ? (Math.random() - 0.5) * 0.06 : Math.sin(t * 7 + d.x) * 0.03 * d.h);
+      d.mesh.rotation.z = Math.sin(t * 3 + d.x * 2) * 0.06 * d.h;
+    });
+    Object.keys(sala.memb).forEach(function (tp) {
+      var mb = sala.memb[tp];
+      mb.mat.opacity = aprox(mb.mat.opacity, mb.fechada ? 0.95 : 0, dt * 2);
+      mb.mesh.visible = mb.mat.opacity > 0.01;
+      mb.mat.emissiveIntensity = 1 + Math.sin(t * 2.4) * 0.3;
+    });
+    sala.bichosV.forEach(function (b) { b.m.position.y += Math.sin(t * 3 + b.f) * 0.002; b.m.scale.y = 1 + Math.abs(Math.sin(t * 2 + b.f)) * 0.04; });
+    // calma muito baixa: pares de olhinhos vermelhos piscam no escuro (não existem)
+    if (c.calma < 0.3 && Math.random() < dt * 1.4) {
+      var ax = G.camX + (Math.random() - 0.5) * 14, ay = G.camY + (Math.random() - 0.5) * 6;
+      soltarFx('olhinho', ax, ay, 0, 0, 1.3, 0.16, 0xff3040); soltarFx('olhinho', ax + 0.26, ay, 0, 0, 1.3, 0.16, 0xff3040);
     }
 
     // ── fungos pulsando, vagalumes flutuando, saída
@@ -2122,14 +2658,15 @@
 
     // ── câmera: segue com atraso, olha à frente (mais ainda na fuga)
     // na fuga a câmera recua conforme a Coisa chega perto: ver ela vindo é o medo
-    var fuga = coisa && coisa.ativa;
-    var alvo = alvoCamera(fuga, perto);
+    var fuga = coisa && coisa.ativa, ch = sala.chefe, lutando = !!(ch && ch.ativo && ch.est !== 'morre');
+    var foco = lutando ? (ch.rot ? ch.alvoX : ch.bx - pontaChefe(ch)) : undefined;
+    var alvo = alvoCamera(fuga, perto, foco);
     G.camX = lerp(G.camX, alvo.x, Math.min(1, dt * 3));
     G.camY = lerp(G.camY, alvo.y, Math.min(1, dt * (c.vy < -8 ? 5 : 2.6)));
     var calma = c.calma, sh = (calma < 0.35 ? (0.35 - calma) * 0.12 : 0) + perto * 0.06;
     if (jogo) { sh += jogo.shake * 0.5; jogo.shake = Math.max(0, jogo.shake - dt * 1.5); }
     // na fuga a câmera afasta um pouco para caber a Coisa inteira
-    G.camZ = lerp(G.camZ, fuga ? CAM_Z + 3 : CAM_Z, Math.min(1, dt * 1.5));
+    G.camZ = lerp(G.camZ, fuga || lutando ? CAM_Z + 3 : CAM_Z, Math.min(1, dt * 1.5));
     // a câmera respira de leve (nada fica parado de verdade)
     var resp = Math.sin(t * 0.6) * 0.06, resp2 = Math.sin(t * 0.37) * 0.05;
     G.cam.position.set(G.camX + resp2 + (Math.random() - 0.5) * sh, G.camY + resp + (Math.random() - 0.5) * sh, G.camZ);
@@ -2145,7 +2682,9 @@
     el.calma.style.width = (calma * 100).toFixed(1) + '%';
     el.barraBrasa.classList.toggle('ab-baixa', f < 0.2);
     el.barraCalma.classList.toggle('ab-baixa', calma < 0.3);
-    for (var i = 0; i < el.penas.length; i++) el.penas[i].classList.toggle('ab-perdida', i >= c.vida);
+    var vm = prog ? vidaMax() : VIDA_MAX;
+    for (var i = 0; i < el.penas.length; i++) { el.penas[i].classList.toggle('ab-perdida', i >= c.vida); el.penas[i].style.display = i < vm ? '' : 'none'; }
+    if (sala.chefe && sala.chefe.ativo) el.chefeVida.style.width = (Math.max(0, sala.chefe.vida) / CH_VIDA * 100).toFixed(1) + '%';
     if (prog) { el.vaga.textContent = contar(prog.vagas); el.nCas.textContent = contar(prog.casulos); }
     var dist = clamp((0.6 - calma) / 0.6, 0, 1);
     el.fx.style.opacity = dist.toFixed(2);
@@ -2153,6 +2692,38 @@
     if (dist > 0.45 && Math.random() < dt * 2.5) glifo();
 
     G.renderer.render(G.cena, G.cam);
+  }
+
+  function desenharChefe(dt, t) {
+    var k = sala.chefe;
+    var vis = GRADE && k.est !== 'dorme' && k.est !== 'fim';
+    G.coisa.visible = vis;
+    k.aviso.material.opacity = 0;
+    if (!vis) { G.luzCoisa.intensity = 0; return; }
+    var mt = G.coisaMats[k.clipe], inf = infoClipe(k.clipe), q = k.q % inf.n;
+    if (G.coisa.material !== mt) G.coisa.material = mt;
+    mt.map.offset.set((q % inf.cols) / inf.cols, 1 - (Math.floor(q / inf.cols) + 1) / inf.rows);
+    var tr = k.est === 'arma' || k.est === 'presa' ? (Math.random() - 0.5) * 0.1 : 0;
+    var bob = k.rot ? 0 : Math.sin(t * 1.6) * 0.1;
+    G.coisa.position.set(k.bx + tr, k.by + bob + tr, 0.75);
+    G.coisa.rotation.z = k.rot;
+    G.coisa.scale.set(k.flip * k.esc, k.esc, 1);
+    mt.opacity = k.alpha;
+    // mais pálida e arroxeada que a Coisa; furiosa = avermelhada; acerto = branco
+    mt.color.setHex(k.flash > 0 ? 0xffffff : (chefeVulneravel(k) ? 0xf0dcc8 : (k.fase2 ? 0xf0a8a8 : 0xd4c4e4)));
+    // luz vermelha na ponta dos braços
+    var p = pontaChefe(k), lx = k.rot ? k.bx : k.bx - p, ly = k.rot ? k.by - p + 1 : k.by;
+    G.luzCoisa.position.set(lx, ly, 1.6);
+    G.luzCoisa.intensity = (k.est === 'arma' || k.est === 'mira' ? 9 : 4) * k.alpha + Math.sin(t * 3);
+    // sombra vermelha no chão antes de esmagar
+    if (k.est === 'mira') {
+      var fr = 1 - Math.max(0, k.t) / 1.05;
+      k.aviso.position.set(k.alvoX, k.chao + 0.9, 0.6);
+      k.aviso.scale.set(chefeAltura(k) * (0.9 + fr * 0.5), 2.6 + fr * 1.5, 1);
+      k.aviso.material.opacity = Math.min(1, 0.55 + fr * 0.6 + Math.sin(t * 20) * 0.15);
+      G.luzCoisa.position.set(k.alvoX, k.chao + 1.2, 1.2); G.luzCoisa.intensity = 4 + fr * 8;
+    }
+    som.ronco(k.ativo ? 0.3 : 0);
   }
 
   var GLIFOS = '⟟⟒⏃⌇⍜⟊⏁⌰⍀⋔⟒⌖⍙⟟⏚';
@@ -2182,7 +2753,7 @@
       else atualizar(dt);
       var pc = pertoCoisa();
       var pl = sala.larvas.some(function (l) { return l.est !== 'fora' && Math.abs(l.x - cor.x) < 4 && Math.abs(l.y - cor.y) < 2.5; });
-      var perigo = Math.max(pc, clamp(1 - cor.calma, 0, 1) * 0.6 + (pl ? 0.3 : 0));
+      var perigo = Math.max(pc, clamp(1 - cor.calma, 0, 1) * 0.6 + (pl ? 0.3 : 0), sala.chefe && sala.chefe.ativo ? 0.75 : 0, sala.vigiada ? 0.45 : 0);
       som.quadro(dt, clamp(perigo, 0, 1));
     }
     if (estado !== 'mapa') desenhar(dt);
@@ -2255,6 +2826,7 @@
     _ent: ent,
     _comecar: function () { comecar(); },
     _ir: function (x, y) { cor.x = x; cor.y = y; cor.vx = cor.vy = 0; cor.chao = 0; mirarCamera(); },
-    _sala: function (id, x, y) { entrarSala(id, x, y); }
+    _sala: function (id, x, y) { entrarSala(id, x, y); },
+    _ocupaChefe: function (x, y) { return sala && sala.chefe ? chefeOcupa(sala.chefe, x, y) : false; }
   };
 })();

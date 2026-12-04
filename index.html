@@ -830,6 +830,16 @@
           </div>
         </button>
 
+        <button type="button" class="game-card gc-abduzida" data-cat="acao" data-nome="abduzida abducao alienigena nave terror metroidvania coruja brasa" data-desc="fuja da nave viva que abduziu a corujinha" onclick="_abrirJogo('abduzida')">
+          <span class="gc-fav" data-jogo="abduzida" role="button" tabindex="0" aria-label="Favoritar" onclick="event.stopPropagation(); _gamesFavToggleUI(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();_gamesFavToggleUI(this);}"><i class="fa fa-star"></i></span>
+          <div class="gc-media"><img src="/Jogos/assets/abduzida/fundo-casulo-v1.webp" alt="" loading="lazy" class="gc-hero-img"></div>
+          <div class="gc-body">
+            <div class="gc-title">Abduzida</div>
+            <div class="gc-desc">Abduzida por uma nave viva. Só a brasa do lampião te guia.</div>
+            <span class="gc-cta">Jogar</span>
+          </div>
+        </button>
+
         <button type="button" class="game-card gc-cacafolclore" data-cat="acao" data-nome="guardioes do folclore caca folclore criaturas pixel art saci curupira iara boitata pokemon" data-desc="capture criaturas do folclore brasileiro pelas ruas de angatuba" onclick="_abrirJogo('cacafolclore')">
           <span class="gc-fav" data-jogo="cacafolclore" role="button" tabindex="0" aria-label="Favoritar" onclick="event.stopPropagation(); _gamesFavToggleUI(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();_gamesFavToggleUI(this);}"><i class="fa fa-star"></i></span>
           <div class="gc-media"><img src="/Jogos/assets/card-cacafolclore-v2.webp" alt="" loading="lazy" class="gc-hero-img"></div>
@@ -1977,6 +1987,13 @@
       <div id="jogo-naopare" class="jogo-tela" style="display:none;">
         <button type="button" class="jogo-voltar" onclick="_voltarAoMenu()"><i class="fa fa-chevron-left"></i> Voltar aos jogos</button>
         <div id="naopare-root"></div>
+      </div>
+
+      <!-- TELA: Abduzida (metroidvania 2.5D de terror cósmico, deitado) -->
+      <!-- Jogos/abduzida.js desenha tudo (Three.js) dentro de #abduzida-root. -->
+      <div id="jogo-abduzida" class="jogo-tela" style="display:none;">
+        <button type="button" class="jogo-voltar" onclick="_voltarAoMenu()"><i class="fa fa-chevron-left"></i> Voltar aos jogos</button>
+        <div id="abduzida-root"></div>
       </div>
 
       <!-- TELA: Guardiões do Folclore (antigo Caça Folclore) (pixel art, deitado) -->

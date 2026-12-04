@@ -1035,7 +1035,7 @@
     tanques: 'Batalha de Tanques', hoquei: 'Hóquei da Coruja', party: 'Coruja Party',
     negocios: 'Negócios da Cidade', baralho: 'Baralho', corujinha: 'Corujinha',
     ritmo: 'Ritmo da Coruja', hexarena: 'Hex Arena', sinalbranco: 'Sinal Branco',
-    naopare: 'Não Pare', cacafolclore: 'Guardiões do Folclore'
+    naopare: 'Não Pare', cacafolclore: 'Guardiões do Folclore', abduzida: 'Abduzida'
   };
   var JOGO_ICOS = { pingpong: '🏓', tanques: '💥', hoquei: '🏒', ritmo: '🎵', hexarena: '⬡' };
 
@@ -1075,6 +1075,7 @@
     if (window.SinalBrancoGame && typeof window.SinalBrancoGame.parar === 'function') window.SinalBrancoGame.parar();
     if (window.NaoPareGame   && typeof window.NaoPareGame.parar   === 'function') window.NaoPareGame.parar();
     if (window.CacaFolcloreGame && typeof window.CacaFolcloreGame.parar === 'function') window.CacaFolcloreGame.parar();
+    if (window.AbduzidaGame  && typeof window.AbduzidaGame.parar  === 'function') window.AbduzidaGame.parar();
     if (window.CorujinhaGame && typeof window.CorujinhaGame.parar === 'function') window.CorujinhaGame.parar();
     // Negócios da Cidade: parar() só mata timers e fecha modal — a partida
     // em andamento sobrevive de propósito, pra quem sai pro menu por engano
@@ -1340,6 +1341,10 @@
     // O próprio naopare.js carrega /Jogos/vendor/three-naopare.min.js e
     // monta tudo em #naopare-root — ver doc claude/nao-pare-mecanicas.md.
     naopare: { js: '/Jogos/naopare.min.js', css: '/Jogos/naopare.css', global: 'NaoPareGame' },
+    // Abduzida: metroidvania 2.5D de terror cósmico (Three.js), solo, celular
+    // deitado. Monta tudo em #abduzida-root; save em angatuba_abduzida_save1
+    // (vai junto no save da nuvem) — ver claude/jogo-alienigena-design.md.
+    abduzida: { js: '/Jogos/abduzida.min.js', css: '/Jogos/abduzida.css', global: 'AbduzidaGame' },
     // Caça Folclore: coleta de criaturas do folclore em pixel art (canvas), solo,
     // celular deitado. Roda num iframe de /Jogos/caca-folclore/index.html.
     cacafolclore: { js: '/Jogos/cacafolclore.min.js', css: '/Jogos/cacafolclore.css', global: 'CacaFolcloreGame' },
@@ -1504,6 +1509,31 @@
     ],
     cacafolclore: [
       '/Jogos/cacafolclore.min.js', '/Jogos/cacafolclore.css', '/Jogos/caca-folclore/index.html'
+    ],
+    abduzida: [
+      '/Jogos/abduzida.min.js', '/Jogos/abduzida.css', '/Jogos/vendor/three-naopare.min.js?v=187b',
+      '/Jogos/assets/abduzida/borda-v1.webp', '/Jogos/assets/abduzida/casulo-v1.webp', '/Jogos/assets/abduzida/casulovazio-v1.webp',
+      '/Jogos/assets/abduzida/chao-v1.webp', '/Jogos/assets/abduzida/coisaarrasta-v1.webp', '/Jogos/assets/abduzida/coisaespera-v1.webp',
+      '/Jogos/assets/abduzida/coisainvestida-v1.webp', '/Jogos/assets/abduzida/coruja-andar-v1.webp', '/Jogos/assets/abduzida/coruja-parado-v1.webp',
+      '/Jogos/assets/abduzida/coruja-planar-v1.webp', '/Jogos/assets/abduzida/coruja-v1.webp', '/Jogos/assets/abduzida/enf-costela-v1.webp',
+      '/Jogos/assets/abduzida/enf-jarra1-v1.webp', '/Jogos/assets/abduzida/enf-jarra2-v1.webp', '/Jogos/assets/abduzida/enf-ovos-v1.webp',
+      '/Jogos/assets/abduzida/enf-tubos-v1.webp', '/Jogos/assets/abduzida/enf-vagem-v1.webp', '/Jogos/assets/abduzida/frente-v1.webp',
+      '/Jogos/assets/abduzida/fundo-abismo-v1.webp', '/Jogos/assets/abduzida/fundo-casulo-v1.webp',
+      '/Jogos/assets/abduzida/fundo-esconderijo-v1.webp', '/Jogos/assets/abduzida/fundo-fuga-v1.webp', '/Jogos/assets/abduzida/fundo-ninho-v1.webp',
+      '/Jogos/assets/abduzida/fundo-pena-v1.webp', '/Jogos/assets/abduzida/fundo-poco-v1.webp', '/Jogos/assets/abduzida/fundo-prateleiras-v1.webp',
+      '/Jogos/assets/abduzida/fundo-v1.webp', '/Jogos/assets/abduzida/larva1-v1.webp', '/Jogos/assets/abduzida/larva2-v1.webp',
+      '/Jogos/assets/abduzida/larva3-v1.webp', '/Jogos/assets/abduzida/meio-v1.webp', '/Jogos/assets/abduzida/ninho-v1.webp',
+      '/Jogos/assets/abduzida/parede-v1.webp', '/Jogos/assets/abduzida/pena-v1.webp', '/Jogos/assets/abduzida/sons/amb-nave-v1.mp3',
+      '/Jogos/assets/abduzida/sons/arrasto-v1.mp3', '/Jogos/assets/abduzida/sons/casulo-v1.mp3', '/Jogos/assets/abduzida/sons/chiado-v1.mp3',
+      '/Jogos/assets/abduzida/sons/fungo-v1.mp3', '/Jogos/assets/abduzida/sons/golpe-v1.mp3', '/Jogos/assets/abduzida/sons/inspira-v1.mp3',
+      '/Jogos/assets/abduzida/sons/pegou-v1.mp3', '/Jogos/assets/abduzida/sons/rugido-v1.mp3', '/Jogos/assets/abduzida/teto-v1.webp',
+      '/Jogos/assets/abduzida/ui/barra-v1.webp', '/Jogos/assets/abduzida/ui/btn-esquiva-v1.webp', '/Jogos/assets/abduzida/ui/btn-golpe-v1.webp',
+      '/Jogos/assets/abduzida/ui/btn-mapa-v1.webp', '/Jogos/assets/abduzida/ui/btn-piado-v1.webp', '/Jogos/assets/abduzida/ui/btn-pular-v1.webp',
+      '/Jogos/assets/abduzida/ui/btn-som-v1.webp', '/Jogos/assets/abduzida/ui/ic-casulo-v1.webp', '/Jogos/assets/abduzida/ui/ic-fungo-v1.webp',
+      '/Jogos/assets/abduzida/ui/ic-lampiao-v1.webp', '/Jogos/assets/abduzida/ui/ic-ninho-v1.webp', '/Jogos/assets/abduzida/ui/ic-olho-v1.webp',
+      '/Jogos/assets/abduzida/ui/ic-pena-v1.webp', '/Jogos/assets/abduzida/ui/ic-penaperdida-v1.webp',
+      '/Jogos/assets/abduzida/ui/ic-vagalume-v1.webp', '/Jogos/assets/abduzida/ui/stick-base-v1.webp',
+      '/Jogos/assets/abduzida/ui/stick-pino-v1.webp'
     ],
     naopare: [
       '/Jogos/naopare.min.js', '/Jogos/naopare.css', '/Jogos/vendor/three-naopare.min.js?v=187b',
@@ -3365,7 +3395,8 @@
     var chaves = [LOJA_KEY_MOEDAS, LOJA_KEY_INVENTARIO, LOJA_KEY_EQUIPADO, LOJA_KEY_STATS,
                   TITULOS_KEY_DESBLOQUEADOS, TITULOS_KEY_EQUIPADOS, 'angatuba_streak',
                   HIST_KEY, TITULOS_KEY_DESTAQUE, 'angatuba_ritmo_recordes', 'angatuba_corrida_missoes',
-                  'angatuba_corrida_melhorias', LOJA_KEY_DIARIO_CONTA];
+                  'angatuba_corrida_melhorias', LOJA_KEY_DIARIO_CONTA,
+                  'angatuba_abduzida_save1'];
     Object.keys(RANK_REC_LOCAL).forEach(function (k) { chaves.push(RANK_REC_LOCAL[k]); });
     return chaves;
   }
@@ -3443,6 +3474,9 @@
   NUVEM_CHAVES_PREFERIDO['angatuba_titulos_equipados'] = true;
   NUVEM_CHAVES_PREFERIDO['angatuba_titulo_destaque'] = true;
   NUVEM_CHAVES_PREFERIDO['angatuba_corrida_missoes'] = true;
+  // Abduzida: o save é um ponto no mapa (sala, x, y…); mesclar campo a
+  // campo misturaria dois saves. Vale o lado preferido inteiro.
+  NUVEM_CHAVES_PREFERIDO['angatuba_abduzida_save1'] = true;
   var _nuvemTimer = null;
   var _nuvemSincronizando = null;
   var _nuvemPuxadoUid = null;      // uid que já fez a 1ª sincronia nesta sessão

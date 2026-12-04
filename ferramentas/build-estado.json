@@ -1,5 +1,5 @@
 {
- "versaoSW": 685,
+ "versaoSW": 686,
  "hashes": {
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
@@ -7,9 +7,9 @@
   "Biblioteca/hub.js": "110f7ff594dbee51",
   "Jogos/2048.css": "e7e60920cdbb0bee",
   "Jogos/2048.js": "fa877728fe43c0b3",
-  "Jogos/abduzida-teste.html": "748a7bc72b260349",
-  "Jogos/abduzida.css": "13caab9692307640",
-  "Jogos/abduzida.js": "43c883cb85c1a16c",
+  "Jogos/abduzida-teste.html": "772fe2d3aecccc5f",
+  "Jogos/abduzida.css": "8f0f9e822d4ec950",
+  "Jogos/abduzida.js": "58b8030b19e2b809",
   "Jogos/armadilha-teste.html": "ed94ca89abe81892",
   "Jogos/armadilha.css": "4c9e9fe684d92d40",
   "Jogos/armadilha.js": "44d3e6336e290400",
@@ -34,7 +34,7 @@
   "Jogos/hexarena.js": "3182054cce4aba52",
   "Jogos/hoquei.css": "efae916a46cd5dcd",
   "Jogos/hoquei.js": "f1677652333fc81b",
-  "Jogos/hub.js": "b5b5737d1a026ba6",
+  "Jogos/hub.js": "cd7ad3f5e09c7a2f",
   "Jogos/maquina.css": "9c2ae17719231e15",
   "Jogos/maquina.js": "201a9781dddaeca8",
   "Jogos/multiplayer.js": "8bc2153091e334dc",
@@ -69,12 +69,12 @@
   "admin.html": "6773cc5bbc4011ac",
   "app.js": "70d6577003c02f01",
   "fonts/icones/icones.css": "1c017e6046dd1862",
-  "index.html": "dbe40eed2cc400dd",
+  "index.html": "aae7b4193471a16b",
   "lojista.js": "42af4985434e866b",
   "offline.html": "b710016856bc3225",
   "privacidade.html": "be26a48acd997c2c",
   "social.js": "13e63d1900b1705f",
-  "styles.css": "c65993b3275442ef",
+  "styles.css": "96dbe98ef6c59023",
   "termos.html": "d89a3d33d6264e38"
  }
 }

@@ -602,7 +602,7 @@
     var grade = fetch(A + 'coisa-grade-v1.json').then(function (r) { if (!r.ok) throw new Error('grade'); return r.json(); })
       .then(function (j) { GRADE = j; decodificarGrade(); });
     // animações da coruja tiradas de vídeo (opcionais: sem elas, ficam as poses do atlas)
-    var anim = fetch(A + 'coruja-anim-v1.json').then(function (r) { if (!r.ok) throw new Error('anim'); return r.json(); })
+    var anim = fetch(A + 'coruja-anim-v1.json?v=2').then(function (r) { if (!r.ok) throw new Error('anim'); return r.json(); })
       .then(function (j) {
         return Promise.all(Object.keys(j).map(function (k) {
           return new Promise(function (ok) {

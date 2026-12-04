@@ -1,23 +1,27 @@
 /* ═══════════════════════════════════════════════════════════════
-   ABDUZIDA (nome provisório) — prova F0: uma sala em 2.5D
+   ABDUZIDA (nome provisório) — F1: o Porão de Amostras (metroidvania)
    ------------------------------------------------------------
-   - Doc do projeto: claude/jogo-alienigena-design.md.
+   - Doc do projeto: claude/jogo-alienigena-design.md e
+     claude/abduzida-f1-status.md.
    - Ainda NÃO está no hub. Abre pela página de teste
      /Jogos/abduzida-teste.html. Expõe window.AbduzidaGame =
-     { preparar, parar } (mesmo contrato dos outros jogos) para entrar
-     no hub depois sem mudar nada aqui.
+     { preparar, parar } (mesmo contrato dos outros jogos).
+   - Mundo em salas fechadas feitas de quadradinhos de 1 m (SALAS,
+     abaixo). Cada sala é montada quando a coruja entra e desmontada
+     quando sai. As salas se encaixam num mapa único (mx/my = posição
+     da sala no mapa, em células), e é por ele que a coruja passa de
+     uma sala para a outra.
    - Jogabilidade 2D num plano só (z = 0, metros). O desenho é 3D:
-     cada imagem do Gemini vira um "cartaz" (plano com textura) em
-     profundidades diferentes: fundo z −12, meio z −4, jogo z 0,
-     frente z +4. A câmera em perspectiva segue a Corujinha e a
-     paralaxe sai de graça.
+     fundo z −12, meio z −4, paredes z 0 (com profundidade para trás),
+     coruja z 0,3, frente z +4.
    - Luz: quase nada de ambiente + UMA PointLight presa na brasa do
-     lampião. Intensidade e alcance = combustível da brasa.
-   - Three.js: /Jogos/vendor/three-naopare.min.js (window.NPTHREE),
-     o mesmo pacote do Não Pare/Ping Pong/Corrida.
-   - Celular em pé: o palco gira 90° por CSS (igual ao Não Pare). Os
-     botões são DOM, então o navegador cuida do toque girado.
-   - Som sintetizado (Web Audio).
+     lampião. A luz vermelha da Coisa já nasce na cena (sem recompilar).
+   - Habilidades: começa sem planar (a Pena do Vento, na Câmara da
+     Pena, libera). O piado abre paredes falsas (P).
+   - Ninho = ponto de salvar. Progresso fica no localStorage.
+   - Três.js: /Jogos/vendor/three-naopare.min.js (window.NPTHREE).
+   - Celular em pé: o palco gira 90° por CSS. Botões são DOM.
+   - Som: amostras do ElevenLabs (sons/*.mp3) + síntese (Web Audio).
    ═══════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -36,7 +40,8 @@
   ══════════════════════════════════════════════════════════════ */
   // Atlas da coruja: 4 colunas × 3 linhas de 224 px. lx/ly = ponto do
   // lampião dentro da célula (0..1, a partir do canto de cima).
-  var CAM_Z = 8.5; // distância da câmera ao plano do jogo
+  var CAM_Z = 9.5; // distância da câmera ao plano do jogo
+  var FOV = 40;
   var CEL = 1.15; // tamanho da célula em metros (coruja em pé ≈ 1 m)
   var POSES = {
     parado:   { i: 0, lx: 0.76, ly: 0.76 },
@@ -51,53 +56,150 @@
     olhar:    { i: 9, lx: 0.73, ly: 0.77 },
     mergulho: { i: 10, lx: 0.32, ly: 0.86 }
   };
-  // Plataformas: tamanho da imagem e a linha do "chão" (px do topo)
-  var PLAT = [
-    null,
-    { w: 249, h: 193, topo: 50 },
-    { w: 323, h: 236, topo: 92 },
-    { w: 275, h: 204, topo: 65 },
-    { w: 316, h: 157, topo: 16 },
-    { w: 265, h: 172, topo: 34 },
-    { w: 303, h: 232, topo: 75 }
-  ];
-  // A sala de teste: x = centro, y = altura do chão, l = largura do desenho
-  var SALA = {
-    larg: 64,
-    plats: [
-      { s: 4, x: 2.2, y: 0.0, l: 4.6 },
-      { s: 1, x: 7.0, y: 0.7, l: 3.4 },
-      { s: 3, x: 11.0, y: 1.9, l: 3.6 },
-      { s: 2, x: 17.4, y: 1.0, l: 4.6 },   // a larva mora aqui (abismo largo antes: planar)
-      { s: 6, x: 22.6, y: 2.5, l: 3.8 },
-      { s: 5, x: 26.8, y: 1.3, l: 3.4 },
-      { s: 4, x: 32.4, y: 0.4, l: 5.2 },
-      // corredor da fuga
-      { s: 1, x: 37.6, y: 1.2, l: 3.4 },
-      { s: 3, x: 41.8, y: 2.0, l: 3.6 },
-      { s: 2, x: 46.6, y: 1.0, l: 4.6 },
-      { s: 5, x: 51.0, y: 1.8, l: 3.4 },
-      { s: 6, x: 55.0, y: 2.6, l: 3.8 },
-      { s: 4, x: 60.2, y: 1.2, l: 5.6 },
-      // escondida: só aparece (e só segura) com o piado. Chega pulando
-      // da árvore (x 22,6) e planando para a esquerda.
-      { s: 4, x: 19.0, y: 4.2, l: 3.0, oculta: true }
-    ],
-    fungos: [{ x: 1.0, y: 0.0 }, { x: 15.9, y: 1.0 }, { x: 61.4, y: 1.2 }],
-    vagalumes: [{ x: 18.6, y: 5.0 }],
-    larva: { x: 18.6, y: 1.0, min: 16.0, max: 19.4 },
-    saida: 61.8,
-    abismo: -4.5,
-    // fuga: passou da larva, a Coisa acorda atrás e persegue até a saída
-    caca: { gatilho: 21.4, cpX: 21.6, cpY: 2.5 }
+
+  // As salas. 1 caractere = 1 m; linha 0 = topo.
+  // # sólido · = plataforma (só segura de cima) · . vazio · o início
+  // F fungo · L larva · N ninho · C casulo · c casulo vazio (enfeite)
+  // V vagalume · P parede falsa (o piado abre) · E Pena do Vento · ^ espinho
+  // Gerado por ferramentas (rascunho em claude/abduzida-f1-status.md).
+  var SALAS = {
+    casulo: { nome: 'Casulo', mx: 0, my: 3, saidas: {'d0': ['prateleiras', 'e0']}, mapa: [
+      '##############################',
+      '##############################',
+      '###.........................##',
+      '##...........................#',
+      '##............................',
+      '##.c..o.........F.............',
+      '##..........====..............',
+      '##...c.............###.......#',
+      '##############################',
+      '##############################'
+    ] },
+    prateleiras: { nome: 'Prateleiras', mx: 30, my: 0, saidas: {'e0': ['casulo', 'd0'], 'd0': ['poco', 'e0']}, mapa: [
+      '#############################################',
+      '#############################################',
+      '###......................................####',
+      '##.......................................####',
+      '##......................=====................',
+      '##...............................F...........',
+      '##..................####.......####..........',
+      '##......===.......#######....................',
+      '.............................................',
+      '.........F....L.........L......#####...######',
+      '#####..######################################',
+      '#####^^######################################'
+    ] },
+    poco: { nome: 'Poço', mx: 75, my: 4, saidas: {'e0': ['prateleiras', 'd0'], 'd0': ['esconderijo', 'e0'], 'e1': ['ninho', 'd0'], 'd1': ['abismo', 'e0']}, mapa: [
+      '####################',
+      '####################',
+      '#####.............##',
+      '...................#',
+      '...................#',
+      '#######====.......##',
+      '##................##',
+      '##.................#',
+      '##.........====...##',
+      '##..==.............#',
+      '##.................#',
+      '##......====......P.',
+      '##................P.',
+      '##.==............###',
+      '##.........===....##',
+      '##.................#',
+      '##..====...........#',
+      '##.................#',
+      '##..........====..##',
+      '##.................#',
+      '##.....===.........#',
+      '##.................#',
+      '##..====..........##',
+      '##................=#',
+      '##.........=====...#',
+      '##.................#',
+      '##...===...........#',
+      '..................==',
+      '....F......L........',
+      '....................',
+      '####################',
+      '####################'
+    ] },
+    ninho: { nome: 'Ninho', mx: 57, my: 25, saidas: {'d0': ['poco', 'e1']}, mapa: [
+      '##################',
+      '##################',
+      '##################',
+      '###.............##',
+      '##...............#',
+      '##...............#',
+      '##..C.......N.....',
+      '##...F............',
+      '##................',
+      '##################',
+      '##################'
+    ] },
+    esconderijo: { nome: 'Esconderijo', mx: 95, my: 11, saidas: {'e0': ['poco', 'd0']}, mapa: [
+      '##############',
+      '##############',
+      '###......V..##',
+      '##..........##',
+      '.......C....##',
+      '............##',
+      '##############',
+      '##############'
+    ] },
+    abismo: { nome: 'Abismo', mx: 95, my: 22, saidas: {'e0': ['poco', 'd1'], 'b0': ['pena', 'c0'], 'd0': ['fuga', 'e0']}, mapa: [
+      '################################################',
+      '################################################',
+      '###.........................................####',
+      '##..........................................####',
+      '##...........................................###',
+      '##.............................................#',
+      '##.............................................#',
+      '##........F...................................##',
+      '##....==========..............................##',
+      '##............##..............................##',
+      '..............###...............................',
+      '...........######.....................L.........',
+      '######...########............###################',
+      '######...########^^^^^^^^^^^^###################'
+    ] },
+    pena: { nome: 'Câmara da Pena', mx: 95, my: 36, saidas: {'c0': ['abismo', 'b0']}, mapa: [
+      '######...#######################',
+      '######...#######################',
+      '###.....=......................#',
+      '##......=......................#',
+      '##.......=.....................#',
+      '##......=......................#',
+      '##.......=...............E.....#',
+      '##......=...............===....#',
+      '##..F..=...L............L......#',
+      '##...................===.......#',
+      '################################',
+      '################################'
+    ] },
+    fuga: { nome: 'Corredor da Fuga', mx: 143, my: 24, saidas: {'e0': ['abismo', 'd0'], 'd0': ['fim', '']}, caca: { gatilho: 10 }, mapa: [
+      '############################################################################',
+      '############################################################################',
+      '###.......................................................................##',
+      '##.........................................................................#',
+      '##.........................................................................#',
+      '##..................................................=====..................#',
+      '##...............................===.......................................#',
+      '............................................................................',
+      '........................................................................F...',
+      '..........####........####.........####........###.............#####........',
+      '#######################...######.......########...######...##########.######',
+      '#######################^^^######^^^^^^^########^^^######^^^##########^######'
+    ] }
   };
+  var SALA_INICIO = 'casulo';
 
   /* ── física da coruja (m, s) ─────────────────────────────────── */
   var GRAV = 27, PULO = 10.6, VEL = 4.3, VEL_AR = 4.6, QUEDA_PLANA = 2.1, QUEDA_MAX = 16;
-  var COYOTE = 0.11, BUFFER = 0.13, MEIA_L = 0.27;
-  var BRASA_GASTO = 1 / 95, GOLPE_GASTO = 0.03, GOLPE_CD = 0.14;
+  var COYOTE = 0.11, BUFFER = 0.13, MEIA_L = 0.27, ALT = 0.8;
+  var BRASA_GASTO = 1 / 140, GOLPE_GASTO = 0.03, GOLPE_CD = 0.14;
   var VIDA_MAX = 5;                               // penas (como as máscaras do Hollow Knight)
   var ESQ_VEL = 12.5, ESQ_DUR = 0.17, ESQ_CD = 0.55; // esquiva
+  var SALVO = 'angatuba_abduzida_save1';
 
   /* ══════════════════════════════════════════════════════════════
      ESTADO
@@ -105,18 +207,32 @@
   var el = {}, montado = false, ativo = false, raf = 0, tAnt = 0, girar = false;
   var G = null;            // coisas do Three
   var carregandoThree = null, carregandoAst = null, AST = null;
-  var estado = 'titulo';   // titulo | jogando | fim
+  var estado = 'titulo';   // titulo | jogando | mapa | fim
   var ent = { esq: false, dir: false, eixoX: 0, baixo: false, pulo: false, puloBorda: false, golpe: false, piado: false, esquiva: false };
-  var cor, larva, coisa, jogo, tempoGlobal = 0;
+  var cor, coisa, jogo, sala = null, tempoGlobal = 0;
+  // progresso que fica salvo
+  var prog = null;
+
+  function progNovo() {
+    return { sala: SALA_INICIO, x: null, y: null, hab: { planar: false }, casulos: {}, vagas: {}, paredes: {}, visitadas: {}, t: 0, mortes: 0, quedas: 0, pegas: 0 };
+  }
+  function progLer() {
+    try { var s = localStorage.getItem(SALVO); if (s) { var p = JSON.parse(s); if (p && SALAS[p.sala]) return p; } } catch (e) {}
+    return null;
+  }
+  function progGravar() {
+    if (!prog) return;
+    prog.t = jogo ? jogo.t : prog.t;
+    try { localStorage.setItem(SALVO, JSON.stringify(prog)); } catch (e) {}
+  }
 
   function novoJogo() {
-    cor = { x: SALA.plats[0].x - 0.8, y: 0, vx: 0, vy: 0, chao: true, lado: 1, coyote: 0, buffer: 0,
+    cor = { x: 0, y: 0, vx: 0, vy: 0, chao: true, lado: 1, coyote: 0, buffer: 0,
       planando: false, tGolpe: 0, tDano: 0, tAgacha: 0, tAnda: 0, tParado: 0, invul: 0,
-      brasa: 1, calma: 1, vida: VIDA_MAX, cpX: SALA.plats[0].x - 0.8, cpY: 0, piadoCd: 0, tOlhar: 0,
-      tEsq: 0, esqCd: 0, esqAr: true };
-    larva = { x: SALA.larva.x, y: SALA.larva.y, lado: -1, vx: 0, est: 'patrulha', t: 0, vida: 4, tPasso: 0, alerta: 0, recarga: 0, flash: 0 };
+      brasa: 1, calma: 1, vida: VIDA_MAX, cpX: 0, cpY: 0, sx: 0, sy: 0, piadoCd: 0, tOlhar: 0,
+      tEsq: 0, esqCd: 0, esqAr: true, descer: 0 };
     coisa = { acordou: false, avisou: false, ativa: false, x: -40, vx: 0, est: 'espera', t: 0, q: 0, tq: 0, ti: 0, cd: 0, vSurto: 0, tPlante: 0 };
-    jogo = { t: 0, vagalumes: 0, quedas: 0, mortes: 0, pegas: 0, revela: 0, pegos: {}, toast: 0, hitstop: 0, shake: 0, corte: null };
+    jogo = { t: prog.t || 0, hitstop: 0, shake: 0, corte: null, toast: 0, trava: 0 };
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -124,6 +240,32 @@
   ══════════════════════════════════════════════════════════════ */
   var som = (function () {
     var ctx = null, mestre = null, mudo = false, drone = null, ronco = null, tBatida = 0;
+    // amostras do ElevenLabs (carregam depois do primeiro toque; até lá vale a síntese)
+    var buf = {}, pediuAmostras = false, arrasto = null, DRONE = 0.16;
+    var AMOSTRAS = ['amb-nave', 'arrasto', 'casulo', 'chiado', 'fungo', 'golpe', 'inspira', 'pegou', 'rugido'];
+    function carregarAmostras() {
+      if (pediuAmostras || !window.fetch) return;
+      pediuAmostras = true;
+      AMOSTRAS.forEach(function (n) {
+        fetch(A + 'sons/' + n + '-v1.mp3').then(function (r) { if (!r.ok) throw new Error(n); return r.arrayBuffer(); })
+          .then(function (ab) { return new Promise(function (ok, erro) { ctx.decodeAudioData(ab, ok, erro); }); })
+          .then(function (b) { buf[n] = b; if (n === 'amb-nave') ambiente(); })
+          .catch(function () {});
+      });
+    }
+    function ambiente() {
+      var s = ctx.createBufferSource(), g = ctx.createGain();
+      s.buffer = buf['amb-nave']; s.loop = true; g.gain.value = 0.55;
+      s.connect(g); g.connect(mestre); s.start();
+      DRONE = 0.07;   // com o ambiente gravado, o zumbido sintetizado fica de fundo
+    }
+    function amostra(n, vol, taxa) {
+      if (!ctx || !buf[n]) return false;
+      var s = ctx.createBufferSource(), g = ctx.createGain();
+      s.buffer = buf[n]; s.playbackRate.value = taxa || 1; g.gain.value = vol;
+      s.connect(g); g.connect(mestre); s.start();
+      return true;
+    }
     try { mudo = localStorage.getItem('angatuba_abduzida_mudo') === '1'; } catch (e) {}
     function liga() {
       if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -141,6 +283,7 @@
       lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
       lp.connect(g); g.connect(mestre);
       drone = g;
+      carregarAmostras();
     }
     function env(no, t0, a, d, pico) {
       no.gain.setValueAtTime(0.0001, t0);
@@ -177,27 +320,32 @@
       pulo: function () { ruido(0.18, 900, 0.18, 0.8); },
       plana: function () { ruido(0.35, 500, 0.08, 0.6); },
       pouso: function () { ton('sine', 120, 60, 0.12, 0.25); },
-      golpe: function () { ruido(0.16, 2200, 0.22, 0.9); ton('triangle', 520, 180, 0.15, 0.08); },
+      golpe: function () { if (!amostra('golpe', 0.45, 0.9 + Math.random() * 0.2)) { ruido(0.16, 2200, 0.22, 0.9); ton('triangle', 520, 180, 0.15, 0.08); } },
       acerto: function () { ton('square', 180, 70, 0.18, 0.12); ruido(0.2, 400, 0.25, 2); },
       dano: function () { ton('sawtooth', 300, 90, 0.35, 0.18); ruido(0.3, 300, 0.2, 1); },
       piado: function () {
         // piado com eco (o "sonar")
         [0, 0.22, 0.44, 0.66].forEach(function (a, i) { ton('sine', 1400, 820, 0.22, 0.22 / (i + 1), a); });
       },
-      fungo: function () { ton('sine', 440, 880, 0.4, 0.14); ton('sine', 660, 1320, 0.5, 0.08, 0.08); },
+      fungo: function () { if (!amostra('fungo', 0.5)) { ton('sine', 440, 880, 0.4, 0.14); ton('sine', 660, 1320, 0.5, 0.08, 0.08); } },
+      casulo: function () { if (!amostra('casulo', 0.7)) ruido(0.4, 500, 0.35, 0.8); ton('triangle', 900, 1500, 0.3, 0.08, 0.15); },
+      ninho: function () { [0, 0.15, 0.3].forEach(function (a, i) { ton('sine', 520 + i * 130, 780 + i * 130, 0.5, 0.1, a); }); },
+      pena: function () { [0, 0.12, 0.24, 0.36, 0.5].forEach(function (a, i) { ton('triangle', 700 + i * 180, 1100 + i * 220, 0.4, 0.1, a); }); },
+      parede: function () { ruido(0.8, 260, 0.3, 0.6); ton('sine', 90, 50, 0.7, 0.2); },
       vagalume: function () { ton('triangle', 1200, 1800, 0.12, 0.12); ton('triangle', 1600, 2400, 0.16, 0.1, 0.1); },
       queda: function () { ton('sine', 500, 60, 0.9, 0.2); },
       susto: function () { ton('sawtooth', 70, 40, 1.2, 0.3); ruido(0.9, 180, 0.35, 0.7); },
       larva: function () { ruido(0.25, 1600, 0.06, 6); },
       esquiva: function () { ruido(0.14, 1400, 0.16, 0.7); },
-      chiado: function () { ruido(0.5, 3200, 0.1, 4); ton('sawtooth', 900, 1500, 0.45, 0.04); },
+      chiado: function () { if (!amostra('chiado', 0.5, 0.95 + Math.random() * 0.15)) { ruido(0.5, 3200, 0.1, 4); ton('sawtooth', 900, 1500, 0.45, 0.04); } },
       rosnado: function () { ton('sawtooth', 55, 42, 1.6, 0.22); ruido(1.4, 140, 0.18, 0.6); },
       // mão grudando (tapa molhado); inspiração (o aviso) e a investida
       plante: function () { ruido(0.25, 300, 0.3, 1.2); ton('sine', 140, 60, 0.15, 0.15); },
-      inspira: function () { ruido(0.3, 1800, 0.16, 2); ton('sawtooth', 200, 700, 0.3, 0.07); },
+      inspira: function () { if (!amostra('inspira', 0.7)) { ruido(0.3, 1800, 0.16, 2); ton('sawtooth', 200, 700, 0.3, 0.07); } },
       investida: function () { ton('sawtooth', 140, 45, 0.6, 0.3); ruido(0.5, 400, 0.4, 0.7); ruido(0.3, 2400, 0.12, 2); },
-      pegou: function () { ton('sine', 90, 40, 0.5, 0.4); ruido(0.6, 300, 0.45, 0.8); ton('sawtooth', 160, 50, 0.9, 0.2, 0.1); },
+      pegou: function () { ton('sine', 90, 40, 0.5, 0.4); if (!amostra('pegou', 0.9)) { ruido(0.6, 300, 0.45, 0.8); ton('sawtooth', 160, 50, 0.9, 0.2, 0.1); } },
       rugido: function () {
+        if (amostra('rugido', 0.9)) return;
         ton('sawtooth', 110, 38, 1.8, 0.35); ton('square', 73, 30, 1.6, 0.15, 0.05);
         ruido(1.6, 260, 0.5, 0.5); ruido(1.2, 900, 0.18, 0.8);
       },
@@ -212,6 +360,13 @@
           o.connect(f); o2.connect(f); f.connect(ronco); ronco.connect(mestre); o.start(); o2.start();
         }
         ronco.gain.setTargetAtTime(p * 0.45, ctx.currentTime, 0.15);
+        // o arrastar gravado (loop) acompanha a proximidade
+        if (!arrasto && buf.arrasto && p > 0) {
+          var s = ctx.createBufferSource(); s.buffer = buf.arrasto; s.loop = true;
+          arrasto = ctx.createGain(); arrasto.gain.value = 0;
+          s.connect(arrasto); arrasto.connect(mestre); s.start();
+        }
+        if (arrasto) arrasto.gain.setTargetAtTime(p * 0.9, ctx.currentTime, 0.2);
       },
       // batimento: chamado todo quadro; acelera com o perigo
       quadro: function (dt, perigo) {
@@ -222,7 +377,7 @@
           var v = lerp(0.12, 0.32, perigo);
           ton('sine', 62, 38, 0.16, v); ton('sine', 58, 36, 0.14, v * 0.7, 0.2);
         }
-        if (drone) drone.gain.value = lerp(0.16, 0.26, perigo);
+        if (drone) drone.gain.value = lerp(DRONE, DRONE + 0.1, perigo);
       }
     };
   })();
@@ -245,7 +400,8 @@
             '<div class="ab-barra ab-b-brasa"><i></i><span><b></b></span></div>' +
             '<div class="ab-barra ab-b-calma"><i></i><span><b></b></span></div>' +
           '</div>' +
-          '<div class="ab-vaga">✦ <b>0</b></div>' +
+          '<div class="ab-vaga">✦ <b>0</b> &nbsp;◍ <b class="ab-n-cas">0</b></div>' +
+          '<div class="ab-sala-nome"></div>' +
           '<div class="ab-toast"></div>' +
         '</div>' +
         '<div class="ab-toque">' +
@@ -256,14 +412,17 @@
             '<button class="ab-tq ab-esquiva" aria-label="Esquiva">»</button>' +
             '<button class="ab-tq ab-pular" aria-label="Pular">⤒</button>' +
           '</div>' +
-          '<div class="ab-topo-btns"><button class="ab-tq ab-mini ab-reini" aria-label="Recomeçar">↺</button><button class="ab-tq ab-mini ab-som" aria-label="Som">🔊</button></div>' +
+          '<div class="ab-topo-btns"><button class="ab-tq ab-mini ab-mapa-btn" aria-label="Mapa">▦</button><button class="ab-tq ab-mini ab-som" aria-label="Som">🔊</button></div>' +
         '</div>' +
+        '<div class="ab-fade"></div>' +
+        '<div class="ab-tela ab-mapa" style="display:none"><canvas class="ab-mapa-cv"></canvas><p class="ab-mapa-leg">◉ você · ⌂ ninho · toque para voltar</p></div>' +
         '<div class="ab-tela ab-titulo">' +
-          '<h1>ABDUZIDA</h1><p class="ab-sub">sala de teste · F0</p>' +
-          '<p class="ab-dica">Arraste o dedo na esquerda para andar · ⤒ pular (segure no ar para planar) · » esquiva<br>✸ golpe de brasa · no ar, puxe para baixo + ✸ = golpe para baixo (quica no inimigo)<br>para baixo + ⤒ desce da plataforma · ◎ piado revela o que está escondido</p>' +
-          '<button class="ab-btn ab-comecar">Começar</button>' +
+          '<h1>ABDUZIDA</h1><p class="ab-sub">o Porão de Amostras · F1</p>' +
+          '<p class="ab-dica">Arraste o dedo na esquerda para andar · ⤒ pular · » esquiva · ✸ golpe de brasa<br>no ar, puxe para baixo + ✸ = golpe para baixo (quica no inimigo) · para baixo + ⤒ desce da plataforma<br>◎ piado: o eco revela o que está escondido · ▦ mapa · o Ninho guarda o jogo</p>' +
+          '<button class="ab-btn ab-continuar" style="display:none">Continuar</button> ' +
+          '<button class="ab-btn ab-comecar">Novo jogo</button>' +
         '</div>' +
-        '<div class="ab-tela ab-fim" style="display:none"><h1>Você atravessou a sala</h1><p class="ab-res"></p><button class="ab-btn ab-denovo">Jogar de novo</button></div>' +
+        '<div class="ab-tela ab-fim" style="display:none"><h1>Você escapou do Porão!</h1><p class="ab-res"></p><button class="ab-btn ab-denovo">Jogar de novo</button></div>' +
         '<div class="ab-carregando">Abrindo a nave…</div>' +
       '</div>';
     var q = function (s) { return root.querySelector(s); };
@@ -271,7 +430,7 @@
       root: root, palco: q('.ab-palco'), canvas: q('.ab-canvas'), carregando: q('.ab-carregando'),
       titulo: q('.ab-titulo'), fim: q('.ab-fim'), res: q('.ab-res'), toast: q('.ab-toast'),
       brasa: q('.ab-b-brasa b'), calma: q('.ab-b-calma b'), barraBrasa: q('.ab-b-brasa'), barraCalma: q('.ab-b-calma'),
-      vaga: q('.ab-vaga b'), hud: q('.ab-hud'), penas: root.querySelectorAll('.ab-penas i'), caca: q('.ab-caca-fx'), esquiva: q('.ab-esquiva'), fx: q('.ab-calma-fx'), glifos: q('.ab-glifos'), toque: q('.ab-toque'),
+      vaga: q('.ab-vaga b'), nCas: q('.ab-n-cas'), salaNome: q('.ab-sala-nome'), fade: q('.ab-fade'), mapa: q('.ab-mapa'), mapaCv: q('.ab-mapa-cv'), continuar: q('.ab-continuar'), hud: q('.ab-hud'), penas: root.querySelectorAll('.ab-penas i'), caca: q('.ab-caca-fx'), esquiva: q('.ab-esquiva'), fx: q('.ab-calma-fx'), glifos: q('.ab-glifos'), toque: q('.ab-toque'),
       pular: q('.ab-pular'), golpe: q('.ab-golpe'), piado: q('.ab-piado'), zona: q('.ab-zona'), stick: q('.ab-stick'), knob: q('.ab-knob'), somBtn: q('.ab-som')
     };
     // joystick flutuante: encostou na metade esquerda, a base nasce ali e o
@@ -324,9 +483,11 @@
       });
     }
     botao(el.pular, 'pulo'); botao(el.golpe, 'golpe'); botao(el.piado, 'piado'); botao(el.esquiva, 'esquiva');
-    q('.ab-comecar').addEventListener('click', comecar);
-    q('.ab-denovo').addEventListener('click', comecar);
-    q('.ab-reini').addEventListener('click', function () { if (estado === 'jogando') comecar(); });
+    q('.ab-comecar').addEventListener('click', function () { comecar(true); });
+    q('.ab-continuar').addEventListener('click', function () { comecar(false); });
+    q('.ab-denovo').addEventListener('click', function () { comecar(true); });
+    q('.ab-mapa-btn').addEventListener('click', function () { abrirMapa(estado === 'jogando'); });
+    el.mapa.addEventListener('click', function () { abrirMapa(false); });
     el.somBtn.textContent = som.mudo() ? '🔇' : '🔊';
     el.somBtn.addEventListener('click', function () { el.somBtn.textContent = som.alternar() ? '🔇' : '🔊'; });
     root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -334,13 +495,14 @@
     return true;
   }
 
-  var TECLAS = { ArrowLeft: 'esq', KeyA: 'esq', ArrowRight: 'dir', KeyD: 'dir', Space: 'pulo', ArrowUp: 'pulo', KeyW: 'pulo', KeyJ: 'golpe', KeyX: 'golpe', KeyK: 'piado', KeyC: 'piado', KeyL: 'esquiva', ShiftLeft: 'esquiva', KeyZ: 'esquiva', ArrowDown: 'baixo', KeyS: 'baixo' };
+  var TECLAS = { KeyM: 'mapa', ArrowLeft: 'esq', KeyA: 'esq', ArrowRight: 'dir', KeyD: 'dir', Space: 'pulo', ArrowUp: 'pulo', KeyW: 'pulo', KeyJ: 'golpe', KeyX: 'golpe', KeyK: 'piado', KeyC: 'piado', KeyL: 'esquiva', ShiftLeft: 'esquiva', KeyZ: 'esquiva', ArrowDown: 'baixo', KeyS: 'baixo' };
   function aoTecla(e) {
     var k = TECLAS[e.code]; if (!k) return;
     e.preventDefault(); som.liga();
     if (k === 'pulo' && !ent.pulo) ent.puloBorda = true;
     ent[k] = true;
-    if (G && estado !== 'jogando' && k === 'pulo') comecar();
+    if (G && estado === 'titulo' && k === 'pulo') comecar(!progLer());
+    if (estado === 'jogando' && e.code === 'KeyM') abrirMapa(true);
   }
   function aoSoltar(e) { var k = TECLAS[e.code]; if (k) ent[k] = false; }
   function soltarTudo() { ent.esq = ent.dir = ent.pulo = ent.golpe = ent.piado = ent.esquiva = ent.baixo = false; ent.eixoX = 0; }
@@ -384,7 +546,7 @@
   }
   function carregarAssets(prog) {
     if (carregandoAst) return carregandoAst;
-    var nomes = ['coruja', 'fundo', 'meio', 'frente', 'coisaarrasta', 'coisaespera', 'coisainvestida', 'larva1', 'larva2', 'larva3', 'plat1', 'plat2', 'plat3', 'plat4', 'plat5', 'plat6'];
+    var nomes = ['coruja', 'fundo', 'meio', 'frente', 'coisaarrasta', 'coisaespera', 'coisainvestida', 'larva1', 'larva2', 'larva3', 'parede', 'chao', 'teto', 'borda', 'casulo', 'casulovazio', 'ninho', 'pena'];
     var out = {}, feitos = 0;
     // a grade de ocupação dos quadros da Coisa (para a agarrada)
     var grade = fetch(A + 'coisa-grade-v1.json').then(function (r) { if (!r.ok) throw new Error('grade'); return r.json(); })
@@ -500,12 +662,26 @@
     return new T.Mesh(geo, mat);
   }
 
+  // espinhos de osso (por código): uma fileira de dentes claros, repete a cada metro
+  function texEspinho() {
+    var c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    var x = c.getContext('2d');
+    [[8, 40, 70], [40, 78, 110], [80, 120, 60]].forEach(function (d) {
+      var g = x.createLinearGradient(0, 128, 0, 128 - d[2]);
+      g.addColorStop(0, '#3a1e22'); g.addColorStop(0.55, '#b9ab92'); g.addColorStop(1, '#efe6d2');
+      x.fillStyle = g;
+      x.beginPath(); x.moveTo(d[0], 128); x.quadraticCurveTo((d[0] + d[1]) / 2 + 6, 128 - d[2] * 0.5, (d[0] + d[1]) / 2 + 10, 128 - d[2]);
+      x.quadraticCurveTo((d[0] + d[1]) / 2 - 2, 128 - d[2] * 0.45, d[1], 128); x.fill();
+    });
+    var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; return t;
+  }
+  function repetir(t) { t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
+
   function montarCena() {
     var cena = new T.Scene();
-    var FUNDO = new T.Color(0x04080a);
-    cena.background = FUNDO;
+    cena.background = new T.Color(0x04080a);
     cena.fog = new T.FogExp2(0x0a171b, 0.032);
-    var cam = new T.PerspectiveCamera(40, 16 / 9, 0.5, 80);
+    var cam = new T.PerspectiveCamera(FOV, 16 / 9, 0.5, 80);
     cam.position.set(0, 2.2, CAM_Z);
     var renderer = new T.WebGLRenderer({ canvas: el.canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
@@ -523,59 +699,36 @@
 
     var tex = {};
     Object.keys(AST).forEach(function (k) { tex[k] = textura(AST[k]); });
+    ['parede', 'chao', 'teto', 'borda'].forEach(function (k) { repetir(tex[k]); });
 
-    // fundo distante (z −12): dois painéis espelhados, sem luz (brilho próprio baixo)
-    var fundoMat = new T.MeshBasicMaterial({ map: tex.fundo, color: 0xb4c6ca });
-    var fH = 19, fW = fH * AST.fundo.width / AST.fundo.height;
-    for (var i = 0; i < Math.ceil((SALA.larg + 12) / fW) + 1; i++) {
-      var f = plano(fW, fH, fundoMat);
-      f.position.set(-6 + i * fW, 3.4, -12);
-      if (i % 2) f.scale.x = -1;
-      cena.add(f);
+    // materiais compartilhados por todas as salas
+    function lambert(map, cor, emis, extra) {
+      var o = { map: map, color: cor, emissive: emis, emissiveMap: map };
+      if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; });
+      return new T.MeshLambertMaterial(o);
     }
-    // meio (z −4): painéis orgânicos com bordas esfumadas
-    var meioMat = new T.MeshLambertMaterial({ map: tex.meio, transparent: true, alphaTest: 0.02, depthWrite: false, emissive: 0x3d5256, emissiveMap: tex.meio });
-    var mH = 9.5, mW = mH * AST.meio.width / AST.meio.height;
-    for (i = 0; i < Math.ceil((SALA.larg + 10) / (mW * 0.82)) + 1; i++) {
-      var m = plano(mW, mH, meioMat);
-      m.position.set(-3 + i * mW * 0.82, 2.6 + (i % 2 ? 0.7 : -0.2), -4);
-      if (i % 2) m.scale.x = -1;
-      m.renderOrder = -1;
-      cena.add(m);
-    }
-
-    // plataformas (z 0)
-    var plats = [];
-    SALA.plats.forEach(function (d) {
-      var info = PLAT[d.s], w = d.l, h = w * info.h / info.w, ft = info.topo / info.h;
-      var mat = new T.MeshLambertMaterial({ map: tex['plat' + d.s], transparent: true, alphaTest: 0.35, emissive: 0x27373a, emissiveMap: tex['plat' + d.s] });
-      if (d.oculta) { mat = mat.clone(); mat.alphaTest = 0; mat.opacity = 0; mat.depthWrite = false; mat.emissive = new T.Color(0x2b5a6a); }
-      var me = plano(w, h, mat);
-      me.position.set(d.x, d.y + ft * h - h / 2, d.oculta ? -0.05 : 0);
-      cena.add(me);
-      plats.push({ d: d, x0: d.x - w * 0.38, x1: d.x + w * 0.38, y: d.y, mesh: me, mat: mat });
-    });
-
-    // fungos luminosos (pontos de luz / checkpoint)
-    var tFungo = texFungo(), tBrilhoVerde = texBrilho(90, 240, 200);
-    var fungos = SALA.fungos.map(function (f) {
-      var me = plano(0.9, 0.9, new T.MeshBasicMaterial({ map: tFungo, transparent: true, depthWrite: false }), 0, 0.42);
-      me.position.set(f.x, f.y - 0.06, 0.05);
-      cena.add(me);
-      var gl = new T.Sprite(new T.SpriteMaterial({ map: tBrilhoVerde, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55, fog: false }));
-      gl.scale.set(2.4, 2.4, 1); gl.position.set(f.x, f.y + 0.45, 0.1);
-      cena.add(gl);
-      return { x: f.x, y: f.y, mesh: me, brilho: gl };
-    });
-
-    // vagalumes (coletáveis)
-    var tBrilhoAmar = texBrilho(255, 236, 140);
-    var vagas = SALA.vagalumes.map(function (v, k) {
-      var s = new T.Sprite(new T.SpriteMaterial({ map: tBrilhoAmar, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
-      s.scale.set(0.7, 0.7, 1); s.position.set(v.x, v.y, 0.2);
-      cena.add(s);
-      return { x: v.x, y: v.y, s: s, id: k };
-    });
+    var tFungo = texFungo();
+    var mats = {
+      fundo: new T.MeshBasicMaterial({ map: tex.fundo, color: 0xb4c6ca }),
+      meio: lambert(tex.meio, 0xffffff, 0x3d5256, { transparent: true, alphaTest: 0.02, depthWrite: false }),
+      parede: lambert(tex.parede, 0xa8b0b0, 0x1d2a2c),
+      lado: lambert(tex.parede, 0x6d7576, 0x0e1517),
+      chao: lambert(tex.chao, 0xd8d0cc, 0x27373a, { transparent: true, alphaTest: 0.3 }),
+      teto: lambert(tex.teto, 0xb8b0ae, 0x1f2c2e, { transparent: true, alphaTest: 0.3 }),
+      borda: lambert(tex.borda, 0xd8d0cc, 0x27373a, { transparent: true, alphaTest: 0.3 }),
+      espinho: lambert(texEspinho(), 0xffffff, 0x3a1414, { transparent: true, alphaTest: 0.3 }),
+      fungo: new T.MeshBasicMaterial({ map: tFungo, transparent: true, depthWrite: false }),
+      ninho: lambert(tex.ninho, 0xffffff, 0x4a3a2a, { transparent: true, alphaTest: 0.3 }),
+      casulo: lambert(tex.casulo, 0xd8ccd0, 0x3a2a34, { transparent: true, alphaTest: 0.3 }),
+      vazio: lambert(tex.casulovazio, 0xc8bcc0, 0x2a1e24, { transparent: true, alphaTest: 0.3 }),
+      enfeite: lambert(tex.casulovazio, 0x6a6266, 0x140c10, { transparent: true, alphaTest: 0.3 }),
+      pena: new T.MeshBasicMaterial({ map: tex.pena, transparent: true, depthWrite: false, fog: false }),
+      vapor: null
+    };
+    var brilhos = {
+      verde: texBrilho(90, 240, 200), amarelo: texBrilho(255, 236, 140), brasa: texBrilho(255, 150, 60),
+      frio: texBrilho(170, 220, 255), quente: texBrilho(255, 190, 110)
+    };
 
     // coruja: um plano só, a pose troca pelo offset da textura
     var tCor = tex.coruja;
@@ -584,23 +737,16 @@
     var corMat = new T.MeshBasicMaterial({ map: tCor, transparent: true, alphaTest: 0.3, color: 0xe6dcd2 });
     var corMesh = plano(CEL, CEL, corMat, 0, CEL / 2 - 0.03);
     corMesh.position.z = 0.3;
+    corMesh.renderOrder = 4;
     cena.add(corMesh);
-    var tBrilhoBrasa = texBrilho(255, 150, 60);
-    var brasa = new T.Sprite(new T.SpriteMaterial({ map: tBrilhoBrasa, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+    var brasa = new T.Sprite(new T.SpriteMaterial({ map: brilhos.brasa, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
     brasa.scale.set(1.1, 1.1, 1);
     cena.add(brasa);
 
-    // larva-lume
+    // larva-lume (materiais; as larvas nascem em cada sala)
     var larvaMats = [1, 2, 3].map(function (n) {
       return new T.MeshLambertMaterial({ map: tex['larva' + n], color: 0xa89aa8, transparent: true, alphaTest: 0.3, emissive: 0x3a3040, emissiveMap: tex['larva' + n] });
     });
-    var lW = 1.9;
-    var larvaMesh = plano(lW, lW * AST.larva1.height / AST.larva1.width, larvaMats[0], 0, lW * AST.larva1.height / AST.larva1.width / 2 - 0.05);
-    larvaMesh.position.z = 0.15;
-    cena.add(larvaMesh);
-    var isca = new T.Sprite(new T.SpriteMaterial({ map: tBrilhoAmar, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false, color: 0xd8ffb0 }));
-    isca.scale.set(0.9, 0.9, 1);
-    cena.add(isca);
 
     // corte do golpe (meia-lua de brasa)
     var corte = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: texCorte(), transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
@@ -611,7 +757,7 @@
       var fm = plano(CEL, CEL, new T.MeshBasicMaterial({ map: tCor, transparent: true, depthWrite: false, color: 0xff9a50, blending: T.AdditiveBlending, fog: false }), 0, CEL / 2 - 0.03);
       fm.visible = false; cena.add(fm); return fm;
     });
-    // a Coisa (corpo + braço + mão)
+    // a Coisa
     var coisaG = montarCoisa(tex);
     coisaG.partes.forEach(function (p) { p.visible = false; cena.add(p); });
 
@@ -620,72 +766,391 @@
     anel.position.z = 0.5;
     cena.add(anel);
 
-    // saída: uma fresta de luz fria no fim da sala
-    var saida = new T.Sprite(new T.SpriteMaterial({ map: texBrilho(170, 220, 255), blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: 0.7 }));
-    saida.scale.set(2.6, 6.5, 1); saida.position.set(SALA.saida + 1.1, 2.6, -0.3);
-    cena.add(saida);
-
     // frente (z +4): silhuetas de tentáculos, segue a câmera na vertical
     var frenteMat = new T.MeshBasicMaterial({ map: tex.frente, transparent: true, depthWrite: false, fog: false, color: 0x8fa3a8 });
     var frente = new T.Group();
-    var frH = 4.8, frW = frH * AST.frente.width / AST.frente.height;
-    for (i = 0; i < Math.ceil((SALA.larg + 8) / (frW * 0.98)) + 1; i++) {
-      var fr = plano(frW, frH, frenteMat);
-      fr.position.set(-2 + i * frW * 0.98, 0, 0);
-      if (i % 2) fr.scale.x = -1;
-      fr.renderOrder = 10;
-      frente.add(fr);
-    }
     frente.position.z = 4;
     cena.add(frente);
 
-    G = { cena: cena, cam: cam, renderer: renderer, luz: luz, hemi: hemi, plats: plats, fungos: fungos, vagas: vagas,
-      corMesh: corMesh, tCor: tCor, brasa: brasa, larvaMesh: larvaMesh, larvaMats: larvaMats, isca: isca, anel: anel,
-      frente: frente, frW: frW, saida: saida, camX: 0, camY: 2.2, camZ: CAM_Z, tAnel: 9,
+    G = { cena: cena, cam: cam, renderer: renderer, luz: luz, hemi: hemi, mats: mats, brilhos: brilhos,
+      corMesh: corMesh, tCor: tCor, brasa: brasa, larvaMats: larvaMats, anel: anel,
+      frente: frente, frenteMat: frenteMat, camX: 0, camY: 2.2, camZ: CAM_Z, tAnel: 9, grupo: null,
       luzCoisa: luzCoisa, corte: corte, fantasmas: fantasmas, rastro: [], coisa: coisaG.corpo, coisaMats: coisaG.mats, coisaPartes: coisaG.partes, gotas: coisaG.gotas, tGota: 0 };
+  }
+
+  /* ══════════════════════════════════════════════════════════════
+     SALAS: grade, colisão e montagem
+  ══════════════════════════════════════════════════════════════ */
+  // códigos da grade: 0 vazio · 1 sólido · 2 plataforma · 3 espinho · 4 parede falsa
+  function cel(cx, cy) {
+    if (cx < 0 || cy < 0 || cx >= sala.W || cy >= sala.H) return 0;
+    return sala.grade[(sala.H - 1 - cy) * sala.W + cx];
+  }
+  function bloqueia(v) { return v === 1 || v === 3 || v === 4; }
+  function livre(x, y) {
+    var c0 = Math.floor(x - MEIA_L + 0.001), c1 = Math.floor(x + MEIA_L - 0.001);
+    var y0 = Math.floor(y + 0.001), y1 = Math.floor(y + ALT - 0.001);
+    for (var cy = y0; cy <= y1; cy++) for (var cx = c0; cx <= c1; cx++) if (bloqueia(cel(cx, cy))) return false;
+    return true;
+  }
+  // primeiro chão (sólido ou plataforma) abaixo do ponto: devolve a altura do topo
+  function chaoAbaixo(x, y) {
+    var cx = Math.floor(x);
+    for (var cy = Math.floor(y); cy >= 0; cy--) { var v = cel(cx, cy); if (v === 1 || v === 2 || v === 3) return cy + 1; }
+    return 0;
+  }
+  // coruja presa dentro de parede (depois de trocar de sala): procura o vão livre mais perto
+  function desencalhar(c) {
+    if (livre(c.x, c.y)) return;
+    for (var d = 0.25; d < 4; d += 0.25) {
+      if (livre(c.x, c.y + d)) { c.y += d; return; }
+      if (livre(c.x, c.y - d)) { c.y -= d; return; }
+      if (livre(c.x + d, c.y)) { c.x += d; return; }
+      if (livre(c.x - d, c.y)) { c.x -= d; return; }
+    }
+  }
+
+  // retângulos que cobrem as células com o código pedido (fusão gulosa)
+  function retangulos(teste) {
+    var W = sala.W, H = sala.H, usado = new Uint8Array(W * H), out = [];
+    for (var r = 0; r < H; r++) for (var c = 0; c < W; c++) {
+      var i = r * W + c;
+      if (usado[i] || !teste(sala.grade[i])) continue;
+      var c1 = c;
+      while (c1 + 1 < W && !usado[r * W + c1 + 1] && teste(sala.grade[r * W + c1 + 1])) c1++;
+      var r1 = r, ok = true;
+      while (ok && r1 + 1 < H) {
+        for (var k = c; k <= c1; k++) if (usado[(r1 + 1) * W + k] || !teste(sala.grade[(r1 + 1) * W + k])) { ok = false; break; }
+        if (ok) r1++;
+      }
+      for (var rr = r; rr <= r1; rr++) for (var kk = c; kk <= c1; kk++) usado[rr * W + kk] = 1;
+      out.push({ c0: c, r0: r, c1: c1, r1: r1 });
+    }
+    return out;
+  }
+  // geometria montada à mão: uma lista de quadriláteros vira um BufferGeometry
+  function Malha() { this.p = []; this.n = []; this.u = []; }
+  Malha.prototype.quad = function (a, b, c, d, n, ua, ub, uc, ud) {
+    // a b c d em sentido anti-horário visto de quem olha a face
+    var P = this.p, N = this.n, U = this.u;
+    [a, b, c, a, c, d].forEach(function (v) { P.push(v[0], v[1], v[2]); N.push(n[0], n[1], n[2]); });
+    [ua, ub, uc, ua, uc, ud].forEach(function (v) { U.push(v[0], v[1]); });
+  };
+  Malha.prototype.mesh = function (mat) {
+    if (!this.p.length) return null;
+    var g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2));
+    return new T.Mesh(g, mat);
+  };
+  // faixa horizontal (chão, teto, borda): de x0 a x1, entre yb e yt, textura repetindo a cada rep m
+  function faixa(m, x0, x1, yb, yt, z, rep) {
+    m.quad([x0, yb, z], [x1, yb, z], [x1, yt, z], [x0, yt, z], [0, 0, 1], [x0 / rep, 0], [x1 / rep, 0], [x1 / rep, 1], [x0 / rep, 1]);
+  }
+
+  var PROF = 2.6;  // profundidade das paredes (para trás do plano do jogo)
+
+  function montarSala(id) {
+    if (G.grupo) {
+      G.cena.remove(G.grupo);
+      G.grupo.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
+    }
+    var S = SALAS[id], m = S.mapa, H = m.length, W = m[0].length, gr = new T.Group(), M = G.mats;
+    G.grupo = gr; G.cena.add(gr);
+    sala = { id: id, S: S, H: H, W: W, grade: new Uint8Array(W * H), larvas: [], fungos: [], vagas: [], casulos: [], ninho: null, pena: null,
+      saidas: [], falsas: [], matFalsa: null, aberta: !!prog.paredes[id], inicio: null, caca: null, noNinho: false };
+    var cods = { '#': 1, '=': 2, '^': 3, 'P': 4 }, r, c, ch;
+    for (r = 0; r < H; r++) for (c = 0; c < W; c++) {
+      ch = m[r][c];
+      var v = cods[ch] || 0;
+      if (v === 4) { sala.falsas.push({ c: c, r: r }); if (sala.aberta) v = 0; }
+      sala.grade[r * W + c] = v;
+    }
+    function yDe(rr) { return H - 1 - rr; }
+    function chaoReal(v) { return v === 1 || v === 3; }
+
+    // ── paredes: frente (retângulos) + lados com profundidade
+    var frenteM = new Malha(), ladoM = new Malha(), Z = 0, Zt = -PROF, R = 4;
+    retangulos(function (v) { return v === 1 || v === 3; }).forEach(function (q) {
+      var x0 = q.c0, x1 = q.c1 + 1, y0 = yDe(q.r1), y1 = yDe(q.r0) + 1;
+      frenteM.quad([x0, y0, Z], [x1, y0, Z], [x1, y1, Z], [x0, y1, Z], [0, 0, 1], [x0 / R, y0 / R], [x1 / R, y0 / R], [x1 / R, y1 / R], [x0 / R, y1 / R]);
+    });
+    function solidoRC(rr, cc) {
+      if (cc < 0 || rr < 0 || cc >= W || rr >= H) return true;
+      var v = sala.grade[rr * W + cc]; return v === 1 || v === 3;
+    }
+    for (r = 0; r < H; r++) for (c = 0; c < W; c++) {
+      if (!solidoRC(r, c)) continue;
+      var x0 = c, x1 = c + 1, y0 = yDe(r), y1 = y0 + 1, d = Zt / R;
+      if (!solidoRC(r - 1, c)) ladoM.quad([x0, y1, Z], [x1, y1, Z], [x1, y1, Zt], [x0, y1, Zt], [0, 1, 0], [x0 / R, 0], [x1 / R, 0], [x1 / R, d], [x0 / R, d]);
+      if (!solidoRC(r + 1, c)) ladoM.quad([x0, y0, Zt], [x1, y0, Zt], [x1, y0, Z], [x0, y0, Z], [0, -1, 0], [x0 / R, d], [x1 / R, d], [x1 / R, 0], [x0 / R, 0]);
+      if (!solidoRC(r, c - 1)) ladoM.quad([x0, y0, Zt], [x0, y0, Z], [x0, y1, Z], [x0, y1, Zt], [-1, 0, 0], [d, y0 / R], [0, y0 / R], [0, y1 / R], [d, y1 / R]);
+      if (!solidoRC(r, c + 1)) ladoM.quad([x1, y0, Z], [x1, y0, Zt], [x1, y1, Zt], [x1, y1, Z], [1, 0, 0], [0, y0 / R], [d, y0 / R], [d, y1 / R], [0, y1 / R]);
+    }
+    // ── faixas: chão (topo de sólido com vazio em cima), teto (fundo de sólido com vazio embaixo), bordas das plataformas
+    var chaoM = new Malha(), tetoM = new Malha(), bordaM = new Malha(), espM = new Malha();
+    function corridas(teste, faz) {
+      for (var rr = 0; rr < H; rr++) {
+        var ini = -1;
+        for (var cc = 0; cc <= W; cc++) {
+          var ok = cc < W && teste(rr, cc);
+          if (ok && ini < 0) ini = cc;
+          if (!ok && ini >= 0) { faz(rr, ini, cc); ini = -1; }
+        }
+      }
+    }
+    var hC = 0.85, hT = 0.72, hB = 0.6;
+    corridas(function (rr, cc) { return sala.grade[rr * W + cc] === 1 && rr > 0 && !chaoReal(sala.grade[(rr - 1) * W + cc]); },
+      function (rr, a, b) { var top = yDe(rr) + 1, yt = top + 0.12 * hC; faixa(chaoM, a - 0.05, b + 0.05, yt - hC, yt, 0.03, 4); });
+    corridas(function (rr, cc) { return chaoReal(sala.grade[rr * W + cc]) && rr < H - 1 && !chaoReal(sala.grade[(rr + 1) * W + cc]); },
+      function (rr, a, b) { var bot = yDe(rr), yt = bot + 0.7 * hT; faixa(tetoM, a - 0.05, b + 0.05, yt - hT, yt, 0.02, 5); });
+    corridas(function (rr, cc) { return sala.grade[rr * W + cc] === 2; },
+      function (rr, a, b) { var top = yDe(rr) + 1, yt = top + 0.13 * hB; faixa(bordaM, a - 0.15, b + 0.15, yt - hB, yt, 0.05, 3); });
+    corridas(function (rr, cc) { return sala.grade[rr * W + cc] === 3; },
+      function (rr, a, b) { var top = yDe(rr) + 1; faixa(espM, a, b, top - 0.3, top + 0.55, 0.06, 1); });
+    [[frenteM, M.parede], [ladoM, M.lado], [chaoM, M.chao], [tetoM, M.teto], [bordaM, M.borda], [espM, M.espinho]].forEach(function (p) {
+      var me = p[0].mesh(p[1]); if (me) gr.add(me);
+    });
+    // ── parede falsa: só a frente, um material próprio para sumir
+    if (sala.falsas.length) {
+      sala.matFalsa = M.parede.clone();
+      sala.matFalsa.transparent = true; sala.matFalsa.color = new T.Color(0xb6bcb6);
+      sala.matFalsa.opacity = sala.aberta ? 0 : 1;
+      var fm = new Malha();
+      sala.falsas.forEach(function (f) {
+        var x0 = f.c, x1 = f.c + 1, y0 = yDe(f.r), y1 = y0 + 1;
+        fm.quad([x0, y0, 0.01], [x1, y0, 0.01], [x1, y1, 0.01], [x0, y1, 0.01], [0, 0, 1], [x0 / R, y0 / R], [x1 / R, y0 / R], [x1 / R, y1 / R], [x0 / R, y1 / R]);
+      });
+      sala.meshFalsa = fm.mesh(sala.matFalsa);
+      sala.meshFalsa.visible = !sala.aberta;
+      gr.add(sala.meshFalsa);
+    }
+
+    // ── fundo (z −12) e meio (z −4): painéis cobrindo a sala com folga
+    var fH = 19, fW = fH * AST.fundo.width / AST.fundo.height, i, j, k = 0;
+    for (j = -1; j * fH < H + 8; j++) for (i = 0; i * fW < W + 22; i++) {
+      var f = plano(fW, fH, M.fundo);
+      f.position.set(-11 + i * fW, 3.4 + j * fH, -12);
+      if ((i + j) % 2) f.scale.x = -1;
+      gr.add(f);
+    }
+    var mH = 9.5, mW = mH * AST.meio.width / AST.meio.height;
+    for (j = 0; j * mH * 0.8 < H + 4; j++) for (i = 0; i * mW * 0.82 < W + 12; i++) {
+      var me = plano(mW, mH, M.meio);
+      me.position.set(-5 + i * mW * 0.82, 2.4 + j * mH * 0.8 + (i % 2 ? 0.7 : -0.2), -4);
+      if ((i + j + k) % 2) me.scale.x = -1;
+      me.renderOrder = -1;
+      gr.add(me);
+    }
+
+    // ── coisas da sala (pelos caracteres do mapa)
+    for (r = 0; r < H; r++) for (c = 0; c < W; c++) {
+      ch = m[r][c];
+      var ex = c + 0.5, ey = yDe(r), uid = id + ':' + c + ':' + r, chao;
+      if (ch === 'o') sala.inicio = { x: ex, y: chaoAbaixo(ex, ey + 0.5) };
+      else if (ch === 'F') {
+        chao = chaoAbaixo(ex, ey + 0.5);
+        var fu = plano(0.9, 0.9, M.fungo, 0, 0.42); fu.position.set(ex, chao - 0.06, 0.05); gr.add(fu);
+        var gl = brilho(G.brilhos.verde, 2.4, 0.55); gl.position.set(ex, chao + 0.45, 0.1); gr.add(gl);
+        sala.fungos.push({ x: ex, y: chao, brilho: gl });
+      } else if (ch === 'V') {
+        if (prog.vagas[uid]) continue;
+        var vs = brilho(G.brilhos.amarelo, 0.7, 1); vs.position.set(ex, ey + 0.5, 0.2); gr.add(vs);
+        sala.vagas.push({ x: ex, y: ey + 0.5, s: vs, id: uid });
+      } else if (ch === 'N') {
+        chao = chaoAbaixo(ex, ey + 0.5);
+        var nw = 2.0, nh = nw * AST.ninho.height / AST.ninho.width;
+        var ni = plano(nw, nh, M.ninho, 0, nh / 2 - 0.12); ni.position.set(ex, chao, 0.1); gr.add(ni);
+        var ng = brilho(G.brilhos.quente, 3.2, 0.5); ng.position.set(ex, chao + 0.5, 0.2); gr.add(ng);
+        sala.ninho = { x: ex, y: chao, brilho: ng };
+      } else if (ch === 'C' || ch === 'c') {
+        chao = chaoAbaixo(ex, ey + 0.5);
+        var enf = ch === 'c', aberto = enf || !!prog.casulos[uid];
+        var img = aberto ? AST.casulovazio : AST.casulo, ch2 = enf ? 1.3 : 1.7, cw = ch2 * img.width / img.height;
+        var mat = enf ? M.enfeite : (aberto ? M.vazio : M.casulo.clone());
+        var cm = plano(cw, ch2, mat, 0, ch2 / 2 - 0.08); cm.position.set(ex, chao, enf ? -0.7 : 0.12); gr.add(cm);
+        if (!enf) sala.casulos.push({ x: ex, y: chao, id: uid, vida: 3, aberto: aberto, mesh: cm, flash: 0, treme: 0 });
+      } else if (ch === 'E') {
+        if (prog.hab.planar) continue;
+        var pw = 0.7, ph = pw * AST.pena.height / AST.pena.width;
+        var pe = plano(pw, ph, M.pena); pe.position.set(ex, ey + 0.8, 0.25); gr.add(pe);
+        var pg = brilho(G.brilhos.quente, 2.2, 0.7); pg.position.set(ex, ey + 0.8, 0.2); gr.add(pg);
+        sala.pena = { x: ex, y: ey + 0.8, mesh: pe, brilho: pg };
+      } else if (ch === 'L') {
+        chao = chaoAbaixo(ex, ey + 0.5);
+        // patrulha: até a parede ou até acabar o chão
+        var cy = chao - 1, a = c, b = c;
+        while (a > 0 && !bloqueia(cel(a - 1, chao)) && cel(a - 1, cy) !== 0) a--;
+        while (b < W - 1 && !bloqueia(cel(b + 1, chao)) && cel(b + 1, cy) !== 0) b++;
+        var lW = 1.9, lH = lW * AST.larva1.height / AST.larva1.width;
+        var lm = plano(lW, lH, G.larvaMats[0], 0, lH / 2 - 0.05); lm.position.set(ex, chao, 0.15); gr.add(lm);
+        var isca = brilho(G.brilhos.amarelo, 0.9, 1); isca.material.color = new T.Color(0xd8ffb0); gr.add(isca);
+        sala.larvas.push({ x: ex, y: chao, min: a + 0.75, max: b + 0.25, lado: -1, vx: 0, est: 'patrulha', t: 0, vida: 4, tPasso: Math.random() * 3,
+          alerta: 0, recarga: 0, flash: 0, mesh: lm, isca: isca, mat: null });
+      }
+    }
+    // ── aberturas: luz fria (a saída final é mais forte)
+    [['e', 0], ['d', W - 1]].forEach(function (lado) {
+      var ini = -1;
+      for (var rr = 0; rr <= H; rr++) {
+        var ab = rr < H && m[rr][lado[1]] !== '#' && m[rr][lado[1]] !== 'P';
+        if (ab && ini < 0) ini = rr;
+        if (!ab && ini >= 0) {
+          var yb = yDe(rr - 1), yt = yDe(ini) + 1, fimJogo = lado[0] === 'd' && S.saidas.d0 && S.saidas.d0[0] === 'fim';
+          var s = brilho(G.brilhos.frio, 1, fimJogo ? 0.85 : 0.35);
+          s.scale.set(fimJogo ? 3 : 2, (yt - yb) + (fimJogo ? 4 : 2), 1);
+          s.position.set(lado[0] === 'e' ? 0.2 : W - 0.2, (yb + yt) / 2, -0.4);
+          gr.add(s); sala.saidas.push({ s: s, fim: fimJogo });
+          ini = -1;
+        }
+      }
+    });
+    // ── a fuga: ponto de volta um pouco antes do gatilho
+    if (S.caca) {
+      var gx = S.caca.gatilho - 1.5, gy = H - 1;
+      while (gy > 0 && bloqueia(cel(Math.floor(gx), gy))) gy--;   // desce pelo teto até o vão
+      sala.caca = { gatilho: S.caca.gatilho, cpX: gx, cpY: chaoAbaixo(gx, gy) };
+    }
+
+    // ── frente (z +4): refeita na largura desta sala
+    while (G.frente.children.length) { var fc = G.frente.children.pop(); fc.geometry.dispose(); }
+    var frH = 4.8, frW = frH * AST.frente.width / AST.frente.height;
+    for (i = 0; i < Math.ceil((W + 10) / (frW * 0.98)) + 1; i++) {
+      var fr = plano(frW, frH, G.frenteMat);
+      fr.position.set(-4 + i * frW * 0.98, 0, 0);
+      if (i % 2) fr.scale.x = -1;
+      fr.renderOrder = 10;
+      G.frente.add(fr);
+    }
+  }
+  function brilho(tx, esc, op) {
+    var s = new T.Sprite(new T.SpriteMaterial({ map: tx, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: op, fog: false }));
+    s.scale.set(esc, esc, 1);
+    return s;
+  }
+
+  // entra numa sala: monta, posiciona a coruja e acerta câmera e ponto de volta
+  function entrarSala(id, x, y) {
+    montarSala(id);
+    var c = cor;
+    if (x === null || x === undefined) { var ini = sala.inicio || { x: 4, y: 2 }; x = ini.x; y = ini.y; }
+    c.x = x; c.y = y; desencalhar(c);
+    c.sx = c.x; c.sy = c.y; c.cpX = c.x; c.cpY = c.y;
+    coisa.acordou = false; coisa.avisou = false; coisa.ativa = false; coisa.est = 'espera';
+    G.coisaPartes.forEach(function (p) { p.visible = false; });
+    G.gotas.forEach(function (g) { g.vida = 0; g.s.visible = false; });
+    som.ronco(0);
+    var nova = !prog.visitadas[id];
+    prog.visitadas[id] = true;
+    prog.salaAtual = id;
+    if (nova) { progGravar(); nomeSala(SALAS[id].nome); }
+    mirarCamera(true);
+  }
+  function nomeSala(txt) {
+    el.salaNome.textContent = txt;
+    el.salaNome.classList.remove('ab-mostra'); void el.salaNome.offsetWidth; el.salaNome.classList.add('ab-mostra');
+  }
+  function piscarFade() {
+    var f = el.fade.style;
+    f.transition = 'none'; f.opacity = '1'; void el.fade.offsetWidth;
+    f.transition = 'opacity .35s ease-out'; f.opacity = '0';
+  }
+
+  // passou da borda da sala: acha a vizinha pelo mapa global e entra nela
+  function trocarSala(lado) {
+    var c = cor, S = sala.S, gx = S.mx + c.x, gy = S.my + (sala.H - c.y);  // gy conta de cima para baixo
+    var alvo = null, lx = 0, ly = 0;
+    Object.keys(S.saidas).forEach(function (k) {
+      var id = S.saidas[k][0];
+      if (alvo || k[0] !== lado) return;
+      if (id === 'fim') { alvo = 'fim'; return; }
+      var R = SALAS[id], RH = R.mapa.length, RW = R.mapa[0].length;
+      var x = gx - R.mx, y = RH - (gy - R.my);
+      if (x > -1.5 && x < RW + 1.5 && y > -1.5 && y < RH + 1.5) { alvo = id; lx = x; ly = y; }
+    });
+    if (!alvo) {   // não tem sala ali: volta para dentro
+      c.x = clamp(c.x, MEIA_L, sala.W - MEIA_L); c.y = clamp(c.y, 0, sala.H - ALT); c.vx = 0;
+      return;
+    }
+    if (alvo === 'fim') { fim(); return; }
+    var RW2 = SALAS[alvo].mapa[0].length, RH2 = SALAS[alvo].mapa.length;
+    if (lado === 'd') lx = 0.45;
+    else if (lado === 'e') lx = RW2 - 0.45;
+    else if (lado === 'c') { ly = 0.05; c.vy = Math.max(c.vy, 12.5); }   // subindo pelo buraco: um empurrão para alcançar a borda
+    else ly = RH2 - ALT - 0.2;
+    entrarSala(alvo, lx, ly);
+    c.chao = false;
+    jogo.trava = 0.12;
+    piscarFade();
   }
 
   /* ══════════════════════════════════════════════════════════════
      JOGO
   ══════════════════════════════════════════════════════════════ */
-  function comecar() {
+  function comecar(novo) {
+    prog = novo ? null : progLer();
+    if (!prog) { prog = progNovo(); try { localStorage.removeItem(SALVO); } catch (e) {} }
     novoJogo();
     soltarTudo();
     estado = 'jogando';
-    el.titulo.style.display = 'none'; el.fim.style.display = 'none';
+    el.titulo.style.display = 'none'; el.fim.style.display = 'none'; el.mapa.style.display = 'none';
     el.toque.style.display = ''; el.hud.style.display = '';
-    G.vagas.forEach(function (v) { v.s.visible = true; });
-    G.larvaMesh.visible = true; G.isca.visible = true;
-    G.coisaPartes.forEach(function (p) { p.visible = false; });
-    G.gotas.forEach(function (g) { g.vida = 0; });
-    G.camX = cor.x + 3; G.camY = 2.2;
+    entrarSala(prog.sala, prog.x, prog.y);
     som.liga();
-    toast('Ache a saída. A brasa não dura para sempre.');
+    if (novo) toast('Você acordou dentro de um casulo. Ache a saída.', 3.2);
+    else toast('De volta ao Ninho.');
+    piscarFade();
   }
 
   function toast(txt, dur) { el.toast.textContent = txt; el.toast.classList.add('ab-mostra'); jogo.toast = dur || 2.6; }
   function tremer(f) { jogo.shake = Math.max(jogo.shake, f); }
+  function contar(o) { return Object.keys(o).length; }
+  var TOTAL = { casulos: 0, vagas: 0 };
+  Object.keys(SALAS).forEach(function (k) {
+    SALAS[k].mapa.forEach(function (l) { TOTAL.casulos += (l.match(/C/g) || []).length; TOTAL.vagas += (l.match(/V/g) || []).length; });
+  });
 
-  function platSob(x, yAntes, yDepois) {
-    // plataforma de mão única: só segura caindo de cima (e não segura logo
-    // depois de "para baixo + pulo")
-    if (cor && cor.descer > 0) return null;
-    for (var i = 0; i < G.plats.length; i++) {
-      var p = G.plats[i];
-      if (p.d.oculta && jogo.revela <= 0) continue;
-      if (x + MEIA_L * 0.6 < p.x0 || x - MEIA_L * 0.6 > p.x1) continue;
-      if (yAntes >= p.y - 0.02 && yDepois <= p.y) return p;
+  // em pé em cima de chão ou plataforma?
+  function noChao(c) {
+    var cy = Math.floor(c.y - 0.01);
+    if (Math.abs(c.y - (cy + 1)) > 0.02) return 0;
+    var c0 = Math.floor(c.x - MEIA_L + 0.001), c1 = Math.floor(c.x + MEIA_L - 0.001), achou = 0;
+    for (var cx = c0; cx <= c1; cx++) {
+      var v = cel(cx, cy);
+      if (bloqueia(v)) return v;
+      if (v === 2 && c.descer <= 0) achou = 2;
     }
-    return null;
+    return achou;
   }
-  function noChao(x, y) {
-    if (cor && cor.descer > 0) return null;
-    for (var i = 0; i < G.plats.length; i++) {
-      var p = G.plats[i];
-      if (p.d.oculta && jogo.revela <= 0) continue;
-      if (x + MEIA_L * 0.6 >= p.x0 && x - MEIA_L * 0.6 <= p.x1 && Math.abs(y - p.y) < 0.03) return p;
+  function moverX(c, dx) {
+    var nx = c.x + dx, y0 = Math.floor(c.y + 0.02), y1 = Math.floor(c.y + ALT - 0.02), cy, col;
+    if (dx > 0) {
+      col = Math.floor(nx + MEIA_L);
+      for (cy = y0; cy <= y1; cy++) if (bloqueia(cel(col, cy))) { nx = col - MEIA_L - 0.001; c.vx = 0; break; }
+    } else if (dx < 0) {
+      col = Math.floor(nx - MEIA_L);
+      for (cy = y0; cy <= y1; cy++) if (bloqueia(cel(col, cy))) { nx = col + 1 + MEIA_L + 0.001; c.vx = 0; break; }
     }
-    return null;
+    c.x = nx;
+  }
+  // devolve o código do que ela pisou (0 = nada)
+  function moverY(c, dy) {
+    var ny = c.y + dy, c0 = Math.floor(c.x - MEIA_L + 0.001), c1 = Math.floor(c.x + MEIA_L - 0.001), cx, v, cy, pisou = 0;
+    if (dy < 0) {
+      cy = Math.floor(ny);
+      for (cx = c0; cx <= c1; cx++) {
+        v = cel(cx, cy);
+        if (bloqueia(v)) { pisou = v === 3 ? 3 : (pisou || v); }
+        else if (v === 2 && c.descer <= 0 && c.y >= cy + 1 - 0.001 && !pisou) pisou = 2;
+      }
+      if (pisou) { c.y = cy + 1; return pisou; }
+    } else if (dy > 0) {
+      cy = Math.floor(ny + ALT);
+      for (cx = c0; cx <= c1; cx++) if (bloqueia(cel(cx, cy))) { ny = cy - ALT - 0.001; c.vy = 0; break; }
+    }
+    c.y = ny;
+    return 0;
   }
 
   function atualizar(dt) {
@@ -693,6 +1158,7 @@
     var c = cor;
     // agarrada pela mão: só a Coisa se mexe até a fuga recomeçar
     if (coisa.est === 'pegou') { atualizarCoisa(dt); return; }
+    if (jogo.trava > 0) jogo.trava -= dt;
     // ── entrada horizontal
     // joystick: analógico; teclado: esq/dir valem 1 inteiro
     var eixo = ent.eixoX || ((ent.dir ? 1 : 0) - (ent.esq ? 1 : 0));
@@ -719,47 +1185,46 @@
     if (ent.puloBorda) { c.buffer = BUFFER; ent.puloBorda = false; }
     else c.buffer -= dt;
     // para baixo + pulo, em pé numa plataforma: desce por ela
-    if (c.buffer > 0 && c.chao && ent.baixo) {
-      c.buffer = 0; c.descer = 0.22; c.chao = false; c.coyote = 0; c.y -= 0.04; c.vy = -1;
+    if (c.buffer > 0 && c.chao === 2 && ent.baixo) {
+      c.buffer = 0; c.descer = 0.22; c.chao = 0; c.coyote = 0; c.y -= 0.04; c.vy = -1;
     }
-    c.descer = (c.descer || 0) - dt;
+    c.descer -= dt;
     if (c.buffer > 0 && c.coyote > 0 && c.tDano <= 0) {
-      c.vy = PULO; c.chao = false; c.coyote = 0; c.buffer = 0; c.tAgacha = 0; c.tEsq = 0;
+      c.vy = PULO; c.chao = 0; c.coyote = 0; c.buffer = 0; c.tAgacha = 0; c.tEsq = 0;
       som.pulo();
     }
     // pulo curto ao soltar cedo
     if (!ent.pulo && c.vy > 3.5 && !c.chao) c.vy = aprox(c.vy, 3.5, 60 * dt);
 
-    // ── gravidade e planar (a esquiva suspende a gravidade)
+    // ── gravidade e planar (só com a Pena do Vento; a esquiva suspende a gravidade)
     var planava = c.planando;
-    c.planando = !c.chao && ent.pulo && c.vy < 0.5 && c.tDano <= 0 && c.tEsq <= 0;
+    c.planando = prog.hab.planar && !c.chao && ent.pulo && c.vy < 0.5 && c.tDano <= 0 && c.tEsq <= 0;
     if (c.planando && !planava) som.plana();
     if (c.tEsq > 0) { c.tEsq -= dt; c.vy = 0; }
     else c.vy -= GRAV * dt;
     if (c.planando) c.vy = Math.max(c.vy, -QUEDA_PLANA);
     c.vy = Math.max(c.vy, -QUEDA_MAX);
 
-    // ── move e colide
+    // ── move e colide (x depois y, na grade)
     var yAntes = c.y;
-    c.x += c.vx * dt;
-    c.x = clamp(c.x, 0.3, SALA.larg - 0.3);
-    c.y += c.vy * dt;
+    moverX(c, c.vx * dt);
+    var pisou = 0;
     if (c.vy <= 0) {
-      var p = platSob(c.x, yAntes, c.y);
-      if (p) {
-        if (!c.chao && yAntes - p.y > 0.6) { c.tAgacha = 0.09; som.pouso(); }
-        c.y = p.y; c.vy = 0; c.chao = true; c.esqAr = true;
-      } else if (c.chao && !noChao(c.x, c.y)) c.chao = false;
-    } else c.chao = false;
-    if (c.chao && !noChao(c.x, c.y)) c.chao = false;
+      pisou = moverY(c, c.vy * dt);
+      if (pisou) {
+        if (!c.chao && yAntes - c.y > 0.6) { c.tAgacha = 0.09; som.pouso(); }
+        c.vy = 0; c.chao = pisou; c.esqAr = true;
+      } else c.chao = noChao(c);
+    } else { moverY(c, c.vy * dt); c.chao = 0; }
 
-    // ── caiu no abismo: perde uma pena e volta
-    if (c.y < SALA.abismo) {
-      jogo.quedas++; som.queda();
-      c.vida--;
-      if (c.vida <= 0) { morrer(); return; }
-      respawn('A escuridão te cuspiu de volta.');
-    }
+    // ── espinho: perde uma pena e volta para o último chão seguro
+    if (c.chao === 3) { perigo('Os espinhos te jogaram de volta.'); return; }
+    // chão seguro (sólido dos dois lados): é para lá que o espinho e o buraco devolvem
+    if (c.chao === 1 && cel(Math.floor(c.x - 0.6), Math.floor(c.y - 0.5)) === 1 && cel(Math.floor(c.x + 0.6), Math.floor(c.y - 0.5)) === 1) { c.sx = c.x; c.sy = c.y; }
+
+    // ── bordas da sala: passagem para a vizinha
+    var sai = c.x > sala.W ? 'd' : c.x < 0 ? 'e' : c.y + ALT * 0.5 > sala.H ? 'c' : c.y < -0.3 ? 'b' : null;
+    if (sai) { trocarSala(sai); return; }
 
     // ── brasa (luz): apaga devagar
     c.brasa = Math.max(0, c.brasa - BRASA_GASTO * dt);
@@ -771,47 +1236,62 @@
       if (c.tGolpe <= -GOLPE_CD && c.tDano <= 0) golpe();
     }
 
-    // ── piado (sonar)
+    // ── piado (sonar): acorda larvas e abre parede falsa por perto
     c.piadoCd -= dt;
     if (ent.piado) {
       ent.piado = false;
       if (c.piadoCd <= 0) {
-        c.piadoCd = 3.5; c.tOlhar = 0.5;
+        c.piadoCd = 2.5; c.tOlhar = 0.5;
         som.piado(); G.tAnel = 0;
-        var oc = G.plats.filter(function (q) { return q.d.oculta; })[0];
-        if (oc && Math.abs(oc.d.x - c.x) < 9) {
-          if (jogo.revela <= 0) toast('O piado ecoou em algo lá em cima…');
-          jogo.revela = 7;
-        }
-        if (Math.abs(larva.x - c.x) < 9 && larva.est === 'patrulha') larva.alerta = 2.5; // o piado acorda a larva
+        if (!sala.aberta && sala.falsas.some(function (f) { return Math.abs(f.c + 0.5 - c.x) < 8 && Math.abs(sala.H - 0.5 - f.r - c.y) < 6; })) abrirParede();
+        sala.larvas.forEach(function (l) { if (Math.abs(l.x - c.x) < 9 && l.est === 'patrulha') l.alerta = 2.5; });
       }
     }
-    jogo.revela -= dt;
     c.tOlhar -= dt;
 
     // ── fungos: reacende a brasa, devolve as penas e vira ponto de volta
-    G.fungos.forEach(function (f) {
+    sala.fungos.forEach(function (f) {
       if (Math.abs(f.x - c.x) < 0.9 && Math.abs(f.y - c.y) < 1.2) {
         if (c.brasa < 0.9 || c.vida < VIDA_MAX) som.fungo();
         c.brasa = 1; c.vida = VIDA_MAX;
-        if (!coisa.ativa) { c.cpX = f.x; c.cpY = f.y; }
+        if (!coisa.ativa) { c.cpX = f.x; c.cpY = f.y; c.sx = f.x; c.sy = f.y; }
         c.calma = Math.min(1, c.calma + 0.25 * dt);
       }
     });
+    // ── Ninho: descansa e salva
+    var nn = sala.ninho;
+    if (nn) {
+      var dentro = Math.abs(nn.x - c.x) < 1.1 && Math.abs(nn.y - c.y) < 1.2;
+      if (dentro && !sala.noNinho) {
+        c.brasa = 1; c.vida = VIDA_MAX; c.calma = 1;
+        prog.sala = sala.id; prog.x = nn.x; prog.y = nn.y; progGravar();
+        som.ninho(); toast('O Ninho. Você descansou e o jogo foi salvo.', 3);
+      }
+      sala.noNinho = dentro;
+    }
     // ── vagalumes
-    G.vagas.forEach(function (v) {
-      if (!jogo.pegos[v.id] && Math.abs(v.x - c.x) < 0.7 && Math.abs(v.y - (c.y + 0.5)) < 0.9) {
-        jogo.pegos[v.id] = true; jogo.vagalumes++; v.s.visible = false; som.vagalume();
+    sala.vagas.forEach(function (v) {
+      if (!prog.vagas[v.id] && Math.abs(v.x - c.x) < 0.7 && Math.abs(v.y - (c.y + 0.5)) < 0.9) {
+        prog.vagas[v.id] = true; v.s.visible = false; som.vagalume(); progGravar();
         toast('Um vagalume! Ele vai te seguir até o Ninho.');
       }
     });
+    // ── Pena do Vento: libera o planar
+    var pe = sala.pena;
+    if (pe && !prog.hab.planar && Math.abs(pe.x - c.x) < 0.8 && Math.abs(pe.y - (c.y + 0.5)) < 1.1) {
+      prog.hab.planar = true; progGravar();
+      pe.mesh.visible = false; pe.brilho.visible = false;
+      som.pena(); tremer(0.15);
+      toast('A Pena do Vento! Segure ⤒ no ar para planar.', 4.5);
+    }
 
-    atualizarLarva(dt);
+    sala.larvas.forEach(function (l) { atualizarLarva(l, dt); });
+    sala.casulos.forEach(function (k) { k.flash -= dt; k.treme -= dt; });
     atualizarCoisa(dt);
     if (estado !== 'jogando') return;
 
     // ── calma (sanidade): só mexe na imagem e no som, não mata
-    var pertoLarva = larva.est !== 'fora' && Math.abs(larva.x - c.x) < 4 && Math.abs(larva.y - c.y) < 2.5;
+    var pertoLarva = sala.larvas.some(function (l) { return l.est !== 'fora' && Math.abs(l.x - c.x) < 4 && Math.abs(l.y - c.y) < 2.5; });
     var pc = pertoCoisa();
     if (pertoLarva) c.calma -= 0.05 * dt;
     if (pc > 0) c.calma -= 0.22 * pc * dt;
@@ -822,37 +1302,65 @@
     c.tDano -= dt; c.invul -= dt; c.tAgacha -= dt;
     if (c.chao && Math.abs(c.vx) > 0.3) { c.tAnda += dt; c.tParado = 0; } else { c.tAnda = 0; c.tParado += dt; }
 
-    // ── saída
-    if (c.x >= SALA.saida && c.chao) fim();
-
     if (jogo.toast > 0) { jogo.toast -= dt; if (jogo.toast <= 0) el.toast.classList.remove('ab-mostra'); }
   }
 
+  function abrirParede() {
+    sala.aberta = true; prog.paredes[sala.id] = true; progGravar();
+    sala.falsas.forEach(function (f) { sala.grade[f.r * sala.W + f.c] = 0; });
+    som.parede(); tremer(0.25);
+    toast('O eco atravessou a parede… e ela se desfez.', 3);
+  }
+
   function golpe() {
-    var c = cor, l = larva;
+    var c = cor;
     c.tGolpe = 0.2;
     c.brasa = Math.max(0, c.brasa - GOLPE_GASTO);
     som.golpe();
-    var vivo = l.est !== 'fora' && l.est !== 'sumindo';
-    var dx = l.x - c.x, dy = l.y - c.y;
-    // golpe para baixo: no ar, com o inimigo embaixo
-    // golpe para baixo: no ar, puxando o joystick para baixo (ou, sem puxar,
-    // com o inimigo bem embaixo)
-    var paraBaixo = !c.chao && (ent.baixo || (vivo && Math.abs(dx) < 1.2 && dy < -0.15 && dy > -2.4));
-    var baixo = paraBaixo && vivo && Math.abs(dx) < 1.4 && dy < 0.2 && dy > -2.6;
+    var paraBaixo = !c.chao && ent.baixo, alvo = null, melhor = 99, baixoAlvo = false;
+    // larvas
+    sala.larvas.forEach(function (l) {
+      if (l.est === 'fora' || l.est === 'sumindo') return;
+      var dx = l.x - c.x, dy = l.y - c.y;
+      // sem puxar para baixo, mas com a larva bem embaixo, também vira golpe para baixo
+      var pb = paraBaixo || (!c.chao && Math.abs(dx) < 1.2 && dy < -0.15 && dy > -2.4);
+      var bx = pb && Math.abs(dx) < 1.4 && dy < 0.2 && dy > -2.6;
+      var ok = bx || (!pb && dx * c.lado > -0.3 && dx * c.lado < 1.8 && Math.abs(dy) < 1.1);
+      if (ok && Math.abs(dx) < melhor) { melhor = Math.abs(dx); alvo = l; baixoAlvo = bx; }
+    });
+    if (alvo && baixoAlvo) paraBaixo = true;
     jogo.corte = { t: 0, baixo: paraBaixo, lado: c.lado, x: c.x, y: c.y };
-    if (!vivo) return;
-    var acertou = baixo || (dx * c.lado > -0.3 && dx * c.lado < 1.8 && Math.abs(dy) < 1.1);
-    if (!acertou) return;
+    // casulos (não quicam)
+    if (!alvo) {
+      sala.casulos.forEach(function (k) {
+        if (k.aberto) return;
+        var dx = k.x - c.x, dy = k.y + 0.6 - (c.y + 0.4);
+        if (!paraBaixo && dx * c.lado > -0.3 && dx * c.lado < 1.6 && Math.abs(dy) < 1.2) bateCasulo(k);
+      });
+      return;
+    }
+    var l = alvo, ddx = l.x - c.x;
     som.acerto();
     jogo.hitstop = 0.06; tremer(0.12);
     c.brasa = Math.min(1, c.brasa + 0.07);  // acertar alimenta a brasa
-    if (baixo) { c.vy = 10; c.esqAr = true; c.planando = false; }   // quica no inimigo
-    else if (c.chao) c.vx = -c.lado * 3.2;                            // recuo
+    if (baixoAlvo) { c.vy = 10; c.esqAr = true; c.planando = false; }   // quica no inimigo
+    else if (c.chao) c.vx = -c.lado * 3.2;                               // recuo
     l.vida--; l.flash = 0.12;
-    l.x = clamp(l.x + (dx >= 0 ? 1 : -1) * 0.7, SALA.larva.min, SALA.larva.max);
+    l.x = clamp(l.x + (ddx >= 0 ? 1 : -1) * 0.7, l.min, l.max);
     if (l.est === 'investe' || l.est === 'prepara') { l.est = 'atordoa'; l.t = 0.6; }
     if (l.vida <= 0) { l.est = 'sumindo'; l.t = 1; toast('A larva fugiu para dentro da parede.'); }
+  }
+  function bateCasulo(k) {
+    som.acerto(); tremer(0.1); jogo.hitstop = 0.04;
+    k.vida--; k.flash = 0.12; k.treme = 0.25;
+    if (k.vida > 0) return;
+    k.aberto = true; prog.casulos[k.id] = true; progGravar();
+    var img = AST.casulovazio, h = 1.7, w = h * img.width / img.height;
+    k.mesh.geometry.dispose(); k.mesh.geometry = new T.PlaneGeometry(w, h); k.mesh.geometry.translate(0, h / 2 - 0.08, 0);
+    k.mesh.material = G.mats.vazio;
+    som.casulo(); tremer(0.3);
+    cor.brasa = Math.min(1, cor.brasa + 0.2);
+    toast('Você soltou a criatura presa no casulo! (' + contar(prog.casulos) + '/' + TOTAL.casulos + ')', 3);
   }
 
   function dano(qtd, origemX) {
@@ -861,38 +1369,48 @@
     som.dano();
     c.vida -= qtd;
     c.tDano = 0.35; c.invul = 1.3;
-    c.vx = (c.x >= origemX ? 1 : -1) * 6; c.vy = 6.5; c.chao = false; c.tEsq = 0;
+    c.vx = (c.x >= origemX ? 1 : -1) * 6; c.vy = 6.5; c.chao = 0; c.tEsq = 0;
     c.calma = Math.max(0, c.calma - 0.2);
     jogo.hitstop = 0.12; tremer(0.3);
     el.fx.classList.add('ab-dano'); setTimeout(function () { el.fx.classList.remove('ab-dano'); }, 300);
     if (c.vida <= 0) morrer();
   }
-
-  function morrer() {
-    jogo.mortes++; som.susto();
-    el.fx.classList.add('ab-susto'); setTimeout(function () { el.fx.classList.remove('ab-susto'); }, 700);
-    cor.vida = VIDA_MAX;
-    respawn('A brasa quase apagou. Tente de novo.');
-  }
-
-  function respawn(msg) {
-    cor.x = cor.cpX; cor.y = cor.cpY; cor.vx = cor.vy = 0; cor.chao = true; cor.invul = 1.2; cor.tDano = 0; cor.tEsq = 0;
-    cor.brasa = Math.max(cor.brasa, 0.5);
-    if (coisa.ativa) reiniciarCoisa();
+  // espinho ou buraco: uma pena a menos e volta ao chão seguro (na fuga, ao ponto da fuga)
+  function perigo(msg) {
+    var c = cor;
+    prog.quedas++; som.queda(); tremer(0.25);
+    c.vida--;
+    if (c.vida <= 0) { morrer(); return; }
+    if (coisa.ativa) { c.x = c.cpX; c.y = c.cpY; reiniciarCoisa(); }
+    else { c.x = c.sx; c.y = c.sy; }
+    c.vx = c.vy = 0; c.chao = 0; c.invul = 1.2; c.tDano = 0; c.tEsq = 0;
+    desencalhar(c);
+    piscarFade();
     toast(msg);
   }
 
+  // as penas acabaram: volta ao último Ninho (o que já foi pego continua pego)
+  function morrer() {
+    prog.mortes++; som.susto();
+    el.fx.classList.add('ab-susto'); setTimeout(function () { el.fx.classList.remove('ab-susto'); }, 700);
+    var c = cor;
+    c.vida = VIDA_MAX; c.brasa = 1; c.calma = 0.7; c.vx = c.vy = 0; c.invul = 1.5; c.tDano = 0; c.tEsq = 0;
+    entrarSala(prog.sala, prog.x, prog.y);
+    piscarFade();
+    toast(prog.x !== null ? 'A brasa quase apagou. Você acordou no Ninho.' : 'A brasa quase apagou. Tente de novo.');
+  }
+
   /* ── larva-lume: patrulha → se arma (aviso) → investe → cansa ── */
-  function atualizarLarva(dt) {
-    var l = larva, c = cor, lim = SALA.larva;
+  function atualizarLarva(l, dt) {
+    var c = cor;
     if (l.est === 'fora') return;
     l.flash -= dt;
-    if (l.est === 'sumindo') { l.t -= dt * 0.8; if (l.t <= 0) { l.est = 'fora'; G.larvaMesh.visible = false; G.isca.visible = false; } return; }
+    if (l.est === 'sumindo') { l.t -= dt * 0.8; if (l.t <= 0) { l.est = 'fora'; l.mesh.visible = false; l.isca.visible = false; } return; }
     var dx = c.x - l.x, mesmoNivel = Math.abs(c.y - l.y) < 1.4;
     l.t -= dt; l.alerta -= dt; l.recarga -= dt;
     if (l.est === 'patrulha') {
-      if (l.x <= lim.min + 0.1) l.lado = 1;
-      if (l.x >= lim.max - 0.1) l.lado = -1;
+      if (l.x <= l.min + 0.1) l.lado = 1;
+      if (l.x >= l.max - 0.1) l.lado = -1;
       l.vx = aprox(l.vx, l.lado * 0.8, 6 * dt);
       if (((Math.abs(dx) < 4.2 && mesmoNivel) || l.alerta > 0) && l.recarga <= 0) {
         l.est = 'prepara'; l.t = 0.6; l.lado = dx < 0 ? -1 : 1; l.vx = 0; som.chiado();
@@ -902,14 +1420,14 @@
       if (l.t <= 0) { l.est = 'investe'; l.t = 0.55; }
     } else if (l.est === 'investe') {
       l.vx = l.lado * 7.2;
-      if (l.t <= 0 || l.x <= lim.min || l.x >= lim.max) { l.est = 'cansada'; l.t = 0.9; }
+      if (l.t <= 0 || l.x <= l.min || l.x >= l.max) { l.est = 'cansada'; l.t = 0.9; }
     } else if (l.est === 'cansada' || l.est === 'atordoa') {
       l.vx = aprox(l.vx, 0, 20 * dt);
       if (l.t <= 0) { l.est = 'patrulha'; l.recarga = 0.7; }
     }
-    l.x = clamp(l.x + l.vx * dt, lim.min, lim.max);
+    l.x = clamp(l.x + l.vx * dt, l.min, l.max);
     l.tPasso += dt * (0.8 + Math.abs(l.vx) * 0.6);
-    if (Math.random() < dt * 0.25) som.larva();
+    if (Math.random() < dt * 0.25 && Math.abs(dx) < 10) som.larva();
     // encostou: perde uma pena
     if (Math.abs(dx) < 0.8 && c.y - l.y < 0.95 && c.y - l.y > -1.0 && l.est !== 'atordoa') dano(1, l.x);
   }
@@ -961,7 +1479,8 @@
   }
 
   function atualizarCoisa(dt) {
-    var k = coisa, c = cor, cc = SALA.caca;
+    var k = coisa, c = cor, cc = sala.caca;
+    if (!cc) return;
     if (!k.acordou && c.x > cc.gatilho - 2.5 && !k.avisou) { k.avisou = true; som.rosnado(); tremer(0.08); toast('…tem alguma coisa respirando atrás de você.', 2); }
     if (!k.acordou && c.x > cc.gatilho) {
       k.acordou = true; k.ativa = true;
@@ -986,7 +1505,7 @@
     }
     // fim da fuga: volta a se contorcer e some no escuro
     if (!k.ativa) { k.est = 'espera'; k.x -= 3 * dt; return; }
-    if (c.x >= SALA.saida - 0.5) { k.ativa = false; som.rugido(); return; }
+    if (c.x >= sala.W - 3) { k.ativa = false; som.rugido(); return; }
 
     if (k.est === 'pegou') {
       // puxada para dentro da massa
@@ -994,7 +1513,7 @@
       c.vx = c.vy = 0; c.tDano = 0.3;
       k.t -= dt;
       if (k.t <= 0) {
-        jogo.pegas++;
+        prog.pegas++;
         c.x = c.cpX; c.y = c.cpY; c.chao = true; c.invul = 1.2; c.tDano = 0; c.tEsq = 0;
         c.brasa = Math.max(c.brasa, 0.6);
         reiniciarCoisa();
@@ -1044,16 +1563,79 @@
     estado = 'fim';
     soltarTudo();
     som.ronco(0);
+    progGravar();
     var seg = Math.round(jogo.t);
-    el.res.innerHTML = 'Tempo: <b>' + Math.floor(seg / 60) + ':' + ('0' + seg % 60).slice(-2) + '</b> · Vagalumes: <b>' + jogo.vagalumes + '/' + SALA.vagalumes.length + '</b><br>Quedas: ' + jogo.quedas + ' · Vezes que a brasa apagou: ' + jogo.mortes + ' · Vezes que a mão te pegou: ' + jogo.pegas +
-      '<br><small>Fim da sala de teste. O resto do Porão vem na F1.</small>';
+    el.res.innerHTML = 'Tempo: <b>' + Math.floor(seg / 60) + ':' + ('0' + seg % 60).slice(-2) + '</b> · Vagalumes: <b>' + contar(prog.vagas) + '/' + TOTAL.vagas + '</b> · Casulos abertos: <b>' + contar(prog.casulos) + '/' + TOTAL.casulos + '</b>' +
+      '<br>Quedas: ' + prog.quedas + ' · Vezes que a brasa apagou: ' + prog.mortes + ' · Vezes que a mão te pegou: ' + prog.pegas +
+      '<br><small>Fim do Porão de Amostras. O resto da nave vem na F2.</small>';
     el.fim.style.display = '';
     el.toque.style.display = 'none';
+  }
+
+  // mapa: as salas já visitadas, desenhadas célula a célula
+  function abrirMapa(abrir) {
+    if (abrir && estado === 'jogando') {
+      estado = 'mapa'; soltarTudo();
+      el.mapa.style.display = '';
+      desenharMapa();
+    } else if (!abrir && estado === 'mapa') {
+      estado = 'jogando'; el.mapa.style.display = 'none'; tAnt = 0;
+    }
+  }
+  function desenharMapa() {
+    var cv = el.mapaCv, pw = el.palco.offsetWidth, ph = el.palco.offsetHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = pw * dpr; cv.height = ph * dpr; cv.style.width = pw + 'px'; cv.style.height = ph + 'px';
+    var x = cv.getContext('2d'), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    Object.keys(SALAS).forEach(function (k) {
+      var S = SALAS[k];
+      x0 = Math.min(x0, S.mx); y0 = Math.min(y0, S.my); x1 = Math.max(x1, S.mx + S.mapa[0].length); y1 = Math.max(y1, S.my + S.mapa.length);
+    });
+    var esc = Math.min(cv.width * 0.9 / (x1 - x0), cv.height * 0.8 / (y1 - y0));
+    var ox = (cv.width - (x1 - x0) * esc) / 2 - x0 * esc, oy = (cv.height - (y1 - y0) * esc) / 2 - y0 * esc;
+    x.fillStyle = 'rgba(3,8,10,.94)'; x.fillRect(0, 0, cv.width, cv.height);
+    Object.keys(SALAS).forEach(function (k) {
+      if (!prog.visitadas[k]) return;
+      var S = SALAS[k], atual = k === sala.id;
+      x.fillStyle = atual ? 'rgba(120,200,190,.16)' : 'rgba(90,140,140,.1)';
+      x.fillRect(ox + S.mx * esc, oy + S.my * esc, S.mapa[0].length * esc, S.mapa.length * esc);
+      S.mapa.forEach(function (l, r) {
+        for (var c = 0; c < l.length; c++) {
+          var ch = l[c];
+          if (ch === '#' || (ch === 'P' && !prog.paredes[k])) continue;
+          x.fillStyle = ch === '^' ? '#7a3a3a' : ch === '=' ? '#9fb9b2' : (atual ? '#3f6f6a' : '#2d4f4c');
+          var h = ch === '=' ? esc * 0.35 : esc;
+          x.fillRect(ox + (S.mx + c) * esc, oy + (S.my + r) * esc, esc + 0.5, h + 0.5);
+        }
+      });
+      S.mapa.forEach(function (l, r) {
+        var i = l.indexOf('N');
+        if (i >= 0) { x.fillStyle = '#ffb45a'; x.font = Math.round(esc * 3) + 'px sans-serif'; x.textAlign = 'center'; x.fillText('⌂', ox + (S.mx + i + 0.5) * esc, oy + (S.my + r + 0.9) * esc); }
+      });
+      x.fillStyle = 'rgba(200,230,225,.75)'; x.font = Math.round(Math.max(10 * dpr, esc * 1.6)) + 'px sans-serif'; x.textAlign = 'left';
+      x.fillText(S.nome, ox + (S.mx + 2.5) * esc, oy + (S.my + 3.6) * esc);
+    });
+    var S = sala.S, gx = S.mx + cor.x, gy = S.my + sala.H - cor.y - 0.5;
+    x.fillStyle = '#ff9a3c'; x.beginPath(); x.arc(ox + gx * esc, oy + gy * esc, Math.max(4 * dpr, esc * 0.9), 0, Math.PI * 2); x.fill();
+    x.strokeStyle = '#ffe2b8'; x.lineWidth = dpr * 1.5; x.stroke();
   }
 
   /* ══════════════════════════════════════════════════════════════
      DESENHO
   ══════════════════════════════════════════════════════════════ */
+  // câmera presa na sala: nunca mostra o lado de fora das paredes
+  function alvoCamera(fuga, perto) {
+    var c = cor, hh = Math.tan(FOV * Math.PI / 360) * G.camZ, hw = hh * G.cam.aspect;
+    var ax = fuga ? c.x - 1.8 - perto * 0.6 : c.x + c.lado * 1.4 + c.vx * 0.25;
+    var ay = c.y + 0.9 + (c.vy < -8 ? -1.6 : 0);   // caindo: olha para baixo
+    ax = sala.W > hw * 2 ? clamp(ax, hw, sala.W - hw) : sala.W / 2;
+    ay = sala.H > hh * 2 ? clamp(ay, hh, sala.H - hh) : sala.H / 2;
+    return { x: ax, y: ay + 0.5 };   // a câmera mira 0,5 m abaixo de onde está
+  }
+  function mirarCamera() {
+    var a = alvoCamera(false, 0);
+    G.camX = a.x; G.camY = a.y;
+  }
+
   function poseAtual() {
     var c = cor;
     if (!c) return 'parado';
@@ -1120,8 +1702,9 @@
     } else G.corte.visible = false;
 
     // ── larva
-    if (larva && larva.est !== 'fora') {
-      var l = larva, lm = G.larvaMesh;
+    sala.larvas.forEach(function (l) {
+      if (l.est === 'fora') return;
+      var lm = l.mesh;
       var parada = l.est === 'cansada' || l.est === 'atordoa' || l.est === 'sumindo';
       var mat = parada ? G.larvaMats[2] : G.larvaMats[(Math.floor(l.tPasso * 3) % 2) ? 1 : 0];
       if (lm.material !== mat) lm.material = mat;
@@ -1134,12 +1717,12 @@
       mat.emissive.setHex(l.flash > 0 ? 0xffffff : 0x3a3040);
       // isca brilhando na ponta da antena; acende forte quando ela se arma
       var hL = 1.9 * AST.larva1.height / AST.larva1.width;
-      G.isca.position.set(l.x - (0.5 - 0.09) * 1.9 * (l.lado < 0 ? 1 : -1), l.y + hL * 0.78 + Math.sin(t * 3) * 0.04, 0.3);
+      l.isca.position.set(l.x - (0.5 - 0.09) * 1.9 * (l.lado < 0 ? 1 : -1), l.y + hL * 0.78 + Math.sin(t * 3) * 0.04, 0.3);
       var pulso = l.est === 'prepara' ? 1.6 : 0.75 + Math.sin(t * 5) * 0.25;
-      G.isca.material.opacity = (parada ? 0.25 : Math.min(1, pulso)) * op;
+      l.isca.material.opacity = (parada ? 0.25 : Math.min(1, pulso)) * op;
       var is = l.est === 'prepara' ? 1.5 : 0.9;
-      G.isca.scale.set(is, is, 1);
-    }
+      l.isca.scale.set(is, is, 1);
+    });
 
     // ── a Coisa
     var perto = 0;
@@ -1177,20 +1760,30 @@
     }
 
     // ── fungos pulsando, vagalumes flutuando, saída
-    G.saida.material.opacity = 0.55 + Math.sin(t * 0.9) * 0.15;
-    G.fungos.forEach(function (fg, i) { fg.brilho.material.opacity = 0.4 + Math.sin(t * 1.7 + i) * 0.15; });
-    G.vagas.forEach(function (v, i) {
+    sala.saidas.forEach(function (sd, i) { sd.s.material.opacity = (sd.fim ? 0.7 : 0.28) + Math.sin(t * 0.9 + i) * 0.1; });
+    sala.fungos.forEach(function (fg, i) { fg.brilho.material.opacity = 0.4 + Math.sin(t * 1.7 + i) * 0.15; });
+    if (sala.ninho) sala.ninho.brilho.material.opacity = 0.4 + Math.sin(t * 1.3) * 0.12;
+    if (sala.pena && sala.pena.mesh.visible) {
+      var pb = Math.sin(t * 2) * 0.12;
+      sala.pena.mesh.position.y = sala.pena.y + pb; sala.pena.mesh.rotation.z = Math.sin(t * 1.4) * 0.15;
+      sala.pena.brilho.position.y = sala.pena.y + pb; sala.pena.brilho.material.opacity = 0.5 + Math.sin(t * 4) * 0.2;
+    }
+    sala.casulos.forEach(function (k) {
+      if (k.aberto) return;
+      k.mesh.material.emissive.setHex(k.flash > 0 ? 0xffffff : 0x3a2a34);
+      k.mesh.rotation.z = k.treme > 0 ? Math.sin(t * 60) * 0.06 : Math.sin(t * 1.1 + k.x) * 0.015;
+      k.mesh.scale.y = 1 + Math.sin(t * 2.3 + k.x) * 0.02;   // respira
+    });
+    sala.vagas.forEach(function (v, i) {
       v.s.position.set(v.x + Math.sin(t * 1.3 + i) * 0.25, v.y + Math.sin(t * 2.1 + i) * 0.18, 0.2);
       var kk = 0.45 + Math.abs(Math.sin(t * 6 + i)) * 0.35; v.s.scale.set(kk, kk, 1);
     });
 
-    // ── plataforma escondida (piado)
-    G.plats.forEach(function (p) {
-      if (!p.d.oculta || !jogo) return;
-      var alvoOp = jogo.revela > 0 ? Math.min(1, jogo.revela / 1.2) : 0;
-      p.mat.opacity = lerp(p.mat.opacity, alvoOp * 0.95, Math.min(1, dt * 6));
-      p.mat.alphaTest = p.mat.opacity > 0.5 ? 0.3 : 0;
-    });
+    // ── parede falsa se desfazendo
+    if (sala.matFalsa && sala.aberta && sala.meshFalsa.visible) {
+      sala.matFalsa.opacity = Math.max(0, sala.matFalsa.opacity - dt * 1.2);
+      if (sala.matFalsa.opacity <= 0) sala.meshFalsa.visible = false;
+    }
 
     // ── anel do piado
     G.tAnel += dt;
@@ -1204,20 +1797,19 @@
     // ── câmera: segue com atraso, olha à frente (mais ainda na fuga)
     // na fuga a câmera recua conforme a Coisa chega perto: ver ela vindo é o medo
     var fuga = coisa && coisa.ativa;
-    var alvoX = fuga ? c.x - 1.8 - perto * 0.6 : c.x + c.lado * 1.4 + c.vx * 0.25;
-    alvoX = clamp(alvoX, 5.5, SALA.larg - 5.5);
-    var alvoY = clamp(c.y + 1.3, 1.4, 6);
-    G.camX = lerp(G.camX, alvoX, Math.min(1, dt * 3));
-    G.camY = lerp(G.camY, alvoY, Math.min(1, dt * 2.2));
+    var alvo = alvoCamera(fuga, perto);
+    G.camX = lerp(G.camX, alvo.x, Math.min(1, dt * 3));
+    G.camY = lerp(G.camY, alvo.y, Math.min(1, dt * (c.vy < -8 ? 5 : 2.6)));
     var calma = c.calma, sh = (calma < 0.35 ? (0.35 - calma) * 0.12 : 0) + perto * 0.06;
     if (jogo) { sh += jogo.shake * 0.5; jogo.shake = Math.max(0, jogo.shake - dt * 1.5); }
     // na fuga a câmera afasta um pouco para caber a Coisa inteira
     G.camZ = lerp(G.camZ, fuga ? CAM_Z + 3 : CAM_Z, Math.min(1, dt * 1.5));
     G.cam.position.set(G.camX + (Math.random() - 0.5) * sh, G.camY + (Math.random() - 0.5) * sh, G.camZ);
     G.cam.lookAt(G.camX, G.camY - 0.5, 0);
-    G.frente.position.y = G.camY - 0.4;
+    G.frente.position.y = G.camY - 0.3;
     // com a câmera afastada, a frente cresce junto para manter o mesmo enquadramento
-    var fs = (G.camZ - 4) / (CAM_Z - 4); G.frente.scale.set(fs, fs, 1);
+    // (um pouco maior que o quadro: a moldura fica mais nas bordas)
+    var fs = (G.camZ - 4) / (CAM_Z - 4) * 1.12; G.frente.scale.set(fs, fs, 1);
 
     // ── HUD e efeitos (DOM)
     el.brasa.style.width = (f * 100).toFixed(1) + '%';
@@ -1225,7 +1817,7 @@
     el.barraBrasa.classList.toggle('ab-baixa', f < 0.2);
     el.barraCalma.classList.toggle('ab-baixa', calma < 0.3);
     for (var i = 0; i < el.penas.length; i++) el.penas[i].classList.toggle('ab-perdida', i >= c.vida);
-    if (jogo) el.vaga.textContent = jogo.vagalumes;
+    if (prog) { el.vaga.textContent = contar(prog.vagas); el.nCas.textContent = contar(prog.casulos); }
     var dist = clamp((0.6 - calma) / 0.6, 0, 1);
     el.fx.style.opacity = dist.toFixed(2);
     el.caca.style.opacity = perto.toFixed(2);
@@ -1260,18 +1852,28 @@
       if (jogo.hitstop > 0) jogo.hitstop -= dt;
       else atualizar(dt);
       var pc = pertoCoisa();
-      var perigo = Math.max(pc, clamp(1 - cor.calma, 0, 1) * 0.6 + (larva.est !== 'fora' && Math.abs(larva.x - cor.x) < 4 ? 0.3 : 0));
+      var pl = sala.larvas.some(function (l) { return l.est !== 'fora' && Math.abs(l.x - cor.x) < 4 && Math.abs(l.y - cor.y) < 2.5; });
+      var perigo = Math.max(pc, clamp(1 - cor.calma, 0, 1) * 0.6 + (pl ? 0.3 : 0));
       som.quadro(dt, clamp(perigo, 0, 1));
     }
-    desenhar(dt);
+    if (estado !== 'mapa') desenhar(dt);
   }
 
   function iniciarMundo() {
     T = window.NPTHREE;
     if (!G) montarCena();
     layout();
+    // cenário de fundo da tela de título: a primeira sala, sem salvar nada
+    if (!sala) {
+      prog = progNovo(); novoJogo();
+      montarSala(SALA_INICIO);
+      cor.x = sala.inicio.x; cor.y = sala.inicio.y; mirarCamera();
+    }
     el.carregando.style.display = 'none';
-    if (estado !== 'jogando') { el.titulo.style.display = ''; el.toque.style.display = 'none'; el.hud.style.display = 'none'; }
+    if (estado !== 'jogando' && estado !== 'mapa') {
+      el.titulo.style.display = ''; el.toque.style.display = 'none'; el.hud.style.display = 'none';
+      el.continuar.style.display = progLer() ? '' : 'none';
+    }
     tAnt = 0;
     if (!raf) raf = requestAnimationFrame(laco);
   }
@@ -1320,9 +1922,10 @@
   window.AbduzidaGame = {
     preparar: preparar, parar: parar,
     // Só para testes automáticos
-    _estado: function () { return { estado: estado, cor: cor, larva: larva, coisa: coisa, jogo: jogo }; },
+    _estado: function () { return { estado: estado, cor: cor, sala: sala, coisa: coisa, jogo: jogo, prog: prog }; },
     _ent: ent,
     _comecar: function () { comecar(); },
-    _ir: function (x, y) { cor.x = x; cor.y = y; cor.vx = cor.vy = 0; cor.chao = false; G.camX = x; G.camY = y + 1.6; }
+    _ir: function (x, y) { cor.x = x; cor.y = y; cor.vx = cor.vy = 0; cor.chao = 0; mirarCamera(); },
+    _sala: function (id, x, y) { entrarSala(id, x, y); }
   };
 })();

@@ -68,3 +68,12 @@
 .ab-dica,.ab-res{margin:0;font-size:1.9em;line-height:1.6;color:#b9d0ca;}
 .ab-res small{color:#7fa9a1;}
 .ab-btn{margin-top:.6em;font-size:2.4em;font-weight:800;padding:.6em 1.8em;border-radius:999px;border:none;color:#1a0d05;background:linear-gradient(180deg,#ffcf7a,#ff8a2a);box-shadow:0 0 1.2em rgba(255,140,40,.45);}
+/* F1: troca de sala, nome da sala, mapa */
+.ab-fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;}
+.ab-sala-nome{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font-family:'Syne','DM Sans',sans-serif;font-weight:800;font-size:4.2em;letter-spacing:.16em;color:#e9f5f1;text-shadow:0 0 .5em rgba(120,220,200,.45);opacity:0;pointer-events:none;white-space:nowrap;}
+.ab-sala-nome.ab-mostra{animation:ab-nome 3.2s ease-out forwards;}
+@keyframes ab-nome{0%{opacity:0;letter-spacing:.3em}20%{opacity:1;letter-spacing:.16em}70%{opacity:1}100%{opacity:0}}
+.ab-mapa{padding:0;gap:0;background:#03080a;}
+.ab-mapa-cv{position:absolute;inset:0;}
+.ab-mapa-leg{position:absolute;bottom:1.2em;left:0;right:0;margin:0;font-size:1.7em;color:#8fb9b0;letter-spacing:.06em;}
+.ab-continuar{margin-right:.4em;}

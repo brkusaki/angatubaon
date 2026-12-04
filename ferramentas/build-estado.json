@@ -1,5 +1,5 @@
 {
- "versaoSW": 673,
+ "versaoSW": 680,
  "hashes": {
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
@@ -7,9 +7,9 @@
   "Biblioteca/hub.js": "110f7ff594dbee51",
   "Jogos/2048.css": "e7e60920cdbb0bee",
   "Jogos/2048.js": "fa877728fe43c0b3",
-  "Jogos/abduzida-teste.html": "99901352ae8cf810",
-  "Jogos/abduzida.css": "d60a366bfcd85bb0",
-  "Jogos/abduzida.js": "d4ccb607429ae92a",
+  "Jogos/abduzida-teste.html": "d4d5f39ff166dc7f",
+  "Jogos/abduzida.css": "a3eb1771d40fcb20",
+  "Jogos/abduzida.js": "ca2d19b7106124bd",
   "Jogos/armadilha-teste.html": "ed94ca89abe81892",
   "Jogos/armadilha.css": "4c9e9fe684d92d40",
   "Jogos/armadilha.js": "44d3e6336e290400",

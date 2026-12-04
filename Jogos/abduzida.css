@@ -77,3 +77,34 @@
 .ab-mapa-cv{position:absolute;inset:0;}
 .ab-mapa-leg{position:absolute;bottom:1.2em;left:0;right:0;margin:0;font-size:1.7em;color:#8fb9b0;letter-spacing:.06em;}
 .ab-continuar{margin-right:.4em;}
+/* ── arte do HUD (classe ab-arte no root quando as imagens carregam) ── */
+.ab-ic{font-style:normal;margin:0 .25em 0 .6em;}
+.ab-arte .ab-tq{border:none;background:transparent center/contain no-repeat;backdrop-filter:none;-webkit-backdrop-filter:none;color:transparent;filter:drop-shadow(0 .15em .3em rgba(0,0,0,.6));transition:transform .08s,filter .08s;}
+.ab-arte .ab-tq.ab-on{background-color:transparent;filter:brightness(1.45) drop-shadow(0 0 .35em rgba(255,170,90,.9));transform:scale(.92);}
+.ab-arte .ab-pular{background-image:url(/Jogos/assets/abduzida/ui/btn-pular-v1.webp);}
+.ab-arte .ab-golpe{background-image:url(/Jogos/assets/abduzida/ui/btn-golpe-v1.webp);}
+.ab-arte .ab-esquiva{background-image:url(/Jogos/assets/abduzida/ui/btn-esquiva-v1.webp);}
+.ab-arte .ab-piado{background-image:url(/Jogos/assets/abduzida/ui/btn-piado-v1.webp);}
+.ab-arte .ab-mapa-btn{background-image:url(/Jogos/assets/abduzida/ui/btn-mapa-v1.webp);}
+.ab-arte .ab-som{background-image:url(/Jogos/assets/abduzida/ui/btn-som-v1.webp);}
+.ab-arte .ab-som.ab-mudo{filter:grayscale(1) brightness(.6);}
+.ab-arte .ab-stick{border:none;background:url(/Jogos/assets/abduzida/ui/stick-base-v1.webp) center/contain no-repeat;}
+.ab-arte .ab-knob{border:none;background:url(/Jogos/assets/abduzida/ui/stick-pino-v1.webp) center/contain no-repeat;}
+.ab-arte .ab-penas{gap:.15em;}
+.ab-arte .ab-penas i{width:2.4em;height:3em;border-radius:0;box-shadow:none;transform:rotate(-12deg);background:url(/Jogos/assets/abduzida/ui/ic-pena-v1.webp) center/contain no-repeat;filter:drop-shadow(0 0 .3em rgba(255,200,140,.5));}
+.ab-arte .ab-penas i.ab-perdida{opacity:.9;transform:rotate(-12deg) scale(.86);background-image:url(/Jogos/assets/abduzida/ui/ic-penaperdida-v1.webp);filter:none;}
+.ab-arte .ab-barra i{width:2.6em;height:2.6em;box-shadow:none;border-radius:0;background:center/contain no-repeat;}
+.ab-arte .ab-b-brasa i{background-image:url(/Jogos/assets/abduzida/ui/ic-lampiao-v1.webp);}
+.ab-arte .ab-b-calma i{background-image:url(/Jogos/assets/abduzida/ui/ic-olho-v1.webp);}
+.ab-arte .ab-barra span{position:relative;overflow:visible;background:rgba(0,0,0,.35);height:.8em;}
+.ab-arte .ab-barra span::after{content:'';position:absolute;inset:-.55em -1.1em;background:url(/Jogos/assets/abduzida/ui/barra-v1.webp) center/100% 100% no-repeat;pointer-events:none;}
+.ab-arte .ab-ic{display:inline-block;width:1.4em;height:1.4em;vertical-align:-.3em;color:transparent;background:center/contain no-repeat;}
+.ab-arte .ab-ic-vaga{background-image:url(/Jogos/assets/abduzida/ui/ic-vagalume-v1.webp);}
+.ab-arte .ab-ic-cas{background-image:url(/Jogos/assets/abduzida/ui/ic-casulo-v1.webp);}
+/* ── mapa ── */
+.ab-mapa-x{position:absolute;top:1.4em;right:2em;width:2.4em;height:2.4em;font-size:2.4em;}
+.ab-mapa-zoom{position:absolute;right:2em;bottom:5em;display:flex;flex-direction:column;gap:.8em;}
+.ab-mapa-zoom .ab-tq{width:2em;height:2em;font-size:2.6em;}
+.ab-mapa-leg i{display:inline-block;width:1em;height:1em;margin:0 .3em 0 .8em;vertical-align:-.12em;border-radius:50%;}
+.ab-lg-voce{background:#ff9a3c;} .ab-lg-ninho{background:#ffb45a;border-radius:.15em !important;} .ab-lg-fungo{background:#59e8c9;} .ab-lg-casulo{background:#ff8a4a;} .ab-lg-saida{background:#aadcff;clip-path:polygon(0 0,100% 50%,0 100%);border-radius:0 !important;}
+.ab-arte .ab-tq-texto{border:.12em solid rgba(160,230,220,.28);background:rgba(8,18,22,.55);color:rgba(220,245,240,.9);filter:none;}

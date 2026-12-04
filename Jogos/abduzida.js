@@ -83,8 +83,8 @@
       '##......................=====................',
       '##...............................F...........',
       '##..................####.......####..........',
-      '##......===.......#######....................',
-      '.............................................',
+      '##......===.......#######..===...............',
+      '.............===.............................',
       '.........F....L.........L......#####...######',
       '#####..######################################',
       '#####^^######################################'
@@ -96,29 +96,29 @@
       '...................#',
       '...................#',
       '#######====.......##',
-      '##................##',
+      '##..====..........##',
       '##.................#',
-      '##.........====...##',
-      '##..==.............#',
+      '##.......====......#',
       '##.................#',
-      '##......====......P.',
+      '##..====...........#',
       '##................P.',
-      '##.==............###',
-      '##.........===....##',
+      '##.......====.....P.',
+      '##...............###',
+      '##..........====...#',
+      '##.................#',
+      '##......====.......#',
       '##.................#',
       '##..====...........#',
       '##.................#',
-      '##..........====..##',
+      '##.......====......#',
       '##.................#',
-      '##.....===.........#',
+      '##..====...........#',
       '##.................#',
-      '##..====..........##',
-      '##................=#',
-      '##.........=====...#',
+      '##.......====......#',
       '##.................#',
-      '##...===...........#',
+      '##..====...........#',
       '..................==',
-      '....F......L........',
+      '....F...====...L....',
       '....................',
       '####################',
       '####################'
@@ -153,11 +153,11 @@
       '##..........................................####',
       '##...........................................###',
       '##.............................................#',
-      '##.............................................#',
+      '##............................===..............#',
       '##........F...................................##',
-      '##....==========..............................##',
+      '##....==========.................===..........##',
       '##............##..............................##',
-      '..............###...............................',
+      '..............###...............===.............',
       '...........######.....................L.........',
       '######...########............###################',
       '######...########^^^^^^^^^^^^###################'
@@ -192,9 +192,26 @@
     ] }
   };
   var SALA_INICIO = 'casulo';
+  // enfeites de cada sala (imagens enf-*.webp)
+  var ENFEITES = {
+    casulo: ['vagem', 'ovos'], prateleiras: ['jarra1', 'jarra2', 'tubos', 'jarra1'], poco: ['costela', 'vagem'], ninho: ['ovos'],
+    esconderijo: ['vagem'], abismo: ['costela', 'costela', 'vagem'], pena: ['costela'], fuga: ['vagem', 'costela']
+  };
+  // clima de cada sala: fundo próprio (carrega quando entra), névoa, luz do
+  // ambiente, cor dos esporos e as duas cores da sala no mapa
+  var ATMOS = {
+    casulo:      { nevoa: 0x0b1a1c, ceu: 0x5f93a2, chao: 0x2a1612, tinta: 0xbccccf, esporo: 0x7de6d2, mapa: ['#1d3a38', '#2c5a54'] },
+    prateleiras: { nevoa: 0x0a1a12, ceu: 0x6aa88a, chao: 0x1e2a16, tinta: 0xb8ccbc, esporo: 0x9cff9a, mapa: ['#1d3a28', '#2b5a3c'] },
+    poco:        { nevoa: 0x0a1418, ceu: 0x7fa0b8, chao: 0x241a1a, tinta: 0xc4ccd4, esporo: 0xc8dcff, mapa: ['#1e2f3c', '#2c4a5c'] },
+    ninho:       { nevoa: 0x1a120a, ceu: 0xb08a60, chao: 0x2a1a10, tinta: 0xdcc8b4, esporo: 0xffc878, mapa: ['#3a2c1c', '#5a4228'] },
+    esconderijo: { nevoa: 0x140a1c, ceu: 0x9a80c0, chao: 0x2a1a20, tinta: 0xccbcdc, esporo: 0xe6beff, mapa: ['#2e1f3c', '#46305a'] },
+    abismo:      { nevoa: 0x1a0808, ceu: 0x8a5a5a, chao: 0x3a1010, tinta: 0xd2b4b4, esporo: 0xff7a5a, mapa: ['#3a1c1c', '#5a2a2a'] },
+    pena:        { nevoa: 0x0e161e, ceu: 0x9ab8d0, chao: 0x1e2430, tinta: 0xd4dee8, esporo: 0xdcf0ff, mapa: ['#22303e', '#34485c'] },
+    fuga:        { nevoa: 0x1c0606, ceu: 0xa05050, chao: 0x3a0c0c, tinta: 0xd4acac, esporo: 0xff5a46, mapa: ['#3c1616', '#5c2020'] }
+  };
 
   /* ── física da coruja (m, s) ─────────────────────────────────── */
-  var GRAV = 27, PULO = 10.6, VEL = 4.3, VEL_AR = 4.6, QUEDA_PLANA = 2.1, QUEDA_MAX = 16;
+  var GRAV = 27, PULO = 11.4, VEL = 4.3, VEL_AR = 4.6, QUEDA_PLANA = 2.1, QUEDA_MAX = 16;
   var COYOTE = 0.11, BUFFER = 0.13, MEIA_L = 0.27, ALT = 0.8;
   var BRASA_GASTO = 1 / 140, GOLPE_GASTO = 0.03, GOLPE_CD = 0.14;
   var VIDA_MAX = 5;                               // penas (como as máscaras do Hollow Knight)
@@ -400,7 +417,7 @@
             '<div class="ab-barra ab-b-brasa"><i></i><span><b></b></span></div>' +
             '<div class="ab-barra ab-b-calma"><i></i><span><b></b></span></div>' +
           '</div>' +
-          '<div class="ab-vaga">✦ <b>0</b> &nbsp;◍ <b class="ab-n-cas">0</b></div>' +
+          '<div class="ab-vaga"><i class="ab-ic ab-ic-vaga">✦</i><b>0</b><i class="ab-ic ab-ic-cas">◍</i><b class="ab-n-cas">0</b></div>' +
           '<div class="ab-sala-nome"></div>' +
           '<div class="ab-toast"></div>' +
         '</div>' +
@@ -415,7 +432,10 @@
           '<div class="ab-topo-btns"><button class="ab-tq ab-mini ab-mapa-btn" aria-label="Mapa">▦</button><button class="ab-tq ab-mini ab-som" aria-label="Som">🔊</button></div>' +
         '</div>' +
         '<div class="ab-fade"></div>' +
-        '<div class="ab-tela ab-mapa" style="display:none"><canvas class="ab-mapa-cv"></canvas><p class="ab-mapa-leg">◉ você · ⌂ ninho · toque para voltar</p></div>' +
+        '<div class="ab-tela ab-mapa" style="display:none"><canvas class="ab-mapa-cv"></canvas>' +
+          '<p class="ab-mapa-leg"><i class="ab-lg-voce"></i>você <i class="ab-lg-ninho"></i>ninho <i class="ab-lg-fungo"></i>fungo <i class="ab-lg-casulo"></i>casulo <i class="ab-lg-saida"></i>caminho não explorado · arraste para mover</p>' +
+          '<button class="ab-tq ab-tq-texto ab-mapa-x" aria-label="Fechar mapa">✕</button>' +
+          '<div class="ab-mapa-zoom"><button class="ab-tq ab-tq-texto ab-zmais" aria-label="Aproximar">+</button><button class="ab-tq ab-tq-texto ab-zmenos" aria-label="Afastar">−</button></div></div>' +
         '<div class="ab-tela ab-titulo">' +
           '<h1>ABDUZIDA</h1><p class="ab-sub">o Porão de Amostras · F1</p>' +
           '<p class="ab-dica">Arraste o dedo na esquerda para andar · ⤒ pular · » esquiva · ✸ golpe de brasa<br>no ar, puxe para baixo + ✸ = golpe para baixo (quica no inimigo) · para baixo + ⤒ desce da plataforma<br>◎ piado: o eco revela o que está escondido · ▦ mapa · o Ninho guarda o jogo</p>' +
@@ -487,12 +507,40 @@
     q('.ab-continuar').addEventListener('click', function () { comecar(false); });
     q('.ab-denovo').addEventListener('click', function () { comecar(true); });
     q('.ab-mapa-btn').addEventListener('click', function () { abrirMapa(estado === 'jogando'); });
-    el.mapa.addEventListener('click', function () { abrirMapa(false); });
-    el.somBtn.textContent = som.mudo() ? '🔇' : '🔊';
-    el.somBtn.addEventListener('click', function () { el.somBtn.textContent = som.alternar() ? '🔇' : '🔊'; });
+    q('.ab-mapa-x').addEventListener('click', function () { abrirMapa(false); });
+    q('.ab-zmais').addEventListener('click', function () { zoomMapa(1.35); });
+    q('.ab-zmenos').addEventListener('click', function () { zoomMapa(1 / 1.35); });
+    // mapa: arrastar move, dois dedos (ou a rodinha) dão zoom
+    var dedos = {};
+    el.mapaCv.addEventListener('pointerdown', function (e) { e.preventDefault(); try { el.mapaCv.setPointerCapture(e.pointerId); } catch (x) {} dedos[e.pointerId] = noPalco(e); });
+    el.mapaCv.addEventListener('pointermove', function (e) {
+      var ant = dedos[e.pointerId]; if (!ant) return;
+      var p = noPalco(e), ids = Object.keys(dedos);
+      if (ids.length === 1) moverMapa(p.x - ant.x, p.y - ant.y);
+      else if (ids.length === 2) {
+        var outro = dedos[ids[0] === String(e.pointerId) ? ids[1] : ids[0]];
+        var d0 = Math.hypot(ant.x - outro.x, ant.y - outro.y), d1 = Math.hypot(p.x - outro.x, p.y - outro.y);
+        if (d0 > 10) zoomMapa(d1 / d0);
+      }
+      dedos[e.pointerId] = p;
+    });
+    ['pointerup', 'pointercancel'].forEach(function (n) { el.mapaCv.addEventListener(n, function (e) { delete dedos[e.pointerId]; }); });
+    el.mapaCv.addEventListener('wheel', function (e) { e.preventDefault(); zoomMapa(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
+    el.somBtn.textContent = som.mudo() ? '🔇' : '🔊'; el.somBtn.classList.toggle('ab-mudo', som.mudo());
+    el.somBtn.addEventListener('click', function () { var m = som.alternar(); el.somBtn.textContent = m ? '🔇' : '🔊'; el.somBtn.classList.toggle('ab-mudo', m); });
     root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     montado = true;
+    carregarArteUI();
     return true;
+  }
+  // arte do HUD (botões, penas, barras): só liga quando todas as imagens chegaram;
+  // até lá (ou se faltar alguma) fica o HUD desenhado em CSS
+  var UI_ARTE = ['btn-pular', 'btn-golpe', 'btn-esquiva', 'btn-piado', 'btn-mapa', 'btn-som', 'stick-base', 'stick-pino',
+    'ic-pena', 'ic-penaperdida', 'ic-lampiao', 'ic-olho', 'ic-vagalume', 'ic-casulo', 'barra'];
+  function carregarArteUI() {
+    Promise.all(UI_ARTE.map(function (n) {
+      return new Promise(function (ok, erro) { var im = new Image(); im.onload = ok; im.onerror = erro; im.src = A + 'ui/' + n + '-v1.webp'; });
+    })).then(function () { if (el.root) el.root.classList.add('ab-arte'); }, function () {});
   }
 
   var TECLAS = { KeyM: 'mapa', ArrowLeft: 'esq', KeyA: 'esq', ArrowRight: 'dir', KeyD: 'dir', Space: 'pulo', ArrowUp: 'pulo', KeyW: 'pulo', KeyJ: 'golpe', KeyX: 'golpe', KeyK: 'piado', KeyC: 'piado', KeyL: 'esquiva', ShiftLeft: 'esquiva', KeyZ: 'esquiva', ArrowDown: 'baixo', KeyS: 'baixo' };
@@ -546,12 +594,26 @@
   }
   function carregarAssets(prog) {
     if (carregandoAst) return carregandoAst;
-    var nomes = ['coruja', 'fundo', 'meio', 'frente', 'coisaarrasta', 'coisaespera', 'coisainvestida', 'larva1', 'larva2', 'larva3', 'parede', 'chao', 'teto', 'borda', 'casulo', 'casulovazio', 'ninho', 'pena'];
+    var nomes = ['coruja', 'fundo', 'meio', 'frente', 'coisaarrasta', 'coisaespera', 'coisainvestida', 'larva1', 'larva2', 'larva3', 'parede', 'chao', 'teto', 'borda', 'casulo', 'casulovazio', 'ninho', 'pena',
+      'enf-jarra1', 'enf-jarra2', 'enf-tubos', 'enf-ovos', 'enf-costela', 'enf-vagem',
+      'ui/ic-ninho', 'ui/ic-fungo', 'ui/ic-casulo', 'ui/ic-vagalume', 'ui/ic-pena'];
     var out = {}, feitos = 0;
     // a grade de ocupação dos quadros da Coisa (para a agarrada)
     var grade = fetch(A + 'coisa-grade-v1.json').then(function (r) { if (!r.ok) throw new Error('grade'); return r.json(); })
       .then(function (j) { GRADE = j; decodificarGrade(); });
-    carregandoAst = Promise.all([grade].concat(nomes.map(function (n) {
+    // animações da coruja tiradas de vídeo (opcionais: sem elas, ficam as poses do atlas)
+    var anim = fetch(A + 'coruja-anim-v1.json').then(function (r) { if (!r.ok) throw new Error('anim'); return r.json(); })
+      .then(function (j) {
+        return Promise.all(Object.keys(j).map(function (k) {
+          return new Promise(function (ok) {
+            var im = new Image();
+            im.onload = function () { j[k].img = im; ANIM[k] = j[k]; ok(); };
+            im.onerror = function () { ok(); };
+            im.src = A + j[k].arquivo;
+          });
+        }));
+      }).catch(function () {});
+    carregandoAst = Promise.all([grade, anim].concat(nomes.map(function (n) {
       return new Promise(function (ok, erro) {
         var im = new Image();
         im.onload = function () { out[n] = im; feitos++; if (prog) prog(feitos / nomes.length); ok(); };
@@ -623,6 +685,7 @@
   // tirada de cada quadro: pega se a coruja estiver em cima do desenho.
   var CORPO_H = 7.0, CORPO_W = CORPO_H * 16 / 9;
   var GRADE = null;                 // coisa-grade-v1.json
+  var ANIM = {};                    // coruja-anim-v1.json: { andar: {arquivo, cols, rows, n, fps, lx, ly}, ... }
   var CLIPES = { arrasta: 'coisaarrasta', espera: 'coisaespera', investida: 'coisainvestida' };
   // investida: quadros 0–16 = o bote (rápido), 17–29 = recolher
   var INV_BOTE = 17, INV_FPS_BOTE = 18, INV_SEGURA = 0.3, INV_FPS_VOLTA = 12, INV_PICO = 0.4;
@@ -698,7 +761,7 @@
     cena.add(luzCoisa);
 
     var tex = {};
-    Object.keys(AST).forEach(function (k) { tex[k] = textura(AST[k]); });
+    Object.keys(AST).forEach(function (k) { if (k.indexOf('ui/') !== 0) tex[k] = textura(AST[k]); });
     ['parede', 'chao', 'teto', 'borda'].forEach(function (k) { repetir(tex[k]); });
 
     // materiais compartilhados por todas as salas
@@ -725,9 +788,13 @@
       pena: new T.MeshBasicMaterial({ map: tex.pena, transparent: true, depthWrite: false, fog: false }),
       vapor: null
     };
+    // enfeites do cenário (jarras, tubos, ovos, costela, vagem)
+    Object.keys(AST).forEach(function (k) {
+      if (k.indexOf('enf-') === 0) mats[k] = lambert(tex[k], 0xd0c8c8, 0x2a2228, { transparent: true, alphaTest: 0.35 });
+    });
     var brilhos = {
       verde: texBrilho(90, 240, 200), amarelo: texBrilho(255, 236, 140), brasa: texBrilho(255, 150, 60),
-      frio: texBrilho(170, 220, 255), quente: texBrilho(255, 190, 110)
+      frio: texBrilho(170, 220, 255), quente: texBrilho(255, 190, 110), branco: texBrilho(255, 255, 255)
     };
 
     // coruja: um plano só, a pose troca pelo offset da textura
@@ -739,6 +806,12 @@
     corMesh.position.z = 0.3;
     corMesh.renderOrder = 4;
     cena.add(corMesh);
+    var animMats = {};
+    Object.keys(ANIM).forEach(function (k) {
+      var a = ANIM[k], tx = textura(a.img);
+      tx.repeat.set(1 / a.cols, 1 / a.rows);
+      animMats[k] = new T.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: 0.3, color: 0xe6dcd2 });
+    });
     var brasa = new T.Sprite(new T.SpriteMaterial({ map: brilhos.brasa, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
     brasa.scale.set(1.1, 1.1, 1);
     cena.add(brasa);
@@ -767,12 +840,19 @@
     cena.add(anel);
 
     // frente (z +4): silhuetas de tentáculos, segue a câmera na vertical
-    var frenteMat = new T.MeshBasicMaterial({ map: tex.frente, transparent: true, depthWrite: false, fog: false, color: 0x8fa3a8 });
+    var frenteMat = new T.MeshBasicMaterial({ map: tex.frente, transparent: true, depthWrite: false, fog: false, color: 0x8fa3a8, opacity: 0.6 });
     var frente = new T.Group();
     frente.position.z = 4;
     cena.add(frente);
 
-    G = { cena: cena, cam: cam, renderer: renderer, luz: luz, hemi: hemi, mats: mats, brilhos: brilhos,
+    // partículas soltas (poeira, faíscas, gotas, penugem): um estoque fixo de sprites
+    var fx = [];
+    for (var i = 0; i < 48; i++) {
+      var sp = new T.Sprite(new T.SpriteMaterial({ map: brilhos.branco, transparent: true, depthWrite: false, fog: false }));
+      sp.visible = false; cena.add(sp);
+      fx.push({ s: sp, vida: 0, ini: 1, x: 0, y: 0, vx: 0, vy: 0, g: 0, esc: 0.2, tipo: '' });
+    }
+    G = { corMat: corMat, animMats: animMats, fx: fx, texGota: texGota(), cena: cena, cam: cam, renderer: renderer, luz: luz, hemi: hemi, mats: mats, brilhos: brilhos, texFundo: tex.fundo,
       corMesh: corMesh, tCor: tCor, brasa: brasa, larvaMats: larvaMats, anel: anel,
       frente: frente, frenteMat: frenteMat, camX: 0, camY: 2.2, camZ: CAM_Z, tAnel: 9, grupo: null,
       luzCoisa: luzCoisa, corte: corte, fantasmas: fantasmas, rastro: [], coisa: coisaG.corpo, coisaMats: coisaG.mats, coisaPartes: coisaG.partes, gotas: coisaG.gotas, tGota: 0 };
@@ -912,6 +992,33 @@
     [[frenteM, M.parede], [ladoM, M.lado], [chaoM, M.chao], [tetoM, M.teto], [bordaM, M.borda], [espM, M.espinho]].forEach(function (p) {
       var me = p[0].mesh(p[1]); if (me) gr.add(me);
     });
+    // ── enfeites: espalhados pelo chão (e alguns ovos pendurados no teto),
+    // sempre no mesmo lugar (sorteio com semente pela posição)
+    var ENF = ENFEITES[id] || [], sorte = function (a, b) { var v = Math.sin(a * 12.9898 + b * 78.233 + id.length * 3.1) * 43758.5453; return v - Math.floor(v); };
+    if (ENF.length) {
+      var prox = 3;
+      for (r = 1; r < H; r++) for (c = 3; c < W - 3; c++) {
+        if (sala.grade[r * W + c] !== 1 || sala.grade[(r - 1) * W + c] !== 0 || m[r - 1][c] !== '.') continue;
+        if (--prox > 0) continue;
+        prox = 5 + Math.floor(sorte(c, r) * 6);
+        var nomeE = ENF[Math.floor(sorte(r, c) * ENF.length)], imE = AST['enf-' + nomeE], hE = 0.9 + sorte(c + 1, r) * 0.7;
+        if (nomeE === 'costela') hE *= 1.6;
+        var eM = plano(hE * imE.width / imE.height, hE, M['enf-' + nomeE], 0, hE / 2 - 0.06);
+        eM.position.set(c + 0.5 + (sorte(c, r + 2) - 0.5) * 0.6, yDe(r) + 1, -0.35 - sorte(c + 3, r) * 0.9);
+        if (sorte(c + 5, r) > 0.5) eM.scale.x = -1;
+        gr.add(eM);
+      }
+      if (ENF.indexOf('ovos') >= 0 || id === 'casulo' || id === 'poco') {
+        for (r = 1; r < H - 3; r++) for (c = 3; c < W - 3; c += 1) {
+          if (!chaoReal(sala.grade[r * W + c]) || sala.grade[(r + 1) * W + c] !== 0 || sala.grade[(r + 2) * W + c] !== 0) continue;
+          if (sorte(c * 3, r) > 0.12) continue;
+          var hO = 1.1 + sorte(c, r * 5) * 0.6, oM = plano(hO * AST['enf-ovos'].width / AST['enf-ovos'].height, hO, M['enf-ovos'], 0, -hO / 2 + 0.1);
+          oM.position.set(c + 0.5, yDe(r), -0.6 - sorte(c, r + 9) * 0.8);
+          gr.add(oM);
+          sala.balanca = sala.balanca || []; sala.balanca.push({ m: oM, f: sorte(r, c) * 6 });
+        }
+      }
+    }
     // ── parede falsa: só a frente, um material próprio para sumir
     if (sala.falsas.length) {
       sala.matFalsa = M.parede.clone();
@@ -928,20 +1035,44 @@
     }
 
     // ── fundo (z −12) e meio (z −4): painéis cobrindo a sala com folga
-    var fH = 19, fW = fH * AST.fundo.width / AST.fundo.height, i, j, k = 0;
-    for (j = -1; j * fH < H + 8; j++) for (i = 0; i * fW < W + 22; i++) {
-      var f = plano(fW, fH, M.fundo);
-      f.position.set(-11 + i * fW, 3.4 + j * fH, -12);
-      if ((i + j) % 2) f.scale.x = -1;
+    // fundo próprio da sala (imagem do Gemini, carrega na primeira visita);
+    // painéis espelhados em volta do do meio para cobrir a paralaxe
+    var fundoMat = fundoDaSala(id), fH = 22, fW = fH * 16 / 9, i, j, k = 0;
+    var x0f = W / 2 - fW / 2 - Math.ceil((W / 2 + 14) / fW) * fW;
+    for (j = -1; (j - 0.5) * fH < H + 10; j++) for (i = 0; x0f + i * fW < W + 16; i++) {
+      var f = plano(fW, fH, fundoMat);
+      f.position.set(x0f + fW / 2 + i * fW, H / 2 + j * fH, -12);
+      var di = Math.round((x0f + fW / 2 + i * fW - W / 2) / fW);
+      if (di % 2) f.scale.x = -1;
+      if (j % 2) f.scale.y = -1;
       gr.add(f);
     }
     var mH = 9.5, mW = mH * AST.meio.width / AST.meio.height;
+    sala.meios = [];
     for (j = 0; j * mH * 0.8 < H + 4; j++) for (i = 0; i * mW * 0.82 < W + 12; i++) {
       var me = plano(mW, mH, M.meio);
       me.position.set(-5 + i * mW * 0.82, 2.4 + j * mH * 0.8 + (i % 2 ? 0.7 : -0.2), -4);
       if ((i + j + k) % 2) me.scale.x = -1;
       me.renderOrder = -1;
       gr.add(me);
+      sala.meios.push({ m: me, x: me.position.x, y: me.position.y, sx: me.scale.x, f: Math.random() * 6 });
+    }
+
+    // esporos flutuando (pontos aditivos, cor do clima da sala)
+    var NE = Math.round(clamp(W * H / 8, 40, 140)), pe = new Float32Array(NE * 3), ve = [];
+    for (i = 0; i < NE; i++) {
+      pe[i * 3] = Math.random() * W; pe[i * 3 + 1] = Math.random() * H; pe[i * 3 + 2] = -2.5 + Math.random() * 4;
+      ve.push({ vy: 0.08 + Math.random() * 0.25, f: Math.random() * 6, a: 0.15 + Math.random() * 0.35 });
+    }
+    var ge = new T.BufferGeometry(); ge.setAttribute('position', new T.Float32BufferAttribute(pe, 3));
+    var esp = new T.Points(ge, new T.PointsMaterial({ map: G.brilhos.branco, color: (ATMOS[id] || ATMOS.casulo).esporo, size: 0.16, sizeAttenuation: true,
+      transparent: true, opacity: 0.75, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
+    gr.add(esp);
+    sala.esporos = { p: esp, v: ve, n: NE };
+    // de onde pingam as gotas: bordas de teto com vão embaixo
+    sala.pingos = [];
+    for (r = 1; r < H - 2; r++) for (c = 1; c < W - 1; c++) {
+      if (chaoReal(sala.grade[r * W + c]) && sala.grade[(r + 1) * W + c] === 0 && sala.grade[(r + 2) * W + c] === 0) sala.pingos.push({ x: c + 0.5, y: yDe(r) });
     }
 
     // ── coisas da sala (pelos caracteres do mapa)
@@ -1024,6 +1155,82 @@
       G.frente.add(fr);
     }
   }
+  // ── partículas soltas
+  function soltarFx(tipo, x, y, vx, vy, vida, esc, cor) {
+    var p = null;
+    for (var i = 0; i < G.fx.length; i++) if (G.fx[i].vida <= 0) { p = G.fx[i]; break; }
+    if (!p) return;
+    p.tipo = tipo; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.vida = p.ini = vida; p.esc = esc;
+    p.g = tipo === 'gota' ? -9 : tipo === 'poeira' ? 0.6 : tipo === 'faisca' ? -2 : 0;
+    var m = p.s.material;
+    m.map = tipo === 'gota' ? G.texGota : G.brilhos.branco;
+    m.blending = tipo === 'faisca' ? T.AdditiveBlending : T.NormalBlending;
+    m.color.setHex(cor || 0xffffff);
+    p.s.visible = true;
+  }
+  function poeira(x, y, n) {
+    var cor = (ATMOS[sala.id] || ATMOS.casulo).ceu;
+    for (var i = 0; i < n; i++) soltarFx('poeira', x + (Math.random() - 0.5) * 0.5, y + 0.05, (Math.random() - 0.5) * 1.6, 0.3 + Math.random() * 0.6, 0.55 + Math.random() * 0.3, 0.22 + Math.random() * 0.18, cor);
+  }
+  // tudo que se mexe sozinho no cenário: esporos, painéis do meio, paredes respirando, gotas
+  function vidaDoCenario(dt, t) {
+    if (!sala) return;
+    var e = sala.esporos;
+    if (e) {
+      var a = e.p.geometry.attributes.position, arr = a.array;
+      for (var i = 0; i < e.n; i++) {
+        var v = e.v[i];
+        arr[i * 3] += Math.sin(t * 0.7 + v.f) * 0.004 + 0.002;
+        arr[i * 3 + 1] += v.vy * dt;
+        if (arr[i * 3 + 1] > sala.H + 1) { arr[i * 3 + 1] = -1; arr[i * 3] = Math.random() * sala.W; }
+        if (arr[i * 3] > sala.W + 1) arr[i * 3] = -1;
+      }
+      a.needsUpdate = true;
+      e.p.material.opacity = 0.55 + Math.sin(t * 1.3) * 0.2;
+    }
+    sala.meios.forEach(function (q) {
+      q.m.position.x = q.x + Math.sin(t * 0.25 + q.f) * 0.25;
+      q.m.position.y = q.y + Math.sin(t * 0.33 + q.f * 1.7) * 0.12;
+      q.m.scale.y = 1 + Math.sin(t * 0.5 + q.f) * 0.025;
+    });
+    if (sala.balanca) sala.balanca.forEach(function (q) { q.m.rotation.z = Math.sin(t * 0.8 + q.f) * 0.06; });
+    var pulso = 1 + Math.sin(t * 0.9) * 0.18 + Math.sin(t * 2.3) * 0.05;
+    G.mats.parede.emissiveIntensity = pulso; G.mats.lado.emissiveIntensity = pulso;
+    G.mats.chao.emissiveIntensity = 1 + Math.sin(t * 0.9 + 1) * 0.12;
+    // gotas caindo das bordas do teto perto da câmera
+    sala.tPingo = (sala.tPingo || 0) - dt;
+    if (sala.tPingo <= 0 && sala.pingos.length) {
+      sala.tPingo = 0.12 + Math.random() * 0.3;
+      var perto = sala.pingos.filter(function (q) { return Math.abs(q.x - G.camX) < 9 && Math.abs(q.y - G.camY) < 6; });
+      if (perto.length) { var q = perto[Math.floor(Math.random() * perto.length)]; soltarFx('gota', q.x + (Math.random() - 0.5) * 0.8, q.y, 0, 0, 1.6, 0.14, 0xb07a80); }
+    }
+    G.fx.forEach(function (p) {
+      if (p.vida <= 0) return;
+      p.vida -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.tipo === 'gota' && sala && bloqueia(cel(Math.floor(p.x), Math.floor(p.y)))) {
+        // bateu no chão: vira respingo
+        p.vida = 0;
+        for (var k = 0; k < 2; k++) soltarFx('poeira', p.x, Math.floor(p.y) + 1, (Math.random() - 0.5) * 1.2, 0.8, 0.3, 0.09, 0xb07a80);
+      }
+      var k2 = Math.max(0, p.vida / p.ini);
+      p.s.visible = p.vida > 0;
+      p.s.position.set(p.x, p.y, p.tipo === 'poeira' ? 0.35 : 0.5);
+      var es = p.tipo === 'poeira' ? p.esc * (1.6 - k2 * 0.6) : p.esc;
+      p.s.scale.set(es, p.tipo === 'gota' ? es * 2 : es, 1);
+      p.s.material.opacity = p.tipo === 'poeira' ? k2 * 0.35 : Math.min(1, k2 * 2);
+    });
+  }
+  // fundo de cada sala: material próprio, a imagem chega depois (até lá, o fundo comum tingido)
+  function fundoDaSala(id) {
+    G.fundos = G.fundos || {};
+    if (G.fundos[id]) return G.fundos[id];
+    var at = ATMOS[id] || ATMOS.casulo, mat = new T.MeshBasicMaterial({ map: G.texFundo, color: at.tinta });
+    G.fundos[id] = mat;
+    var im = new Image();
+    im.onload = function () { mat.map = textura(im); mat.color = new T.Color(0xc8ccd0); mat.needsUpdate = true; };
+    im.src = A + 'fundo-' + id + '-v1.webp';
+    return mat;
+  }
   function brilho(tx, esc, op) {
     var s = new T.Sprite(new T.SpriteMaterial({ map: tx, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: op, fog: false }));
     s.scale.set(esc, esc, 1);
@@ -1045,6 +1252,14 @@
     prog.visitadas[id] = true;
     prog.salaAtual = id;
     if (nova) { progGravar(); nomeSala(SALAS[id].nome); }
+    // clima da sala: névoa, céu e chão da luz ambiente
+    var at = ATMOS[id] || ATMOS.casulo;
+    G.cena.fog.color.setHex(at.nevoa);
+    G.cena.background.setHex(at.nevoa).multiplyScalar(0.45);
+    G.hemi.color.setHex(at.ceu); G.hemi.groundColor.setHex(at.chao);
+    // a camada do meio fica translúcida e tingida: quem dá a cara da sala é o fundo próprio
+    G.mats.meio.color.setHex(at.tinta); G.mats.meio.opacity = 0.5;
+    G.fx.forEach(function (p) { p.vida = 0; p.s.visible = false; });
     mirarCamera(true);
   }
   function nomeSala(txt) {
@@ -1174,6 +1389,7 @@
       ent.esquiva = false;
       if (c.esqCd <= 0 && (c.chao || c.esqAr) && c.tDano <= 0) {
         c.tEsq = ESQ_DUR; c.esqCd = ESQ_CD; c.vy = 0;
+        for (var fa = 0; fa < 6; fa++) soltarFx('faisca', c.x, c.y + 0.45, -c.lado * (1 + Math.random() * 3), (Math.random() - 0.5) * 2, 0.4, 0.18, 0xffa860);
         if (!c.chao) c.esqAr = false;
         c.invul = Math.max(c.invul, ESQ_DUR + 0.05);
         som.esquiva();
@@ -1191,6 +1407,7 @@
     c.descer -= dt;
     if (c.buffer > 0 && c.coyote > 0 && c.tDano <= 0) {
       c.vy = PULO; c.chao = 0; c.coyote = 0; c.buffer = 0; c.tAgacha = 0; c.tEsq = 0;
+      c.estica = 0.16; poeira(c.x, c.y, 3);
       som.pulo();
     }
     // pulo curto ao soltar cedo
@@ -1212,7 +1429,7 @@
     if (c.vy <= 0) {
       pisou = moverY(c, c.vy * dt);
       if (pisou) {
-        if (!c.chao && yAntes - c.y > 0.6) { c.tAgacha = 0.09; som.pouso(); }
+        if (!c.chao && yAntes - c.y > 0.6) { c.tAgacha = 0.09; som.pouso(); c.estica = -clamp((yAntes - c.y) * 0.08, 0.08, 0.24); poeira(c.x, c.y, 5); }
         c.vy = 0; c.chao = pisou; c.esqAr = true;
       } else c.chao = noChao(c);
     } else { moverY(c, c.vy * dt); c.chao = 0; }
@@ -1572,51 +1789,141 @@
     el.toque.style.display = 'none';
   }
 
-  // mapa: as salas já visitadas, desenhadas célula a célula
+  // mapa: as salas já visitadas, desenhadas célula a célula, com contorno,
+  // ícones (ninho, fungo, casulo, pena, vagalume) e as passagens que ainda
+  // levam a lugar desconhecido. Arrasta para mover, pinça/rodinha para zoom.
+  var MAPA = { esc: 0, cx: 0, cy: 0 };
   function abrirMapa(abrir) {
     if (abrir && estado === 'jogando') {
       estado = 'mapa'; soltarTudo();
       el.mapa.style.display = '';
+      var S = sala.S;
+      MAPA.cx = S.mx + cor.x; MAPA.cy = S.my + sala.H - cor.y;   // centra na coruja
+      MAPA.esc = 0;
       desenharMapa();
     } else if (!abrir && estado === 'mapa') {
       estado = 'jogando'; el.mapa.style.display = 'none'; tAnt = 0;
     }
   }
+  function moverMapa(dx, dy) { if (!MAPA.esc) return; MAPA.cx -= dx / MAPA.esc; MAPA.cy -= dy / MAPA.esc; desenharMapa(); }
+  function zoomMapa(f) { if (!MAPA.esc) return; MAPA.esc = clamp(MAPA.esc * f, 3, 40); desenharMapa(); }
+  function corSala(id) { var a = ATMOS[id] || ATMOS.casulo; return a.mapa; }
   function desenharMapa() {
     var cv = el.mapaCv, pw = el.palco.offsetWidth, ph = el.palco.offsetHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = pw * dpr; cv.height = ph * dpr; cv.style.width = pw + 'px'; cv.style.height = ph + 'px';
-    var x = cv.getContext('2d'), x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    Object.keys(SALAS).forEach(function (k) {
-      var S = SALAS[k];
-      x0 = Math.min(x0, S.mx); y0 = Math.min(y0, S.my); x1 = Math.max(x1, S.mx + S.mapa[0].length); y1 = Math.max(y1, S.my + S.mapa.length);
+    if (cv.width !== Math.round(pw * dpr)) { cv.width = Math.round(pw * dpr); cv.height = Math.round(ph * dpr); cv.style.width = pw + 'px'; cv.style.height = ph + 'px'; }
+    var x = cv.getContext('2d'), W = cv.width, H = cv.height;
+    if (!MAPA.esc) MAPA.esc = Math.min(W / 70, H / 36) / dpr;   // ~70 células na largura
+    var e = MAPA.esc * dpr, ox = W / 2 - MAPA.cx * e, oy = H / 2 - MAPA.cy * e;
+    function X(gx) { return ox + gx * e; }
+    function Y(gy) { return oy + gy * e; }
+    // fundo: membrana escura com vinheta
+    var g = x.createRadialGradient(W / 2, H / 2, H * 0.1, W / 2, H / 2, W * 0.7);
+    g.addColorStop(0, '#0d1b1d'); g.addColorStop(1, '#020506');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.strokeStyle = 'rgba(120,180,170,.05)'; x.lineWidth = 1;
+    for (var gl = Math.floor(-ox / e / 5) * 5; X(gl) < W; gl += 5) { x.beginPath(); x.moveTo(X(gl), 0); x.lineTo(X(gl), H); x.stroke(); }
+    for (gl = Math.floor(-oy / e / 5) * 5; Y(gl) < H; gl += 5) { x.beginPath(); x.moveTo(0, Y(gl)); x.lineTo(W, Y(gl)); x.stroke(); }
+    var ids = Object.keys(SALAS), visit = ids.filter(function (k) { return prog.visitadas[k]; });
+    function vazio(S, k, r, c) {
+      if (r < 0 || c < 0 || r >= S.mapa.length || c >= S.mapa[0].length) return false;
+      var ch = S.mapa[r][c];
+      return ch !== '#' && ch !== '^' && !(ch === 'P' && !prog.paredes[k]);
+    }
+    // salas vizinhas ainda não visitadas: só o contorno pontilhado (sabe-se que existe uma porta ali)
+    visit.forEach(function (k) {
+      Object.keys(SALAS[k].saidas).forEach(function (sk) {
+        var id = SALAS[k].saidas[sk][0];
+        if (!SALAS[id] || prog.visitadas[id]) return;
+        var R = SALAS[id];
+        x.setLineDash([e * 0.6, e * 0.5]); x.strokeStyle = 'rgba(160,200,190,.25)'; x.lineWidth = Math.max(1, e * 0.15);
+        x.strokeRect(X(R.mx) + e, Y(R.my) + e, (R.mapa[0].length - 2) * e, (R.mapa.length - 2) * e);
+        x.setLineDash([]);
+      });
     });
-    var esc = Math.min(cv.width * 0.9 / (x1 - x0), cv.height * 0.8 / (y1 - y0));
-    var ox = (cv.width - (x1 - x0) * esc) / 2 - x0 * esc, oy = (cv.height - (y1 - y0) * esc) / 2 - y0 * esc;
-    x.fillStyle = 'rgba(3,8,10,.94)'; x.fillRect(0, 0, cv.width, cv.height);
-    Object.keys(SALAS).forEach(function (k) {
-      if (!prog.visitadas[k]) return;
-      var S = SALAS[k], atual = k === sala.id;
-      x.fillStyle = atual ? 'rgba(120,200,190,.16)' : 'rgba(90,140,140,.1)';
-      x.fillRect(ox + S.mx * esc, oy + S.my * esc, S.mapa[0].length * esc, S.mapa.length * esc);
-      S.mapa.forEach(function (l, r) {
-        for (var c = 0; c < l.length; c++) {
-          var ch = l[c];
-          if (ch === '#' || (ch === 'P' && !prog.paredes[k])) continue;
-          x.fillStyle = ch === '^' ? '#7a3a3a' : ch === '=' ? '#9fb9b2' : (atual ? '#3f6f6a' : '#2d4f4c');
-          var h = ch === '=' ? esc * 0.35 : esc;
-          x.fillRect(ox + (S.mx + c) * esc, oy + (S.my + r) * esc, esc + 0.5, h + 0.5);
+    visit.forEach(function (k) {
+      var S = SALAS[k], atual = k === sala.id, cor0 = corSala(k), r, c;
+      // miolo da sala
+      x.fillStyle = atual ? cor0[1] : cor0[0];
+      for (r = 0; r < S.mapa.length; r++) for (c = 0; c < S.mapa[r].length; c++) {
+        if (vazio(S, k, r, c)) x.fillRect(X(S.mx + c) - 0.5, Y(S.my + r) - 0.5, e + 1, e + 1);
+      }
+      // contorno (onde vazio encosta em parede)
+      x.strokeStyle = atual ? '#cfeee6' : '#8fb9b0'; x.lineWidth = Math.max(1.2, e * 0.18); x.lineCap = 'round';
+      x.beginPath();
+      for (r = 0; r < S.mapa.length; r++) for (c = 0; c < S.mapa[r].length; c++) {
+        if (!vazio(S, k, r, c)) continue;
+        var gx = S.mx + c, gy = S.my + r;
+        if (!vazio(S, k, r - 1, c) && r > 0) { x.moveTo(X(gx), Y(gy)); x.lineTo(X(gx + 1), Y(gy)); }
+        if (!vazio(S, k, r + 1, c) && r < S.mapa.length - 1) { x.moveTo(X(gx), Y(gy + 1)); x.lineTo(X(gx + 1), Y(gy + 1)); }
+        if (!vazio(S, k, r, c - 1) && c > 0) { x.moveTo(X(gx), Y(gy)); x.lineTo(X(gx), Y(gy + 1)); }
+        if (!vazio(S, k, r, c + 1) && c < S.mapa[r].length - 1) { x.moveTo(X(gx + 1), Y(gy)); x.lineTo(X(gx + 1), Y(gy + 1)); }
+      }
+      x.stroke();
+      // plataformas e espinhos
+      for (r = 0; r < S.mapa.length; r++) for (c = 0; c < S.mapa[r].length; c++) {
+        var ch = S.mapa[r][c];
+        if (ch === '=') { x.fillStyle = '#d6ebe4'; x.fillRect(X(S.mx + c), Y(S.my + r), e + 0.5, Math.max(1.5, e * 0.22)); }
+        else if (ch === '^') { x.fillStyle = '#c0504a'; x.beginPath(); x.moveTo(X(S.mx + c), Y(S.my + r + 1)); x.lineTo(X(S.mx + c + 0.5), Y(S.my + r + 0.3)); x.lineTo(X(S.mx + c + 1), Y(S.my + r + 1)); x.fill(); }
+      }
+      // ícones
+      for (r = 0; r < S.mapa.length; r++) for (c = 0; c < S.mapa[r].length; c++) {
+        ch = S.mapa[r][c];
+        var ix = X(S.mx + c + 0.5), iy = Y(S.my + r + 0.5), uid = k + ':' + c + ':' + r, raio = Math.max(3 * dpr, e * 0.55);
+        if (ch === 'N') iconeMapa(x, 'ninho', ix, iy, raio * 1.6);
+        else if (ch === 'F') iconeMapa(x, 'fungo', ix, iy, raio);
+        else if (ch === 'C') iconeMapa(x, prog.casulos[uid] ? 'casuloaberto' : 'casulo', ix, iy, raio * 1.2);
+        else if (ch === 'V' && !prog.vagas[uid]) iconeMapa(x, 'vagalume', ix, iy, raio);
+        else if (ch === 'E' && !prog.hab.planar) iconeMapa(x, 'pena', ix, iy, raio * 1.3);
+      }
+      // portas para o desconhecido: seta pulsante
+      Object.keys(S.saidas).forEach(function (sk) {
+        var id = S.saidas[sk][0];
+        if (id === 'fim' || !SALAS[id] || prog.visitadas[id]) return;
+        var lado = sk[0], mm = S.mapa, HH = mm.length, WW = mm[0].length, lista = [];
+        for (var i = 0; i < (lado === 'e' || lado === 'd' ? HH : WW); i++) {
+          var ch2 = lado === 'e' ? mm[i][0] : lado === 'd' ? mm[i][WW - 1] : lado === 'c' ? mm[0][i] : mm[HH - 1][i];
+          if (ch2 !== '#' && ch2 !== 'P' && ch2 !== '^') lista.push(i);
         }
+        if (!lista.length) return;
+        var m = lista[Math.floor(lista.length / 2)], ax = lado === 'e' ? S.mx - 0.6 : lado === 'd' ? S.mx + WW + 0.6 : S.mx + m + 0.5;
+        var ay = lado === 'c' ? S.my - 0.6 : lado === 'b' ? S.my + HH + 0.6 : S.my + m + 0.5;
+        iconeMapa(x, 'saida', X(ax), Y(ay), Math.max(5 * dpr, e * 0.9), lado);
       });
-      S.mapa.forEach(function (l, r) {
-        var i = l.indexOf('N');
-        if (i >= 0) { x.fillStyle = '#ffb45a'; x.font = Math.round(esc * 3) + 'px sans-serif'; x.textAlign = 'center'; x.fillText('⌂', ox + (S.mx + i + 0.5) * esc, oy + (S.my + r + 0.9) * esc); }
-      });
-      x.fillStyle = 'rgba(200,230,225,.75)'; x.font = Math.round(Math.max(10 * dpr, esc * 1.6)) + 'px sans-serif'; x.textAlign = 'left';
-      x.fillText(S.nome, ox + (S.mx + 2.5) * esc, oy + (S.my + 3.6) * esc);
     });
-    var S = sala.S, gx = S.mx + cor.x, gy = S.my + sala.H - cor.y - 0.5;
-    x.fillStyle = '#ff9a3c'; x.beginPath(); x.arc(ox + gx * esc, oy + gy * esc, Math.max(4 * dpr, esc * 0.9), 0, Math.PI * 2); x.fill();
-    x.strokeStyle = '#ffe2b8'; x.lineWidth = dpr * 1.5; x.stroke();
+    // nomes das salas
+    visit.forEach(function (k) {
+      var S = SALAS[k], fs = Math.round(clamp(e * 1.5, 11 * dpr, 22 * dpr));
+      x.font = '800 ' + fs + 'px Syne, "DM Sans", sans-serif'; x.textAlign = 'center';
+      x.fillStyle = 'rgba(0,0,0,.6)'; x.fillText(S.nome.toUpperCase(), X(S.mx + S.mapa[0].length / 2) + dpr, Y(S.my) - fs * 0.35 + dpr);
+      x.fillStyle = k === sala.id ? '#ffe2b8' : 'rgba(214,236,228,.85)';
+      x.fillText(S.nome.toUpperCase(), X(S.mx + S.mapa[0].length / 2), Y(S.my) - fs * 0.35);
+    });
+    // a coruja: o rosto do atlas, com halo
+    var S2 = sala.S, px = X(S2.mx + cor.x), py = Y(S2.my + sala.H - cor.y - 0.5), rr = Math.max(9 * dpr, e * 1.4);
+    var hg = x.createRadialGradient(px, py, 0, px, py, rr * 1.8);
+    hg.addColorStop(0, 'rgba(255,170,80,.55)'); hg.addColorStop(1, 'rgba(255,170,80,0)');
+    x.fillStyle = hg; x.beginPath(); x.arc(px, py, rr * 1.8, 0, Math.PI * 2); x.fill();
+    if (AST && AST.coruja) {
+      var cw = AST.coruja.width / 4;
+      x.drawImage(AST.coruja, 0, 0, cw, cw * 0.62, px - rr, py - rr * 1.05, rr * 2, rr * 1.24);
+    }
+  }
+  // ícones do mapa: imagem do HUD quando existe, senão desenho simples
+  function iconeMapa(x, tipo, ix, iy, r, lado) {
+    var im = AST && AST[{ ninho: 'ui/ic-ninho', fungo: 'ui/ic-fungo', casulo: 'ui/ic-casulo', vagalume: 'ui/ic-vagalume', pena: 'ui/ic-pena' }[tipo]];
+    if (im) { x.drawImage(im, ix - r, iy - r, r * 2, r * 2); return; }
+    x.save(); x.translate(ix, iy);
+    if (tipo === 'ninho') { x.fillStyle = '#ffb45a'; x.beginPath(); x.moveTo(-r, 0); x.lineTo(0, -r * 0.9); x.lineTo(r, 0); x.lineTo(r * 0.7, 0); x.lineTo(r * 0.7, r * 0.8); x.lineTo(-r * 0.7, r * 0.8); x.lineTo(-r * 0.7, 0); x.fill(); }
+    else if (tipo === 'fungo') { x.fillStyle = '#59e8c9'; x.beginPath(); x.arc(0, 0, r * 0.6, Math.PI, 0); x.fill(); x.fillRect(-r * 0.12, 0, r * 0.24, r * 0.6); }
+    else if (tipo === 'casulo' || tipo === 'casuloaberto') { x.fillStyle = tipo === 'casulo' ? '#ff8a4a' : '#5d6a68'; x.beginPath(); x.ellipse(0, 0, r * 0.5, r * 0.75, 0, 0, Math.PI * 2); x.fill(); }
+    else if (tipo === 'vagalume') { x.fillStyle = '#ffe98c'; x.beginPath(); x.arc(0, 0, r * 0.45, 0, Math.PI * 2); x.fill(); }
+    else if (tipo === 'pena') { x.strokeStyle = '#ffd08a'; x.lineWidth = r * 0.25; x.beginPath(); x.moveTo(-r * 0.5, r * 0.7); x.quadraticCurveTo(r * 0.2, 0, r * 0.4, -r * 0.8); x.stroke(); }
+    else if (tipo === 'saida') {
+      var ang = { e: Math.PI, d: 0, c: -Math.PI / 2, b: Math.PI / 2 }[lado] || 0, pul = 0.8 + Math.sin(tempoGlobal * 4) * 0.2;
+      x.rotate(ang); x.fillStyle = 'rgba(170,220,255,' + (0.6 + 0.3 * pul) + ')';
+      x.beginPath(); x.moveTo(r * pul, 0); x.lineTo(-r * 0.5, -r * 0.6); x.lineTo(-r * 0.2, 0); x.lineTo(-r * 0.5, r * 0.6); x.fill();
+    }
+    x.restore();
   }
 
   /* ══════════════════════════════════════════════════════════════
@@ -1659,13 +1966,31 @@
     var c = cor || { x: 1.4, y: 0, lado: 1, vx: 0, brasa: 1, calma: 1, vida: VIDA_MAX, chao: true, tParado: 0, tAnda: 0, invul: 0, tEsq: 0 };
     var t = tempoGlobal;
     // ── pose da coruja
-    var pz = POSES[poseAtual()];
+    var nomePose = poseAtual(), pz = POSES[nomePose];
     G.tCor.offset.set((pz.i % 4) / 4, 1 - (Math.floor(pz.i / 4) + 1) / 3);
-    var bob = (c.chao && Math.abs(c.vx) > 0.3) ? Math.abs(Math.sin(c.tAnda * 14)) * 0.05 : Math.sin(t * 2.2) * 0.012;
+    // quadro do vídeo (andar, planar, parado) quando a animação existe
+    var clipe = null;
+    if (ANIM.andar && c.chao && Math.abs(c.vx) > 0.3 && (nomePose === 'andar' || nomePose === 'parado')) clipe = 'andar';
+    else if (ANIM.planar && nomePose === 'planar' && c.planando) clipe = 'planar';
+    else if (ANIM.parado && nomePose === 'parado') clipe = 'parado';
+    var matCor = clipe ? G.animMats[clipe] : G.corMat;
+    if (G.corMesh.material !== matCor) G.corMesh.material = matCor;
+    if (clipe) {
+      var an = ANIM[clipe], tq = clipe === 'andar' ? c.tAnda * an.fps * clamp(Math.abs(c.vx) / VEL, 0.6, 1.3) : t * an.fps, qq = Math.floor(tq) % an.n;
+      matCor.map.offset.set((qq % an.cols) / an.cols, 1 - (Math.floor(qq / an.cols) + 1) / an.rows);
+      pz = { lx: an.lx, ly: an.ly };
+    }
+    var bob = clipe ? 0 : (c.chao && Math.abs(c.vx) > 0.3) ? Math.abs(Math.sin(c.tAnda * 14)) * 0.05 : Math.sin(t * 2.2) * 0.012;
     var m = G.corMesh;
     m.position.x = c.x; m.position.y = c.y + bob;
-    m.scale.x = c.lado * (c.tEsq > 0 ? 1.25 : 1);
-    m.scale.y = c.tEsq > 0 ? 0.85 : 1;
+    // estica no pulo, achata no pouso (volta sozinha)
+    c.estica = (c.estica || 0) * Math.pow(0.0008, dt);
+    var es = c.estica + (c.planando ? Math.sin(t * 9) * 0.03 : 0);
+    var escAnim = clipe && ANIM[clipe].esc || 1;
+    m.scale.x = c.lado * (c.tEsq > 0 ? 1.25 : 1) * (1 - es * 0.7) * escAnim;
+    m.scale.y = (c.tEsq > 0 ? 0.85 : 1) * (1 + es) * escAnim;
+    // poeira ao correr
+    if (c.chao && Math.abs(c.vx) > 3 && Math.random() < dt * 6) poeira(c.x - c.lado * 0.2, c.y, 1);
     m.visible = !(c.invul > 0 && c.tEsq <= 0 && Math.floor(t * 16) % 2 === 0 && c.tDano <= 0);
     m.rotation.z = c.chao ? 0 : clamp(-c.vx * 0.02 * c.lado, -0.12, 0.12) * c.lado;
     // rastro da esquiva
@@ -1679,7 +2004,8 @@
     });
 
     // ── brasa: luz real + brilho
-    var lx = c.x + (pz.lx - 0.5) * CEL * c.lado, ly = c.y + bob + (1 - pz.ly) * CEL - 0.03;
+    var balanco = Math.sin(t * 2.1) * 0.02 + (c.chao && Math.abs(c.vx) > 0.3 ? Math.sin(c.tAnda * 14) * 0.035 : 0);
+    var lx = c.x + ((pz.lx - 0.5) * CEL + balanco) * c.lado, ly = c.y + bob + (1 - pz.ly) * CEL - 0.03;
     var tremor = 0.9 + Math.sin(t * 23) * 0.05 + Math.sin(t * 37.3) * 0.04 + (Math.random() - 0.5) * 0.06;
     var f = c.brasa;
     G.luz.position.set(lx, ly + 0.1, 1.4);
@@ -1804,12 +2130,15 @@
     if (jogo) { sh += jogo.shake * 0.5; jogo.shake = Math.max(0, jogo.shake - dt * 1.5); }
     // na fuga a câmera afasta um pouco para caber a Coisa inteira
     G.camZ = lerp(G.camZ, fuga ? CAM_Z + 3 : CAM_Z, Math.min(1, dt * 1.5));
-    G.cam.position.set(G.camX + (Math.random() - 0.5) * sh, G.camY + (Math.random() - 0.5) * sh, G.camZ);
+    // a câmera respira de leve (nada fica parado de verdade)
+    var resp = Math.sin(t * 0.6) * 0.06, resp2 = Math.sin(t * 0.37) * 0.05;
+    G.cam.position.set(G.camX + resp2 + (Math.random() - 0.5) * sh, G.camY + resp + (Math.random() - 0.5) * sh, G.camZ);
+    vidaDoCenario(dt, t);
     G.cam.lookAt(G.camX, G.camY - 0.5, 0);
     G.frente.position.y = G.camY - 0.3;
     // com a câmera afastada, a frente cresce junto para manter o mesmo enquadramento
     // (um pouco maior que o quadro: a moldura fica mais nas bordas)
-    var fs = (G.camZ - 4) / (CAM_Z - 4) * 1.12; G.frente.scale.set(fs, fs, 1);
+    var fs = (G.camZ - 4) / (CAM_Z - 4) * 1.5; G.frente.scale.set(fs, fs, 1);
 
     // ── HUD e efeitos (DOM)
     el.brasa.style.width = (f * 100).toFixed(1) + '%';

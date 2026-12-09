@@ -16,6 +16,7 @@ Este arquivo é carregado inteiro em toda conversa: mantenha curto. Os números 
 - `npm run build` minifica tudo, confere os globais `window.*` e sobe a versão do SW. Não rode terser/csso na mão.
 - Mudanças mínimas e cirúrgicas; nada de função/elemento novo sem necessidade. Comentários em português.
 - Credenciais só em GAS Script Properties. O código do GAS fica em `ferramentas/gas/` (fora do GitHub); publicar: `npm run gas:publicar`.
+- **Todo jogo novo (e jogo repaginado) precisa jogar com controle Bluetooth** (Gamepad API, layout "standard", testado com o Ipega 9076): leitura a cada quadro, menus com foco + A confirma, Start = pausa/mapa, botões de toque somem quando o controle é usado. Modelo: `Jogos/abduzida.js` (bloco `CONTROLE (Gamepad API)`) e `Jogos/naopare.js`.
 - Regras do Firebase: `firestore.rules` / `database.rules.json` → `npm run regras:firestore` / `npm run regras:realtime`.
 - Antes de publicar: `npm run build:checar` e `npm run lint` (é o que o GitHub Actions roda). `npm run testar` = testes de fumaça (Playwright).
 - Deploy = push na `main` (GitHub Pages, angatubaon.com.br). `_headers.txt` é legado da Netlify, sem efeito.

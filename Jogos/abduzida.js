@@ -526,6 +526,7 @@
         '<div class="ab-tela ab-titulo">' +
           '<h1>ABDUZIDA</h1><p class="ab-sub">o Porão de Amostras · F1</p>' +
           '<p class="ab-dica">Arraste o dedo na esquerda para andar · ⤒ pular · » esquiva · ✸ golpe de brasa<br>no ar, puxe para baixo + ✸ = golpe para baixo (quica no inimigo) · para baixo + ⤒ desce da plataforma<br>◎ piado: o eco revela o que está escondido e fecha os olhos das paredes · ▦ mapa · o Ninho guarda o jogo<br>solte os bichos de Angatuba presos nos casulos: no Ninho, cada um te ajuda</p>' +
+          '<p class="ab-padica">🎮 Controle: <b>analógico</b> anda · <b>A</b> pula · <b>X</b> golpe · <b>B</b> esquiva · <b>Y</b> piado · <b>Start</b> mapa</p>' +
           '<button class="ab-btn ab-continuar" style="display:none">Continuar</button> ' +
           '<button class="ab-btn ab-comecar">Novo jogo</button>' +
         '</div>' +
@@ -615,6 +616,8 @@
     el.mapaCv.addEventListener('wheel', function (e) { e.preventDefault(); zoomMapa(e.deltaY < 0 ? 1.15 : 1 / 1.15); }, { passive: false });
     el.somBtn.textContent = som.mudo() ? '🔇' : '🔊'; el.somBtn.classList.toggle('ab-mudo', som.mudo());
     el.somBtn.addEventListener('click', function () { var m = som.alternar(); el.somBtn.textContent = m ? '🔇' : '🔊'; el.somBtn.classList.toggle('ab-mudo', m); });
+    // tocou na tela de novo: os botões de toque voltam
+    root.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse' && PAD.usado) padUso(false); }, true);
     root.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     montado = true;
     carregarArteUI();
@@ -641,6 +644,104 @@
   }
   function aoSoltar(e) { var k = TECLAS[e.code]; if (k) ent[k] = false; }
   function soltarTudo() { ent.esq = ent.dir = ent.pulo = ent.golpe = ent.piado = ent.esquiva = ent.baixo = false; ent.eixoX = 0; }
+
+  /* ══════════════════════════════════════════════════════════════
+     CONTROLE (Gamepad API) — mesmo esquema dos outros jogos
+     Lido a cada quadro no laço (a Gamepad API não tem eventos de botão).
+     Mapa (layout "standard", Xbox/Ipega no modo X-input):
+       analógico esq. / D-pad ← → .... andar (analógico: proporcional)
+       analógico / D-pad ↓ ............. descer da plataforma / golpe para baixo
+       A (0) ........................... pular
+       X (2) ou RT (7) ................. golpe de brasa
+       B (1) ou RB (5) ................. esquiva
+       Y (3) ou LB (4) ................. piado (eco)
+       Start (9) ou Select (8) ......... abre/fecha o mapa (serve de pausa)
+     Título e fim: ↑↓←→ movem o foco, A ou Start confirma.
+     Mapa: analógico move, RB/RT aproxima, LB/LT afasta, B/Start fecha.
+  ══════════════════════════════════════════════════════════════ */
+  var PAD = { on: false, usado: false, antes: {}, seg: {}, bloq: {}, foco: null };
+  function padLista() {
+    var out = [];
+    try {
+      var l = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (var i = 0; i < l.length; i++) if (l[i] && l[i].connected !== false) out.push(l[i]);
+    } catch (e) {}
+    return out;
+  }
+  function padBt(gp, b) { var x = gp.buttons && gp.buttons[b]; return !!x && (x.pressed || x.value > 0.5); }
+  function padFocar(b) {
+    var l = el.root.querySelectorAll('.ab-foco');
+    for (var i = 0; i < l.length; i++) l[i].classList.remove('ab-foco');
+    PAD.foco = b; if (b) b.classList.add('ab-foco');
+  }
+  // o controle só mexe nas teclas que ele mesmo apertou (não atrapalha o toque/teclado)
+  function padSet(k, v) {
+    if (v) { if (!PAD.seg[k]) { if (k === 'pulo' && !ent.pulo) ent.puloBorda = true; ent[k] = true; } PAD.seg[k] = true; }   // só na apertada (o golpe é consumido pelo jogo)
+    else if (PAD.seg[k]) { PAD.seg[k] = false; ent[k] = false; }
+  }
+  function padSoltar() {
+    for (var k in PAD.seg) if (PAD.seg[k]) { PAD.seg[k] = false; ent[k] = false; }
+    if (PAD.seg.mov) { PAD.seg.mov = false; ent.eixoX = 0; ent.esq = ent.dir = false; }
+  }
+  function padUso(u) {
+    PAD.usado = u;
+    if (el.palco) { el.palco.classList.toggle('ab-padusa', u); el.palco.classList.toggle('ab-padon', PAD.on); }
+  }
+  function aoPadLigou() { PAD.on = true; padUso(PAD.usado); }
+  function aoPadDesligou() {
+    if (padLista().length) return;
+    PAD.on = false; padSoltar(); padFocar(null); padUso(false);
+    // controle caiu no meio do jogo: abre o mapa (que congela tudo)
+    if (estado === 'jogando') abrirMapa(true);
+  }
+  function padPoll() {
+    var gp = padLista()[0];
+    if (!gp) { if (PAD.on) aoPadDesligou(); return; }
+    if (!PAD.on) aoPadLigou();
+    var ax = (gp.axes && gp.axes[0]) || 0, ay = (gp.axes && gp.axes[1]) || 0;
+    var B = function (i) { return padBt(gp, i); };
+    // bordas (apertou agora): botões + analógico como direcional
+    var now = { 0: B(0), 1: B(1), 8: B(8), 9: B(9), 100: B(12) || ay < -0.6, 101: B(13) || ay > 0.6, 102: B(14) || ax < -0.6, 103: B(15) || ax > 0.6 };
+    var bd = {}, alguma = false;
+    for (var i in now) { bd[i] = now[i] && !PAD.antes[i]; PAD.antes[i] = now[i]; if (now[i]) alguma = true; }
+    if (!alguma && (B(2) || B(3) || B(4) || B(5) || B(6) || B(7) || Math.abs(ax) > 0.3 || Math.abs(ay) > 0.3)) alguma = true;
+    if (alguma && !PAD.usado) padUso(true);
+
+    if (estado === 'jogando') {
+      var eixo = (B(14) || B(15)) ? (B(15) ? 1 : -1)
+        : (Math.abs(ax) < 0.18 ? 0 : clamp((Math.abs(ax) - 0.18) / 0.45, 0, 1) * (ax < 0 ? -1 : 1));
+      if (eixo) { ent.eixoX = eixo; ent.esq = eixo < 0; ent.dir = eixo > 0; PAD.seg.mov = true; }
+      else if (PAD.seg.mov) { PAD.seg.mov = false; ent.eixoX = 0; ent.esq = ent.dir = false; }
+      var acoes = { pulo: B(0), golpe: B(2) || B(7), esquiva: B(1) || B(5), piado: B(3) || B(4),
+        baixo: B(13) || (ay > 0.55 && Math.abs(ax) < 0.8) };
+      for (var k in acoes) {
+        var v = acoes[k];
+        // botão que já estava apertado ao entrar no jogo (ex.: o A do título) só vale depois de soltar
+        if (PAD.bloq[k]) { if (!v) PAD.bloq[k] = false; v = false; }
+        padSet(k, v);
+      }
+      if (bd[9] || bd[8]) abrirMapa(true);
+      return;
+    }
+    // fora do jogo: solta tudo e marca o que está apertado como "bloqueado"
+    padSoltar();
+    PAD.bloq = { pulo: B(0), golpe: B(2) || B(7), esquiva: B(1) || B(5), piado: B(3) || B(4), baixo: B(13) };
+    if (estado === 'mapa') {
+      if (bd[1] || bd[9] || bd[8]) { abrirMapa(false); return; }
+      if (Math.abs(ax) > 0.2 || Math.abs(ay) > 0.2) moverMapa(-ax * 14, -ay * 14);
+      if (B(5) || B(7)) zoomMapa(1.04); else if (B(4) || B(6)) zoomMapa(1 / 1.04);
+      return;
+    }
+    // título / fim: foco nos botões visíveis
+    var tela = estado === 'fim' ? el.fim : el.titulo;
+    var itens = [].filter.call(tela.querySelectorAll('.ab-btn'), function (b) { return b.style.display !== 'none'; });
+    if (!itens.length || tela.style.display === 'none') return;
+    if (itens.indexOf(PAD.foco) < 0) padFocar(itens[0]);
+    var ix = itens.indexOf(PAD.foco);
+    if (bd[100] || bd[102]) padFocar(itens[(ix + itens.length - 1) % itens.length]);
+    else if (bd[101] || bd[103]) padFocar(itens[(ix + 1) % itens.length]);
+    else if (bd[0] || bd[9]) { som.liga(); PAD.foco.click(); padFocar(null); }
+  }
 
   /* ── layout: palco ocupa tudo; em pé, gira 90° ───────────────── */
   function layout() {
@@ -2692,6 +2793,7 @@
     tAnt = t;
     if (dt > 0.05) dt = 0.05;
     tempoGlobal += dt;
+    padPoll();
     if (estado === 'jogando') {
       // hitstop: congela a simulação um instante no acerto/dano
       if (jogo.hitstop > 0) jogo.hitstop -= dt;
@@ -2733,6 +2835,8 @@
       window.addEventListener('keyup', aoSoltar, true);
       window.addEventListener('blur', soltarTudo);
       document.addEventListener('visibilitychange', aoVisibilidade);
+      window.addEventListener('gamepadconnected', aoPadLigou);
+      window.addEventListener('gamepaddisconnected', aoPadDesligou);
     }
     travarPaisagem();
     layout(); setTimeout(layout, 120); setTimeout(layout, 400);
@@ -2762,13 +2866,16 @@
     window.removeEventListener('keyup', aoSoltar, true);
     window.removeEventListener('blur', soltarTudo);
     document.removeEventListener('visibilitychange', aoVisibilidade);
+    window.removeEventListener('gamepadconnected', aoPadLigou);
+    window.removeEventListener('gamepaddisconnected', aoPadDesligou);
+    padSoltar(); padFocar(null);
   }
 
   window.AbduzidaGame = {
     preparar: preparar, parar: parar,
     // Só para testes automáticos
     _estado: function () { return { estado: estado, cor: cor, sala: sala, coisa: coisa, jogo: jogo, prog: prog }; },
-    _ent: ent,
+    _ent: ent, _pad: PAD,
     _comecar: function () { comecar(); },
     _ir: function (x, y) { cor.x = x; cor.y = y; cor.vx = cor.vy = 0; cor.chao = 0; mirarCamera(); },
     _sala: function (id, x, y) { entrarSala(id, x, y); },

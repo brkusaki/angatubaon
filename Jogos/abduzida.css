@@ -117,3 +117,10 @@ body.games-fs-open #games-hub.jogo-ativo #jogo-abduzida .jogo-voltar{position:ab
 .ab-mapa-leg i{display:inline-block;width:1em;height:1em;margin:0 .3em 0 .8em;vertical-align:-.12em;border-radius:50%;}
 .ab-lg-voce{background:#ff9a3c;} .ab-lg-ninho{background:#ffb45a;border-radius:.15em !important;} .ab-lg-fungo{background:#59e8c9;} .ab-lg-casulo{background:#ff8a4a;} .ab-lg-saida{background:#aadcff;clip-path:polygon(0 0,100% 50%,0 100%);border-radius:0 !important;}
 .ab-arte .ab-tq-texto{border:.12em solid rgba(160,230,220,.28);background:rgba(8,18,22,.55);color:rgba(220,245,240,.9);filter:none;}
+
+/* controle Bluetooth (Gamepad API) */
+.ab-padica{display:none;margin:0;font-size:1.5em;color:#7fa9a1;}
+.ab-padica b{color:#e8f3ef;}
+.ab-padon .ab-padica{display:block;}
+.ab-padusa .ab-zona,.ab-padusa .ab-stick,.ab-padusa .ab-acoes{display:none;}
+.ab-foco{outline:.2em solid #ffb070 !important;outline-offset:.15em;box-shadow:0 0 0 .35em rgba(255,140,60,.25) !important;}

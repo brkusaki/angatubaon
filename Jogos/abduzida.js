@@ -933,6 +933,18 @@
     desenha(c.getContext('2d'), w, h);
     var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
+  // degradê de transparência (alphaMap): 0 no fundo da face, 1 junto do plano do jogo (vertical=true: ao longo de u)
+  function texDegrade(vertical) {
+    var n = 64, c = document.createElement('canvas'); c.width = vertical ? n : 1; c.height = vertical ? 1 : n;
+    var x = c.getContext('2d'), i, g, v;
+    for (i = 0; i < n; i++) {
+      v = vertical ? (i + 0.5) / n : 1 - (i + 0.5) / n;      // u (ou v) da textura: 0 = fundo, 1 = perto
+      g = Math.pow(Math.min(1, v / 0.62), 1.4); g = Math.round(g * 255);
+      x.fillStyle = 'rgb(' + g + ',' + g + ',' + g + ')';
+      if (vertical) x.fillRect(i, 0, 1, 1); else x.fillRect(0, i, 1, 1);
+    }
+    return new T.CanvasTexture(c);
+  }
   function montarCena() {
     var cena = new T.Scene();
     cena.background = new T.Color(0x04080a);
@@ -978,7 +990,9 @@
       fundo: new T.MeshBasicMaterial({ map: tex.fundo, color: 0xb4c6ca }),
       meio: lambert(tex.meio, 0xffffff, 0x3d5256, { transparent: true, alphaTest: 0.02, depthWrite: false }),
       parede: lambert(tex.parede, 0xa8b0b0, 0x1d2a2c),
-      lado: lambert(tex.parede, 0x6d7576, 0x0e1517),
+      // faces de profundidade (topo do chão, fundo do teto, laterais): o fundo delas some em degradê, sem linha reta
+      ladoH: lambert(tex.parede, 0x6d7576, 0x0e1517, { transparent: true, depthWrite: false, alphaMap: texDegrade(false) }),
+      ladoV: lambert(tex.parede, 0x6d7576, 0x0e1517, { transparent: true, depthWrite: false, alphaMap: texDegrade(true) }),
       chao: lambert(tex.chao, 0xd8d0cc, 0x27373a, { transparent: true, alphaTest: 0.3 }),
       teto: lambert(tex.teto, 0xb8b0ae, 0x1f2c2e, { transparent: true, alphaTest: 0.3 }),
       borda: lambert(tex.borda, 0xd8d0cc, 0x27373a, { transparent: true, alphaTest: 0.3 }),
@@ -1139,6 +1153,24 @@
     m.quad([x0, yb, z], [x1, yb, z], [x1, yt, z], [x0, yt, z], [0, 0, 1], [x0 / rep, 0], [x1 / rep, 0], [x1 / rep, 1], [x0 / rep, 1]);
   }
 
+  // plataforma orgânica: as pontas afinam em curva (a textura é cortada em direção ao miolo, e a
+  // maior parte do corte vem de baixo, para o topo — onde ela pisa — quase não mudar)
+  function faixaPonta(m, x0, x1, yb, yt, z, rep) {
+    var L = Math.min(0.7, (x1 - x0) / 2), nA = 7, h = yt - yb, i, xs = [];
+    for (i = 0; i <= nA; i++) xs.push(x0 + L * i / nA);
+    for (i = nA - 1; i >= 0; i--) xs.push(x1 - L * i / nA);
+    function perfil(x) {
+      var d = Math.min(x - x0, x1 - x) / L; d = d < 0 ? 0 : d > 1 ? 1 : d;
+      var k = 1 - Math.sqrt(1 - (1 - d) * (1 - d)), red = k * 0.9;     // 0 = inteira, 0.9 = quase só o miolo
+      return [red * 0.8, red * 0.2];                                   // quanto some de baixo, de cima (fração de h)
+    }
+    for (i = 0; i < xs.length - 1; i++) {
+      var pa = perfil(xs[i]), pb = perfil(xs[i + 1]), ua = xs[i] / rep, ub = xs[i + 1] / rep;
+      m.quad([xs[i], yb + h * pa[0], z], [xs[i + 1], yb + h * pb[0], z], [xs[i + 1], yt - h * pb[1], z], [xs[i], yt - h * pa[1], z], [0, 0, 1],
+        [ua, pa[0]], [ub, pb[0]], [ub, 1 - pb[1]], [ua, 1 - pa[1]]);
+    }
+  }
+
   var PROF = 2.6;  // profundidade das paredes (para trás do plano do jogo)
 
   function montarSala(id) {
@@ -1167,7 +1199,7 @@
     function chaoReal(v) { return v === 1 || v === 3; }
 
     // ── paredes: frente (retângulos) + lados com profundidade
-    var frenteM = new Malha(), ladoM = new Malha(), Z = 0, Zt = -PROF, R = 4;
+    var frenteM = new Malha(), ladoHM = new Malha(), ladoVM = new Malha(), Z = 0, Zt = -PROF, R = 4;
     retangulos(function (v) { return v === 1 || v === 3; }).forEach(function (q) {
       var x0 = q.c0, x1 = q.c1 + 1, y0 = yDe(q.r1), y1 = yDe(q.r0) + 1;
       frenteM.quad([x0, y0, Z], [x1, y0, Z], [x1, y1, Z], [x0, y1, Z], [0, 0, 1], [x0 / R, y0 / R], [x1 / R, y0 / R], [x1 / R, y1 / R], [x0 / R, y1 / R]);
@@ -1178,11 +1210,11 @@
     }
     for (r = 0; r < H; r++) for (c = 0; c < W; c++) {
       if (!solidoRC(r, c)) continue;
-      var x0 = c, x1 = c + 1, y0 = yDe(r), y1 = y0 + 1, d = Zt / R;
-      if (!solidoRC(r - 1, c)) ladoM.quad([x0, y1, Z], [x1, y1, Z], [x1, y1, Zt], [x0, y1, Zt], [0, 1, 0], [x0 / R, 0], [x1 / R, 0], [x1 / R, d], [x0 / R, d]);
-      if (!solidoRC(r + 1, c)) ladoM.quad([x0, y0, Zt], [x1, y0, Zt], [x1, y0, Z], [x0, y0, Z], [0, -1, 0], [x0 / R, d], [x1 / R, d], [x1 / R, 0], [x0 / R, 0]);
-      if (!solidoRC(r, c - 1)) ladoM.quad([x0, y0, Zt], [x0, y0, Z], [x0, y1, Z], [x0, y1, Zt], [-1, 0, 0], [d, y0 / R], [0, y0 / R], [0, y1 / R], [d, y1 / R]);
-      if (!solidoRC(r, c + 1)) ladoM.quad([x1, y0, Z], [x1, y0, Zt], [x1, y1, Zt], [x1, y1, Z], [1, 0, 0], [0, y0 / R], [d, y0 / R], [d, y1 / R], [0, y1 / R]);
+      var x0 = c, x1 = c + 1, y0 = yDe(r), y1 = y0 + 1, d = Zt / R, dp = -d;   // dp: profundidade em tiles (0 = fundo, dp = junto do plano)
+      if (!solidoRC(r - 1, c)) ladoHM.quad([x0, y1, Z], [x1, y1, Z], [x1, y1, Zt], [x0, y1, Zt], [0, 1, 0], [x0 / R, dp], [x1 / R, dp], [x1 / R, 0], [x0 / R, 0]);
+      if (!solidoRC(r + 1, c)) ladoHM.quad([x0, y0, Zt], [x1, y0, Zt], [x1, y0, Z], [x0, y0, Z], [0, -1, 0], [x0 / R, 0], [x1 / R, 0], [x1 / R, dp], [x0 / R, dp]);
+      if (!solidoRC(r, c - 1)) ladoVM.quad([x0, y0, Zt], [x0, y0, Z], [x0, y1, Z], [x0, y1, Zt], [-1, 0, 0], [0, y0 / R], [dp, y0 / R], [dp, y1 / R], [0, y1 / R]);
+      if (!solidoRC(r, c + 1)) ladoVM.quad([x1, y0, Z], [x1, y0, Zt], [x1, y1, Zt], [x1, y1, Z], [1, 0, 0], [dp, y0 / R], [0, y0 / R], [0, y1 / R], [dp, y1 / R]);
     }
     // ── faixas: chão (topo de sólido com vazio em cima), teto (fundo de sólido com vazio embaixo), bordas das plataformas
     var chaoM = new Malha(), tetoM = new Malha(), bordaM = new Malha(), espM = new Malha();
@@ -1199,13 +1231,32 @@
     var hC = 0.85, hT = 0.72, hB = 0.6;
     corridas(function (rr, cc) { return sala.grade[rr * W + cc] === 1 && rr > 0 && !chaoReal(sala.grade[(rr - 1) * W + cc]); },
       function (rr, a, b) { var top = yDe(rr) + 1, yt = top + 0.12 * hC; faixa(chaoM, a - 0.05, b + 0.05, yt - hC, yt, 0.03, 4); });
+    // paredes verticais: a mesma pele do chão, girada, em toda borda de sólido que dá para o vazio (acaba com o corte reto)
+    function pele(lado) {
+      var larg = 0.42, v0 = 0.5;   // só a faixa de cima da textura (neblina + bolhas): a parte escura de baixo faria uma emenda
+      for (var cc = 1; cc < W - 1; cc++) {
+        var ini = -1;
+        for (var rr = 0; rr <= H; rr++) {
+          var ok = rr < H && sala.grade[rr * W + cc] === 1 && sala.grade[rr * W + cc + lado] === 0;
+          if (ok && ini < 0) ini = rr;
+          if (!ok && ini >= 0) {
+            var yb = yDe(rr - 1), yt = yDe(ini) + 1, e = lado < 0 ? cc : cc + 1, xo = e + lado * 0.12, xi = xo - lado * larg, z = 0.025;
+            var yb2 = yb - 0.1, yt2 = yt + 0.1, rp = 4;
+            if (lado < 0) chaoM.quad([xo, yb2, z], [xi, yb2, z], [xi, yt2, z], [xo, yt2, z], [0, 0, 1], [yb2 / rp, 1], [yb2 / rp, v0], [yt2 / rp, v0], [yt2 / rp, 1]);
+            else chaoM.quad([xi, yb2, z], [xo, yb2, z], [xo, yt2, z], [xi, yt2, z], [0, 0, 1], [yb2 / rp, v0], [yb2 / rp, 1], [yt2 / rp, 1], [yt2 / rp, v0]);
+            ini = -1;
+          }
+        }
+      }
+    }
+    pele(-1); pele(1);
     corridas(function (rr, cc) { return chaoReal(sala.grade[rr * W + cc]) && rr < H - 1 && !chaoReal(sala.grade[(rr + 1) * W + cc]); },
       function (rr, a, b) { var bot = yDe(rr), yt = bot + 0.7 * hT; faixa(tetoM, a - 0.05, b + 0.05, yt - hT, yt, 0.02, 5); });
     corridas(function (rr, cc) { return sala.grade[rr * W + cc] === 2; },
-      function (rr, a, b) { var top = yDe(rr) + 1, yt = top + 0.13 * hB; faixa(bordaM, a - 0.15, b + 0.15, yt - hB, yt, 0.05, 3); });
+      function (rr, a, b) { var top = yDe(rr) + 1, yt = top + 0.13 * hB; faixaPonta(bordaM, a - 0.45, b + 0.45, yt - hB, yt, 0.05, 3); });
     corridas(function (rr, cc) { return sala.grade[rr * W + cc] === 3; },
       function (rr, a, b) { var top = yDe(rr) + 1; faixa(espM, a, b, top - 0.3, top + 0.55, 0.06, 1); });
-    [[frenteM, M.parede], [ladoM, M.lado], [chaoM, M.chao], [tetoM, M.teto], [bordaM, M.borda], [espM, M.espinho]].forEach(function (p) {
+    [[frenteM, M.parede], [ladoHM, M.ladoH], [ladoVM, M.ladoV], [chaoM, M.chao], [tetoM, M.teto], [bordaM, M.borda], [espM, M.espinho]].forEach(function (p) {
       var me = p[0].mesh(p[1]); if (me) gr.add(me);
     });
     // ── enfeites: espalhados pelo chão (e alguns ovos pendurados no teto),
@@ -1445,7 +1496,7 @@
     });
     if (sala.balanca) sala.balanca.forEach(function (q) { q.m.rotation.z = Math.sin(t * 0.8 + q.f) * 0.06; });
     var pulso = 1 + Math.sin(t * 0.9) * 0.18 + Math.sin(t * 2.3) * 0.05;
-    G.mats.parede.emissiveIntensity = pulso; G.mats.lado.emissiveIntensity = pulso;
+    G.mats.parede.emissiveIntensity = pulso; G.mats.ladoH.emissiveIntensity = pulso; G.mats.ladoV.emissiveIntensity = pulso;
     G.mats.chao.emissiveIntensity = 1 + Math.sin(t * 0.9 + 1) * 0.12;
     // gotas caindo das bordas do teto perto da câmera
     sala.tPingo = (sala.tPingo || 0) - dt;
@@ -2519,7 +2570,7 @@
     var clipe = null;
     if (ANIM.andar && c.chao && Math.abs(c.vx) > 0.3 && (nomePose === 'andar' || nomePose === 'parado')) clipe = 'andar';
     else if (ANIM.planar && nomePose === 'planar' && c.planando) clipe = 'planar';
-    else if (ANIM.parado && nomePose === 'parado') clipe = 'parado';
+    // parada: pose estática (os dois pés no chão) + respiração; o clipe 'parado' do vídeo está sempre em passada
     var matCor = clipe ? G.animMats[clipe] : G.corMat;
     if (G.corMesh.material !== matCor) G.corMesh.material = matCor;
     if (clipe) {
@@ -2532,7 +2583,7 @@
     m.position.x = c.x; m.position.y = c.y + bob;
     // estica no pulo, achata no pouso (volta sozinha)
     c.estica = (c.estica || 0) * Math.pow(0.0008, dt);
-    var es = c.estica + (c.planando ? Math.sin(t * 9) * 0.03 : 0);
+    var es = c.estica + (c.planando ? Math.sin(t * 9) * 0.03 : 0) + (c.chao && nomePose === 'parado' && Math.abs(c.vx) <= 0.3 ? Math.sin(t * 2.2) * 0.014 : 0);
     var escAnim = clipe && ANIM[clipe].esc || 1;
     m.scale.x = c.lado * (c.tEsq > 0 ? 1.25 : 1) * (1 - es * 0.7) * escAnim;
     m.scale.y = (c.tEsq > 0 ? 0.85 : 1) * (1 + es) * escAnim;

@@ -324,8 +324,12 @@
   var som = (function () {
     var ctx = null, mestre = null, mudo = false, drone = null, ronco = null, tBatida = 0, caixaG = null, caixaQuer = false;
     // amostras do ElevenLabs (carregam depois do primeiro toque; até lá vale a síntese)
-    var buf = {}, pediuAmostras = false, arrasto = null, DRONE = 0.16;
-    var AMOSTRAS = ['amb-nave', 'arrasto', 'casulo', 'chiado', 'fungo', 'golpe', 'inspira', 'pegou', 'rugido', 'olho', 'dedo', 'membrana', 'mao', 'piado', 'caixa'];
+    var buf = {}, pediuAmostras = false, arrasto = null, DRONE = 0.16, tAmb = 6;
+    var AMOSTRAS = ['amb-nave', 'arrasto', 'casulo', 'chiado', 'fungo', 'golpe', 'inspira', 'pegou', 'rugido', 'olho', 'dedo', 'membrana', 'mao', 'piado', 'caixa',
+      // textura da nave viva: gotas, passos, pouso, respiros e rangidos de fundo
+      'gota1', 'gota2', 'gota3', 'passo1', 'passo2', 'passo3', 'pouso1', 'pouso2', 'respira1', 'respira2', 'range1', 'range2', 'gemido1', 'gemido2', 'gosma1'];
+    var AMB = ['respira1', 'respira2', 'range1', 'range2', 'gemido1', 'gemido2', 'gosma1'];
+    function sorteia(base, n) { return base + (1 + Math.floor(Math.random() * n)); }
     function carregarAmostras() {
       if (pediuAmostras || !window.fetch) return;
       pediuAmostras = true;
@@ -413,7 +417,14 @@
       suspender: function () { if (ctx && ctx.state === 'running') ctx.suspend(); },
       pulo: function () { ruido(0.18, 900, 0.18, 0.8); },
       plana: function () { ruido(0.35, 500, 0.08, 0.6); },
-      pouso: function () { ton('sine', 120, 60, 0.12, 0.25); },
+      pouso: function () { if (!amostra(sorteia('pouso', 2), 0.55, 0.95 + Math.random() * 0.1)) ton('sine', 120, 60, 0.12, 0.25); },
+      passo: function () { if (!amostra(sorteia('passo', 3), 0.3, 0.92 + Math.random() * 0.2)) ruido(0.05, 500, 0.06, 1); },
+      // gota que bate no chão: o volume cai com a distância até a câmera
+      gota: function (x, y) {
+        var v = (1 - Math.hypot(x - G.camX, y - G.camY) / 11) * 0.6;
+        if (!(v >= 0.04)) return;
+        if (!amostra(sorteia('gota', 3), v, 0.9 + Math.random() * 0.25)) ton('sine', 1100, 420, 0.07, v * 0.25);
+      },
       golpe: function () { if (!amostra('golpe', 0.45, 0.9 + Math.random() * 0.2)) { ruido(0.16, 2200, 0.22, 0.9); ton('triangle', 520, 180, 0.15, 0.08); } },
       acerto: function () { ton('square', 180, 70, 0.18, 0.12); ruido(0.2, 400, 0.25, 2); },
       dano: function () { ton('sawtooth', 300, 90, 0.35, 0.18); ruido(0.3, 300, 0.2, 1); },
@@ -481,6 +492,9 @@
           ton('sine', 62, 38, 0.16, v); ton('sine', 58, 36, 0.14, v * 0.7, 0.2);
         }
         if (drone) drone.gain.value = lerp(DRONE, DRONE + 0.1, perigo);
+        // a nave respira, range e geme de longe (de vez em quando, baixinho; some quando a Coisa está perto)
+        tAmb -= dt;
+        if (tAmb <= 0) { tAmb = 9 + Math.random() * 14; if (perigo < 0.5) amostra(AMB[Math.floor(Math.random() * AMB.length)], 0.16 + Math.random() * 0.14, 0.92 + Math.random() * 0.16); }
       }
     };
   })();
@@ -784,6 +798,7 @@
     if (carregandoAst) return carregandoAst;
     var nomes = ['coruja', 'fundo', 'meio', 'frente', 'coisaarrasta', 'coisaespera', 'coisainvestida', 'larva1', 'larva2', 'larva3', 'parede', 'chao', 'teto', 'borda', 'casulo', 'casulovazio', 'ninho', 'pena',
       'enf-jarra1', 'enf-jarra2', 'enf-tubos', 'enf-ovos', 'enf-costela', 'enf-vagem',
+      'pen', 'cre', 'fx', 'pontas', 'veia',
       'olho', 'dedo', 'membrana', 'mao', 'bicho-galinha', 'bicho-tatu', 'bicho-capivara',
       'ui/ic-ninho', 'ui/ic-fungo', 'ui/ic-casulo', 'ui/ic-vagalume', 'ui/ic-pena'];
     var out = {}, feitos = 0;
@@ -879,14 +894,21 @@
   // investida: quadros 0–16 = o bote (rápido), 17–29 = recolher
   var INV_BOTE = 17, INV_FPS_BOTE = 18, INV_SEGURA = 0.3, INV_FPS_VOLTA = 12, INV_PICO = 0.4;
 
-  function texGota() {
-    var c = document.createElement('canvas'); c.width = 32; c.height = 64;
-    var x = c.getContext('2d');
-    var g = x.createLinearGradient(0, 0, 0, 64);
-    g.addColorStop(0, 'rgba(70,0,10,0)'); g.addColorStop(0.5, 'rgba(90,6,16,.9)'); g.addColorStop(1, 'rgba(40,0,6,1)');
-    x.fillStyle = g; x.beginPath(); x.moveTo(16, 0); x.quadraticCurveTo(28, 44, 16, 62); x.quadraticCurveTo(4, 44, 16, 0); x.fill();
+  // atlas fx (sangue e gosma): retângulos [x, y, w, h] de cada desenho — gotas 0–5, poças 6–11, manchas 12–17
+  var FXR = [[35, 35, 55, 92], [168, 10, 42, 117], [297, 61, 35, 66], [424, 16, 34, 111], [511, 56, 112, 71], [642, 69, 101, 58],
+    [9, 227, 107, 29], [129, 220, 119, 36], [260, 225, 109, 31], [394, 231, 94, 25], [509, 218, 115, 38], [636, 235, 114, 21]];
+  function recorteFx(i) {
+    var r = FXR[i], c = document.createElement('canvas'); c.width = r[2]; c.height = r[3];
+    c.getContext('2d').drawImage(AST.fx, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]);
     var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
   }
+  function texFx(i) { return G.tfx[i] || (G.tfx[i] = recorteFx(i)); }
+  // atlas de detalhes da nave: [x, y, w, h] de cada desenho (pontas das plataformas; pen = pendurados do teto; cre = crescimentos do chão)
+  var ATL = {
+    pontas: [[12, 2, 195, 213], [231, 2, 197, 213], [2, 219, 216, 212], [224, 219, 211, 212]],
+    pen: [[37, 2, 167, 171], [257, 2, 212, 162], [486, 2, 238, 157], [41, 210, 160, 204], [264, 210, 198, 174], [530, 210, 149, 171], [36, 418, 169, 185], [253, 418, 220, 185], [509, 418, 192, 147]],
+    cre: [[44, 8, 240, 178], [349, 54, 285, 132], [685, 55, 270, 131], [29, 190, 270, 184], [330, 191, 324, 183], [662, 191, 315, 183], [14, 431, 300, 131], [335, 416, 314, 146], [716, 396, 207, 166]]
+  };
 
   function montarCoisa(tex) {
     var partes = [], mats = {};
@@ -899,7 +921,7 @@
     corpo.renderOrder = 5;
     partes.push(corpo);
     // gotas que pingam
-    var tGota = texGota(), gotas = [];
+    var tGota = recorteFx(2), gotas = [];
     for (var i = 0; i < 14; i++) {
       var gs = new T.Sprite(new T.SpriteMaterial({ map: tGota, transparent: true, depthWrite: false, fog: false }));
       gs.visible = false; gs.renderOrder = 9; partes.push(gs);
@@ -967,7 +989,7 @@
 
     var tex = {};
     Object.keys(AST).forEach(function (k) { if (k.indexOf('ui/') !== 0) tex[k] = textura(AST[k]); });
-    ['parede', 'chao', 'teto', 'borda'].forEach(function (k) { repetir(tex[k]); });
+    ['parede', 'chao', 'teto', 'borda', 'veia'].forEach(function (k) { repetir(tex[k]); });
 
     // materiais compartilhados por todas as salas
     function lambert(map, cor, emis, extra) {
@@ -1016,6 +1038,9 @@
     Object.keys(AST).forEach(function (k) {
       if (k.indexOf('enf-') === 0) mats[k] = lambert(tex[k], 0xd0c8c8, 0x2a2228, { transparent: true, alphaTest: 0.35 });
     });
+    // atlas de detalhes: pendurados do teto, crescimentos do chão, pontas das plataformas e a veia das paredes
+    ['pen', 'cre', 'pontas', 'veia'].forEach(function (k) { mats[k] = lambert(tex[k], 0xd0c8c8, 0x2a2228, { transparent: true, alphaTest: 0.3 }); });
+    mats.pontas.color.setHex(0xb4aca8);   // as pontas são mais vivas que a faixa: um tom abaixo esconde a emenda
     var brilhos = {
       verde: texBrilho(90, 240, 200), amarelo: texBrilho(255, 236, 140), brasa: texBrilho(255, 150, 60),
       frio: texBrilho(170, 220, 255), quente: texBrilho(255, 190, 110), branco: texBrilho(255, 255, 255), vermelho: texBrilho(255, 50, 60)
@@ -1071,12 +1096,12 @@
 
     // partículas soltas (poeira, faíscas, gotas, penugem): um estoque fixo de sprites
     var fx = [];
-    for (var i = 0; i < 48; i++) {
+    for (var i = 0; i < 64; i++) {
       var sp = new T.Sprite(new T.SpriteMaterial({ map: brilhos.branco, transparent: true, depthWrite: false, fog: false }));
       sp.visible = false; cena.add(sp);
       fx.push({ s: sp, vida: 0, ini: 1, x: 0, y: 0, vx: 0, vy: 0, g: 0, esc: 0.2, tipo: '' });
     }
-    G = { corMat: corMat, animMats: animMats, fx: fx, texGota: texGota(), cena: cena, cam: cam, renderer: renderer, luz: luz, hemi: hemi, mats: mats, brilhos: brilhos, texFundo: tex.fundo,
+    G = { corMat: corMat, animMats: animMats, fx: fx, tfx: {}, cena: cena, cam: cam, renderer: renderer, luz: luz, hemi: hemi, mats: mats, brilhos: brilhos, texFundo: tex.fundo,
       corMesh: corMesh, tCor: tCor, brasa: brasa, larvaMats: larvaMats, anel: anel,
       frente: frente, frenteMat: frenteMat, camX: 0, camY: 2.2, camZ: CAM_Z, tAnel: 9, grupo: null,
       luzCoisa: luzCoisa, corte: corte, fantasmas: fantasmas, rastro: [], coisa: coisaG.corpo, coisaMats: coisaG.mats, coisaPartes: coisaG.partes, gotas: coisaG.gotas, tGota: 0 };
@@ -1153,22 +1178,11 @@
     m.quad([x0, yb, z], [x1, yb, z], [x1, yt, z], [x0, yt, z], [0, 0, 1], [x0 / rep, 0], [x1 / rep, 0], [x1 / rep, 1], [x0 / rep, 1]);
   }
 
-  // plataforma orgânica: as pontas afinam em curva (a textura é cortada em direção ao miolo, e a
-  // maior parte do corte vem de baixo, para o topo — onde ela pisa — quase não mudar)
-  function faixaPonta(m, x0, x1, yb, yt, z, rep) {
-    var L = Math.min(0.7, (x1 - x0) / 2), nA = 7, h = yt - yb, i, xs = [];
-    for (i = 0; i <= nA; i++) xs.push(x0 + L * i / nA);
-    for (i = nA - 1; i >= 0; i--) xs.push(x1 - L * i / nA);
-    function perfil(x) {
-      var d = Math.min(x - x0, x1 - x) / L; d = d < 0 ? 0 : d > 1 ? 1 : d;
-      var k = 1 - Math.sqrt(1 - (1 - d) * (1 - d)), red = k * 0.9;     // 0 = inteira, 0.9 = quase só o miolo
-      return [red * 0.8, red * 0.2];                                   // quanto some de baixo, de cima (fração de h)
-    }
-    for (i = 0; i < xs.length - 1; i++) {
-      var pa = perfil(xs[i]), pb = perfil(xs[i + 1]), ua = xs[i] / rep, ub = xs[i + 1] / rep;
-      m.quad([xs[i], yb + h * pa[0], z], [xs[i + 1], yb + h * pb[0], z], [xs[i + 1], yt - h * pb[1], z], [xs[i], yt - h * pa[1], z], [0, 0, 1],
-        [ua, pa[0]], [ub, pb[0]], [ub, 1 - pb[1]], [ua, 1 - pa[1]]);
-    }
+  // um desenho do atlas num retângulo (espelhado se esp): z é a profundidade
+  function recorte(m, nome, i, x0, x1, yb, yt, z, esp) {
+    var im = AST[nome], r = ATL[nome][i], u0 = r[0] / im.width, u1 = (r[0] + r[2]) / im.width, v1 = 1 - r[1] / im.height, v0 = 1 - (r[1] + r[3]) / im.height;
+    if (esp) { var t = u0; u0 = u1; u1 = t; }
+    m.quad([x0, yb, z], [x1, yb, z], [x1, yt, z], [x0, yt, z], [0, 0, 1], [u0, v0], [u1, v0], [u1, v1], [u0, v1]);
   }
 
   var PROF = 2.6;  // profundidade das paredes (para trás do plano do jogo)
@@ -1197,6 +1211,7 @@
     }
     function yDe(rr) { return H - 1 - rr; }
     function chaoReal(v) { return v === 1 || v === 3; }
+    var sorte = function (a, b) { var v = Math.sin(a * 12.9898 + b * 78.233 + id.length * 3.1) * 43758.5453; return v - Math.floor(v); };
 
     // ── paredes: frente (retângulos) + lados com profundidade
     var frenteM = new Malha(), ladoHM = new Malha(), ladoVM = new Malha(), Z = 0, Zt = -PROF, R = 4;
@@ -1217,7 +1232,7 @@
       if (!solidoRC(r, c + 1)) ladoVM.quad([x1, y0, Z], [x1, y0, Zt], [x1, y1, Zt], [x1, y1, Z], [1, 0, 0], [dp, y0 / R], [0, y0 / R], [0, y1 / R], [dp, y1 / R]);
     }
     // ── faixas: chão (topo de sólido com vazio em cima), teto (fundo de sólido com vazio embaixo), bordas das plataformas
-    var chaoM = new Malha(), tetoM = new Malha(), bordaM = new Malha(), espM = new Malha();
+    var chaoM = new Malha(), tetoM = new Malha(), bordaM = new Malha(), espM = new Malha(), veiaM = new Malha(), pontaM = new Malha(), penM = new Malha(), creM = new Malha();
     function corridas(teste, faz) {
       for (var rr = 0; rr < H; rr++) {
         var ini = -1;
@@ -1231,19 +1246,19 @@
     var hC = 0.85, hT = 0.72, hB = 0.6;
     corridas(function (rr, cc) { return sala.grade[rr * W + cc] === 1 && rr > 0 && !chaoReal(sala.grade[(rr - 1) * W + cc]); },
       function (rr, a, b) { var top = yDe(rr) + 1, yt = top + 0.12 * hC; faixa(chaoM, a - 0.05, b + 0.05, yt - hC, yt, 0.03, 4); });
-    // paredes verticais: a mesma pele do chão, girada, em toda borda de sólido que dá para o vazio (acaba com o corte reto)
+    // paredes verticais: um revestimento de carne/veia em toda borda de sólido que dá para o vazio (acaba com o corte reto)
     function pele(lado) {
-      var larg = 0.42, v0 = 0.5;   // só a faixa de cima da textura (neblina + bolhas): a parte escura de baixo faria uma emenda
+      var larg = 0.8, rp = 2.0;   // rp: a textura repete na vertical a cada rp unidades (ela é contínua)
       for (var cc = 1; cc < W - 1; cc++) {
         var ini = -1;
         for (var rr = 0; rr <= H; rr++) {
           var ok = rr < H && sala.grade[rr * W + cc] === 1 && sala.grade[rr * W + cc + lado] === 0;
           if (ok && ini < 0) ini = rr;
           if (!ok && ini >= 0) {
-            var yb = yDe(rr - 1), yt = yDe(ini) + 1, e = lado < 0 ? cc : cc + 1, xo = e + lado * 0.12, xi = xo - lado * larg, z = 0.025;
-            var yb2 = yb - 0.1, yt2 = yt + 0.1, rp = 4;
-            if (lado < 0) chaoM.quad([xo, yb2, z], [xi, yb2, z], [xi, yt2, z], [xo, yt2, z], [0, 0, 1], [yb2 / rp, 1], [yb2 / rp, v0], [yt2 / rp, v0], [yt2 / rp, 1]);
-            else chaoM.quad([xi, yb2, z], [xo, yb2, z], [xo, yt2, z], [xi, yt2, z], [0, 0, 1], [yb2 / rp, v0], [yb2 / rp, 1], [yt2 / rp, 1], [yt2 / rp, v0]);
+            var yb = yDe(rr - 1) - 0.1, yt = yDe(ini) + 1.1, e = lado < 0 ? cc : cc + 1, xo = e + lado * 0.35, xi = xo - lado * larg, z = 0.035;
+            // a borda irregular da imagem fica do lado do vazio (direita); do outro lado, espelhada
+            if (lado < 0) veiaM.quad([xo, yb, z], [xi, yb, z], [xi, yt, z], [xo, yt, z], [0, 0, 1], [1, yb / rp], [0, yb / rp], [0, yt / rp], [1, yt / rp]);
+            else veiaM.quad([xi, yb, z], [xo, yb, z], [xo, yt, z], [xi, yt, z], [0, 0, 1], [0, yb / rp], [1, yb / rp], [1, yt / rp], [0, yt / rp]);
             ini = -1;
           }
         }
@@ -1253,15 +1268,43 @@
     corridas(function (rr, cc) { return chaoReal(sala.grade[rr * W + cc]) && rr < H - 1 && !chaoReal(sala.grade[(rr + 1) * W + cc]); },
       function (rr, a, b) { var bot = yDe(rr), yt = bot + 0.7 * hT; faixa(tetoM, a - 0.05, b + 0.05, yt - hT, yt, 0.02, 5); });
     corridas(function (rr, cc) { return sala.grade[rr * W + cc] === 2; },
-      function (rr, a, b) { var top = yDe(rr) + 1, yt = top + 0.13 * hB; faixaPonta(bordaM, a - 0.45, b + 0.45, yt - hB, yt, 0.05, 3); });
+      function (rr, a, b) {
+        var top = yDe(rr) + 1, yt = top + 0.13 * hB;
+        faixa(bordaM, a + 0.1, b - 0.1, yt - hB, yt, 0.05, 3);
+        // pontas orgânicas (desenhadas com a ponta para a direita; a esquerda é o espelho)
+        [0, 1].forEach(function (lado) {
+          var i = Math.floor(sorte(lado ? b : a, rr) * 4), r = ATL.pontas[i], wc = 1.0, hc = wc * r[3] / r[2], yTop = yt + 0.02 + 0.11 * hc;
+          if (lado) recorte(pontaM, 'pontas', i, b - 0.5, b - 0.5 + wc, yTop - hc, yTop, 0.055, false);
+          else recorte(pontaM, 'pontas', i, a + 0.5 - wc, a + 0.5, yTop - hc, yTop, 0.055, true);
+        });
+      });
     corridas(function (rr, cc) { return sala.grade[rr * W + cc] === 3; },
       function (rr, a, b) { var top = yDe(rr) + 1; faixa(espM, a, b, top - 0.3, top + 0.55, 0.06, 1); });
-    [[frenteM, M.parede], [ladoHM, M.ladoH], [ladoVM, M.ladoV], [chaoM, M.chao], [tetoM, M.teto], [bordaM, M.borda], [espM, M.espinho]].forEach(function (p) {
+    // pendurados do teto e crescimentos do chão: poucos, sempre nos mesmos lugares (sorteio com semente), atrás das faixas
+    corridas(function (rr, cc) { return chaoReal(sala.grade[rr * W + cc]) && rr < H - 3 && !chaoReal(sala.grade[(rr + 1) * W + cc]); },
+      function (rr, a, b) {
+        for (var cc = a; cc < b; cc++) {
+          if (sala.grade[(rr + 1) * W + cc] !== 0 || sala.grade[(rr + 2) * W + cc] !== 0 || sorte(cc * 1.7, rr + 3) > 0.2) continue;
+          var i = Math.floor(sorte(cc, rr * 3) * 9), r = ATL.pen[i], hp = Math.min(0.9 + sorte(cc + 2, rr) * 0.8, 1.7), wp = Math.min(hp * r[2] / r[3], 1.6), yTop = yDe(rr) + 0.15;
+          hp = wp * r[3] / r[2];
+          var xc = cc + 0.5 + (sorte(cc, rr + 7) - 0.5) * 0.4;
+          recorte(penM, 'pen', i, xc - wp / 2, xc + wp / 2, yTop - hp, yTop, 0.015, sorte(cc + 5, rr) > 0.5);
+        }
+      });
+    for (r = 2; r < H; r++) for (c = 2; c < W - 2; c++) {
+      if (sala.grade[r * W + c] !== 1 || sala.grade[(r - 1) * W + c] !== 0 || sala.grade[(r - 2) * W + c] !== 0 || m[r - 1][c] !== '.' || sorte(c * 5.3, r) > 0.17) continue;
+      var ic = Math.floor(sorte(c, r * 2) * 9), rc = ATL.cre[ic], wg = 0.8 + sorte(c + 4, r) * 0.9, hg = wg * rc[3] / rc[2];
+      if (hg > 1.4) { hg = 1.4; wg = hg * rc[2] / rc[3]; }
+      var xg = c + 0.5 + (sorte(c, r + 3) - 0.5) * 0.4, yg = yDe(r) + 1 - 0.02;
+      recorte(creM, 'cre', ic, xg - wg / 2, xg + wg / 2, yg, yg + hg, 0.025, sorte(c + 8, r) > 0.5);
+    }
+    [[frenteM, M.parede], [ladoHM, M.ladoH], [ladoVM, M.ladoV], [chaoM, M.chao], [tetoM, M.teto], [bordaM, M.borda], [espM, M.espinho],
+      [veiaM, M.veia], [pontaM, M.pontas], [penM, M.pen], [creM, M.cre]].forEach(function (p) {
       var me = p[0].mesh(p[1]); if (me) gr.add(me);
     });
     // ── enfeites: espalhados pelo chão (e alguns ovos pendurados no teto),
     // sempre no mesmo lugar (sorteio com semente pela posição)
-    var ENF = ENFEITES[id] || [], sorte = function (a, b) { var v = Math.sin(a * 12.9898 + b * 78.233 + id.length * 3.1) * 43758.5453; return v - Math.floor(v); };
+    var ENF = ENFEITES[id] || [];
     if (ENF.length) {
       var prox = 3;
       for (r = 1; r < H; r++) for (c = 3; c < W - 3; c++) {
@@ -1464,7 +1507,10 @@
     p.tipo = tipo; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.vida = p.ini = vida; p.esc = esc;
     p.g = tipo === 'gota' ? -9 : tipo === 'poeira' ? 0.6 : tipo === 'faisca' ? -2 : 0;
     var m = p.s.material;
-    m.map = tipo === 'gota' ? G.texGota : G.brilhos.branco;
+    // gota, respingo e poça vêm do atlas de sangue; o resto é o brilho comum
+    p.im = tipo === 'gota' ? 2 : tipo === 'splash' ? 4 + (Math.random() < 0.5 ? 0 : 1) : tipo === 'poca' ? [6, 6, 7, 11][Math.floor(Math.random() * 4)] : -1;
+    p.asp = p.im >= 0 ? FXR[p.im][3] / FXR[p.im][2] : 1;
+    m.map = p.im >= 0 ? texFx(p.im) : G.brilhos.branco;
     m.blending = tipo === 'faisca' || tipo === 'olhinho' ? T.AdditiveBlending : T.NormalBlending;
     m.color.setHex(cor || 0xffffff);
     p.s.visible = true;
@@ -1503,22 +1549,28 @@
     if (sala.tPingo <= 0 && sala.pingos.length) {
       sala.tPingo = 0.12 + Math.random() * 0.3;
       var perto = sala.pingos.filter(function (q) { return Math.abs(q.x - G.camX) < 9 && Math.abs(q.y - G.camY) < 6; });
-      if (perto.length) { var q = perto[Math.floor(Math.random() * perto.length)]; soltarFx('gota', q.x + (Math.random() - 0.5) * 0.8, q.y, 0, 0, 1.6, 0.14, 0xb07a80); }
+      if (perto.length) { var q = perto[Math.floor(Math.random() * perto.length)]; soltarFx('gota', q.x + (Math.random() - 0.5) * 0.8, q.y, 0, 0, 1.6, 0.17, 0xe8d8d8); }
     }
     G.fx.forEach(function (p) {
       if (p.vida <= 0) return;
       p.vida -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.tipo === 'gota' && sala && bloqueia(cel(Math.floor(p.x), Math.floor(p.y)))) {
-        // bateu no chão: vira respingo
+        // bateu no chão: respinga, às vezes deixa uma poça que some devagar, e faz barulho
         p.vida = 0;
-        for (var k = 0; k < 2; k++) soltarFx('poeira', p.x, Math.floor(p.y) + 1, (Math.random() - 0.5) * 1.2, 0.8, 0.3, 0.09, 0xb07a80);
+        var yf = Math.floor(p.y) + 1;
+        soltarFx('splash', p.x, yf - 0.03, 0, 0, 0.3, 0.45 + Math.random() * 0.2, 0xffffff);
+        if (Math.random() < 0.3) soltarFx('poca', p.x, yf - 0.03, 0, 0, 5 + Math.random() * 3, 0.6 + Math.random() * 0.5, 0xffffff);
+        som.gota(p.x, p.y);
       }
       var k2 = Math.max(0, p.vida / p.ini);
       p.s.visible = p.vida > 0;
-      p.s.position.set(p.x, p.y, p.tipo === 'poeira' ? 0.35 : p.tipo === 'olhinho' ? -1.5 : 0.5);
-      var es = p.tipo === 'poeira' ? p.esc * (1.6 - k2 * 0.6) : p.esc;
-      p.s.scale.set(es, p.tipo === 'gota' ? es * 2 : es, 1);
-      p.s.material.opacity = p.tipo === 'poeira' ? k2 * 0.35 : p.tipo === 'olhinho' ? Math.sin(k2 * Math.PI) * (k2 > 0.4 && k2 < 0.45 ? 0 : 0.9) : Math.min(1, k2 * 2);
+      var es = p.tipo === 'poeira' ? p.esc * (1.6 - k2 * 0.6) : p.tipo === 'splash' ? p.esc * (0.7 + (1 - k2) * 0.5) : p.esc;
+      p.s.scale.set(es, p.tipo === 'gota' ? es * 2 : es * p.asp, 1);
+      // respingo e poça apoiam a base no chão (o sprite é centrado)
+      var apoio = p.tipo === 'splash' || p.tipo === 'poca' ? p.s.scale.y / 2 : 0;
+      p.s.position.set(p.x, p.y + apoio, p.tipo === 'poeira' ? 0.35 : p.tipo === 'olhinho' ? -1.5 : p.tipo === 'poca' ? 0.04 : 0.5);
+      p.s.material.opacity = p.tipo === 'poeira' ? k2 * 0.35 : p.tipo === 'olhinho' ? Math.sin(k2 * Math.PI) * (k2 > 0.4 && k2 < 0.45 ? 0 : 0.9)
+        : p.tipo === 'poca' ? 0.9 * Math.min(1, k2 * 1.2, (p.ini - p.vida) * 8) : Math.min(1, k2 * 2);
     });
   }
   // fundo de cada sala: material próprio, a imagem chega depois (até lá, o fundo comum tingido)
@@ -1737,6 +1789,9 @@
       } else c.chao = noChao(c);
     } else { moverY(c, c.vy * dt); c.chao = 0; }
 
+    // ── passos: um a cada pouco mais de 2 unidades andadas no chão
+    if (c.chao && Math.abs(c.vx) > 0.5 && c.tDano <= 0) { c.passoD = (c.passoD || 0) + Math.abs(c.vx) * dt; if (c.passoD > 2.1) { c.passoD = 0; som.passo(); } }
+    else if (!c.chao) c.passoD = 1.2;
     // ── espinho: perde uma pena e volta para o último chão seguro
     if (c.chao === 3) { perigo('Os espinhos te jogaram de volta.'); return; }
     // chão seguro (sólido dos dois lados): é para lá que o espinho e o buraco devolvem

@@ -9458,6 +9458,67 @@ index fdbc666..8395401 100755
  
  uniform mat4 modelMatrix;
  uniform mat4 viewMatrix;
+diff --git a/src/data/playerdata.cpp b/src/data/playerdata.cpp
+index c3d3b94..7ca5d70 100755
+--- a/src/data/playerdata.cpp
++++ b/src/data/playerdata.cpp
+@@ -67,6 +67,7 @@ PlayerData::PlayerData(int playerDatabaseID) : databaseID(playerDatabaseID) {
+     iter++;
+   }
+ 
++  FillStatCache();
+ }
+ 
+ PlayerData::PlayerData() {
+@@ -98,6 +99,15 @@ PlayerData::PlayerData() {
+   stats.Set("mental_defensivepositioning", 0.6);
+   stats.Set("mental_offensivepositioning", 0.6);
+   stats.Set("mental_vision", 0.6);
++  FillStatCache();
++}
++
++void PlayerData::FillStatCache() {
++  statCache.clear();
++  const map_Properties *all = stats.GetProperties();
++  for (map_Properties::const_iterator iter = all->begin(); iter != all->end(); iter++) {
++    statCache[iter->first] = stats.GetReal(iter->first.c_str(), 1.0f);
++  }
+ }
+ 
+ PlayerData::~PlayerData() {
+@@ -108,6 +118,8 @@ const std::vector<e_PlayerRole> &PlayerData::GetRoles() const {
+ }
+ 
+ float PlayerData::GetStat(const char *name) {
++  std::unordered_map<std::string, float>::const_iterator cached = statCache.find(name);
++  if (cached != statCache.end()) return cached->second;
+   bool exists = stats.Exists(name);
+   if (!exists) printf("Stat named '%s' does not exist!\n", name);
+   assert(exists);
+diff --git a/src/data/playerdata.hpp b/src/data/playerdata.hpp
+index 5fe478f..0f0b497 100755
+--- a/src/data/playerdata.hpp
++++ b/src/data/playerdata.hpp
+@@ -7,6 +7,8 @@
+ 
+ #include "defines.hpp"
+ 
++#include <unordered_map>
++
+ #include "../gamedefines.hpp"
+ #include "../utils.hpp"
+ 
+@@ -38,6 +40,10 @@ class PlayerData {
+     std::vector<e_PlayerRole> roles;
+ 
+     Properties stats;
++    // Atributos ja convertidos para numero. Antes cada leitura convertia o texto de novo
++    // (milhares de vezes por segundo, um terco do tempo da logica da partida no celular).
++    std::unordered_map<std::string, float> statCache;
++    void FillStatCache();
+ 
+     int skinColor;
+     std::string hairStyle;
 diff --git a/src/data/teamdata.cpp b/src/data/teamdata.cpp
 index 447000a..8b09099 100755
 --- a/src/data/teamdata.cpp
@@ -9536,10 +9597,10 @@ index 447000a..8b09099 100755
  
      iter++;
 diff --git a/src/gametask.cpp b/src/gametask.cpp
-index 1252ad8..8a85f25 100755
+index 1252ad8..03a6c27 100755
 --- a/src/gametask.cpp
 +++ b/src/gametask.cpp
-@@ -12,6 +12,15 @@
+@@ -12,6 +12,20 @@
  
  #include "blunted.hpp"
  
@@ -9549,23 +9610,32 @@ index 1252ad8..8a85f25 100755
 +// 1 com a bola rolando; a pagina troca os botoes de toque entre menu e partida.
 +static volatile int web_bola_rolando = 0;
 +extern "C" EMSCRIPTEN_KEEPALIVE int web_jogando() { return web_bola_rolando; }
++// Para testes: deixa cada passo da logica mais lento, imitando um celular.
++static volatile double web_freio_ms = 0;
++static volatile int web_total_passos = 0; // passos da logica (deveriam ser 100 por segundo)
++extern "C" EMSCRIPTEN_KEEPALIVE int web_passos() { return web_total_passos; }
++extern "C" EMSCRIPTEN_KEEPALIVE void web_freio(double ms) { web_freio_ms = ms; }
 +namespace { struct WebCrono { int i; double t0; WebCrono(int i) : i(i), t0(emscripten_get_now()) {} ~WebCrono() { web_ms[i] += emscripten_get_now() - t0; } }; }
 +#endif
 +
  void UploadFullbodyModel::Update() {
    for (unsigned int i = 0; i < geometryToUpload.size(); i++) {
      geometryToUpload.at(i)->OnUpdateGeometryData(false);
-@@ -124,6 +133,9 @@ void GameTask::GetPhase() {
+@@ -124,6 +138,13 @@ void GameTask::GetPhase() {
  }
  
  void GameTask::ProcessPhase() {
 +#ifdef __EMSCRIPTEN__
 +  WebCrono crono(1);
 +#endif
++#ifdef __EMSCRIPTEN__
++  web_total_passos++;
++  if (web_freio_ms > 0) { double fim = emscripten_get_now() + web_freio_ms * (0.5 + (rand() % 100) / 100.0); while (emscripten_get_now() < fim) {} }
++#endif
  
    for (unsigned int i = 0; i < GetControllers().size(); i++) {
      GetControllers().at(i)->Process();
-@@ -144,12 +156,18 @@ void GameTask::ProcessPhase() {
+@@ -144,12 +165,18 @@ void GameTask::ProcessPhase() {
  }
  
  void GameTask::PutPhase() {
@@ -9649,6 +9719,23 @@ index 9257f88..b1d1e4f 100755
  #endif
  
  #endif
+diff --git a/src/managers/taskmanager.cpp b/src/managers/taskmanager.cpp
+index b5da7a6..15f4431 100644
+--- a/src/managers/taskmanager.cpp
++++ b/src/managers/taskmanager.cpp
+@@ -22,6 +22,12 @@ namespace blunted {
+ 
+     int numthreads = boost::thread::hardware_concurrency();
+     if (numthreads < 3) numthreads = 3; // todo: make minimum configurable
++#ifdef __EMSCRIPTEN__
++    // Web: o envio dos bonecos para a placa prende uma thread ate a thread principal desenhar. Sem
++    // folga, a logica da partida ficava na fila e so andava 1 ou 2 passos por quadro (camera lenta).
++    // Thread parada esperando nao gasta processador.
++    numthreads += 5;
++#endif
+     for (int i = 0; i < numthreads; i++) {
+       WorkerThread *worker = new WorkerThread(i);
+       pool.push_back(worker);
 diff --git a/src/menu/cameramenu.cpp b/src/menu/cameramenu.cpp
 index de69bcd..85cf895 100755
 --- a/src/menu/cameramenu.cpp
@@ -10452,7 +10539,7 @@ index 55d000e..d0367d8 100755
  
    grid->AddView(kitSelectionCaption1, 0, 0);
 diff --git a/src/onthepitch/match.cpp b/src/onthepitch/match.cpp
-index e891d9b..d1bb6d3 100755
+index e891d9b..df00d5e 100755
 --- a/src/onthepitch/match.cpp
 +++ b/src/onthepitch/match.cpp
 @@ -225,11 +225,16 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
@@ -10495,8 +10582,84 @@ index e891d9b..d1bb6d3 100755
            }
          }
          // Keep the actor's team separate from the team awarded the goal.
+@@ -1259,6 +1264,19 @@ void Match::PreparePutBuffers() {
+   buf_actualTime_ms = actualTime_ms;
+ }
+ 
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++static volatile double web_atraso_ms = 0;
++extern "C" EMSCRIPTEN_KEEPALIVE double web_atraso() { return web_atraso_ms; } // quanto a logica esta atras do relogio
++// Para testes: relogio original (1) ou novo (0), e posicao da camera mostrada.
++static volatile int web_relogio_original = 0;
++static volatile double web_cam_x = 0, web_cam_y = 0, web_mostrado_ms = 0;
++extern "C" EMSCRIPTEN_KEEPALIVE double web_mostrado() { return web_mostrado_ms; } // instante do jogo mostrado na tela
++extern "C" EMSCRIPTEN_KEEPALIVE void web_usar_relogio_original(int s) { web_relogio_original = s; }
++extern "C" EMSCRIPTEN_KEEPALIVE double web_camx() { return web_cam_x; }
++extern "C" EMSCRIPTEN_KEEPALIVE double web_camy() { return web_cam_y; }
++#endif
++
+ void Match::FetchPutBuffers() {
+ 
+   if (GetIterations() < 1) return; // no processes done yet
+@@ -1267,6 +1285,45 @@ void Match::FetchPutBuffers() {
+   timeSincePreviousPut_ms = time_ms - GetPreviousPutTime_ms();
+   previousPutTime_ms = time_ms;
+   unsigned long putTime_ms = time_ms;// - gameSequenceInfo.startTime_ms; // test: + PredictFrameTimeToGo_ms(7) - 15;
++#ifdef __EMSCRIPTEN__
++  {
++    // Web: no celular a logica (100 passos/s) atrasa e depois recupera em rajadas. O original mostrava
++    // "agora - 20 ms": quando o atraso passava de 20 ms os jogadores congelavam e depois pulavam.
++    // Aqui o relogio da tela anda no ritmo real, mas sempre um pouco atras do ultimo passo pronto.
++    static double relogio = -1, ultimoReal = 0;
++    static double taxa = 1.0, amostraReal = 0, amostraNovo = 0; // quantos ms de jogo a logica faz por ms real
++    static double margem = 45.0; // cresce sozinha se a logica chegar em rajadas maiores
++    const double novo = (double)gameSequenceInfo.timesRan * gameSequenceInfo.sequenceTime_ms; // ultimo passo pronto
++    const double alvo = novo - margem;
++    const double dt = (double)time_ms - ultimoReal;
++    ultimoReal = time_ms;
++    if (relogio < 0 || fabs(relogio - alvo) > 300.0 || dt < 0 || dt > 300.0) { // inicio, pausa longa
++      relogio = alvo; taxa = 1.0; amostraReal = time_ms; amostraNovo = novo;
++    } else {
++      // Se o celular nao der conta dos 100 passos/s, o jogo fica um pouco mais lento, mas liso.
++      if ((double)time_ms - amostraReal >= 500.0) {
++        double medida = (novo - amostraNovo) / ((double)time_ms - amostraReal);
++        taxa = clamp(taxa * 0.6 + medida * 0.4, 0.2, 1.2);
++        amostraReal = time_ms; amostraNovo = novo;
++      }
++      relogio += dt * taxa + (alvo - relogio) * 0.05; // corrige devagar, sem tranco
++    }
++    if (relogio > novo - 5.0) { // ia passar do ultimo passo pronto: pede mais folga
++      margem = std::min(250.0, margem + (relogio - (novo - 5.0)) + 5.0);
++      relogio = std::min(relogio, novo);
++    } else {
++      margem = std::max(45.0, margem - dt * 0.01); // volta devagar para 45 ms
++    }
++    if (relogio < 0) relogio = 0;
++    web_atraso_ms = (double)time_ms - novo;
++    // o original mostra "agora - 20 ms", mas nunca alem do ultimo passo pronto
++    web_mostrado_ms = web_relogio_original ? std::min((double)time_ms - temporalSmoother_history_ms, novo) : relogio;
++    if (!web_relogio_original) {
++      putTime_ms = (unsigned long)relogio + temporalSmoother_history_ms;
++      previousPutTime_ms = putTime_ms; // os jogadores usam este mesmo relogio
++    }
++  }
++#endif
+   //printf("FETCH time: %lu - seqstarttime: %lu = put time: %lu, times ran * 10: %i\n", time_ms, gameSequenceInfo.startTime_ms, putTime_ms, (int)gameSequenceInfo.timesRan * gameSequenceInfo.sequenceTime_ms);
+   //printf("FETCH buf - snapshot time delta: %i\n", (int)putTime_ms - (int)gameSequenceInfo.timesRan * gameSequenceInfo.sequenceTime_ms);
+   fetchedbuf_timeDelta = (int)putTime_ms - (int)gameSequenceInfo.timesRan * gameSequenceInfo.sequenceTime_ms;
+@@ -1277,6 +1334,9 @@ void Match::FetchPutBuffers() {
+   fetchedbuf_cameraOrientation = buf_cameraOrientation.GetValue(putTime_ms);
+   fetchedbuf_cameraNodeOrientation = buf_cameraNodeOrientation.GetValue(putTime_ms);
+   fetchedbuf_cameraNodePosition = buf_cameraNodePosition.GetValue(putTime_ms);
++#ifdef __EMSCRIPTEN__
++  web_cam_x = fetchedbuf_cameraNodePosition.coords[0]; web_cam_y = fetchedbuf_cameraNodePosition.coords[1];
++#endif
+   fetchedbuf_cameraFOV = buf_cameraFOV.GetValue(putTime_ms);
+   fetchedbuf_cameraNearCap = buf_cameraNearCap;
+   fetchedbuf_cameraFarCap = buf_cameraFarCap;
 diff --git a/src/onthepitch/player/humanoid/humanoidbase.cpp b/src/onthepitch/player/humanoid/humanoidbase.cpp
-index b7760ee..e96b4cc 100755
+index b7760ee..4e358ca 100755
 --- a/src/onthepitch/player/humanoid/humanoidbase.cpp
 +++ b/src/onthepitch/player/humanoid/humanoidbase.cpp
 @@ -431,15 +431,32 @@ void HumanoidBase::UpdateFullbodyNodes() {
@@ -10573,11 +10736,6 @@ index b7760ee..e96b4cc 100755
 -        if (uploadNormals) {
 -          resultNormal = origNormal;
 -          resultNormal.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
--        }
--
--        if (uploadTangents) {
--          resultTangent = origTangent;
--          resultTangent.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
 +      const WeightedVertex &weighted = weightedVertices[v];
 +      const bool blend = weighted.bones.size() != 1;
 +
@@ -10590,6 +10748,11 @@ index b7760ee..e96b4cc 100755
 +          const float weight = weighted.bones[b].weight;
 +          for (int k = 0; k < 12; k++) blended[k] += bone[k] * weight;
          }
+-
+-        if (uploadTangents) {
+-          resultTangent = origTangent;
+-          resultTangent.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
+-        }
 -
 -        if (uploadBitangents) {
 -          resultBitangent = origBitangent;
@@ -10667,6 +10830,23 @@ index b7760ee..e96b4cc 100755
      }
  
    } // subgeom
+@@ -1110,7 +1063,15 @@ void HumanoidBase::_KeepBestDirectionAnims(DataSet &dataSet, const PlayerCommand
+     #ifdef dataSetSortable
+     dataSet.sort(boost::bind(&HumanoidBase::CompareMovementSimilarity, this, _1, _2));
+     #else
+-    std::stable_sort(dataSet.begin(), dataSet.end(), boost::bind(&HumanoidBase::CompareMovementSimilarity, this, _1, _2));
++    // Mesma ordem de antes, mas a nota de cada animacao e calculada uma vez so (a comparacao
++    // recalculava as duas notas a cada passo da ordenacao).
++    std::vector< std::pair<float, int> > rated;
++    rated.reserve(dataSet.size());
++    for (DataSet::const_iterator it = dataSet.begin(); it != dataSet.end(); it++) {
++      rated.push_back(std::make_pair(GetMovementSimilarity(*it, predicate_RelDesiredDirection, predicate_DesiredVelocity, predicate_CorneringBias), *it));
++    }
++    std::stable_sort(rated.begin(), rated.end(), [](const std::pair<float, int> &x, const std::pair<float, int> &y) { return x.first < y.first; });
++    for (unsigned int r = 0; r < rated.size(); r++) dataSet[r] = rated[r].second;
+     #endif
+ 
+     // we want the best anim to be a baseanim, and compare other anims to it
 diff --git a/src/onthepitch/proceduralpitch.cpp b/src/onthepitch/proceduralpitch.cpp
 index 230ba8f..fd78546 100755
 --- a/src/onthepitch/proceduralpitch.cpp

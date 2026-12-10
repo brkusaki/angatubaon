@@ -47,7 +47,7 @@ var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),pri
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=4';
+const VERSAO='?v=5';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -135,9 +135,9 @@ setInterval(()=>{if(Module.calledRun&&Module._web_jogando)document.body.classLis
 // fps e quanto de um núcleo vai para: desenho (tela), partida (jogo) e jogadores 3D (bonecos)
 // Ao montar a partida o jogo passa um tempo sem desenhar: avisa que está carregando.
 let ant=null,parado=0;setInterval(()=>{if(!Module.calledRun||!Module._web_tempo)return;
-  const n=[performance.now(),Module._web_quadros(),Module._web_tempo(0),Module._web_tempo(1),Module._web_tempo(2)];
+  const n=[performance.now(),Module._web_quadros(),Module._web_tempo(0),Module._web_tempo(1),Module._web_tempo(2),Module._web_passos?Module._web_passos():0];
   if(ant){const s=(n[0]-ant[0])/1000,p=i=>Math.round((n[i]-ant[i])/s/10);
-    document.getElementById('fps').textContent=Math.round((n[1]-ant[1])/s)+' fps · '+(leve?'leve':'normal')+'\ntela '+p(2)+' · jogo '+p(3)+' · bonecos '+p(4)}
+    document.getElementById('fps').textContent=Math.round((n[1]-ant[1])/s)+' fps · '+(leve?'leve':'normal')+'\ntela '+p(2)+' · jogo '+p(3)+' · bonecos '+p(4)+(document.body.classList.contains('jogo')?'\nlógica '+Math.round((n[5]-ant[5])/s)+'/s':'')}
   if(ant){parado=n[1]===ant[1]?parado+1:0;const c=document.getElementById('carrega');
     c.style.display=parado>1?'block':'none';c.textContent='Carregando a partida… '+parado+' s'}
   ant=n},1000);

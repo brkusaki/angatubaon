@@ -23,7 +23,7 @@ function andar(dir, out = []) {
     const p = dir === "." ? nome : join(dir, nome).split("\\").join("/");
     if (statSync(p).isDirectory()) andar(p, out);
     else if (p.endsWith(".js") && !p.endsWith(".min.js") && p !== "app_min.js"
-      && p !== "service-worker.js") out.push(p);
+      && p !== "service-worker.js" && !p.startsWith("futebol-teste/gameplayfootball")) out.push(p);
   }
   return out;
 }
@@ -59,7 +59,7 @@ export default [
   {
     ignores: ["**/*.min.js", "app_min.js", "node_modules/**", "Claude outputs/**",
       "ferramentas/**", "testes/**", "sfx-bruto/**", "test-results/**",
-      "playwright-report/**", "*.config.mjs"]
+      "playwright-report/**", "*.config.mjs", "futebol-teste/gameplayfootball*"]
   },
   {
     files: arquivosApp,

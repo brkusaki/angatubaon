@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- Teste escondido. Port para web do Gameplay Football (Apache-2.0, modificado): ver LICENCA-GameplayFootball.txt -->
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex"><title>Futebol - teste</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#fff}
+#canvas{position:fixed;inset:0;width:100%!important;height:100%!important;object-fit:contain}
+#status{position:fixed;left:0;right:0;top:42%;text-align:center;font-size:18px;white-space:pre-line;padding:0 16px;pointer-events:none}
+#vire{display:none;position:fixed;inset:0;z-index:9;background:#000e;align-items:center;justify-content:center;text-align:center;font-size:20px;white-space:pre-line}
+@media (orientation:portrait) and (pointer:coarse){#vire{display:flex}}
+#fps{position:fixed;right:6px;top:4px;font-size:11px;opacity:.7}
+.t{position:fixed;display:none}.toque .t{display:block}
+#stick{left:max(24px,env(safe-area-inset-left));bottom:24px;width:34vmin;height:34vmin;border-radius:50%;background:#ffffff1f;border:2px solid #fff5}
+#bola{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#fff6}
+button{position:fixed;display:none;width:17vmin;height:17vmin;border-radius:50%;border:2px solid #fff7;background:#0006;color:#fff;font:600 2.8vmin system-ui;padding:0;touch-action:none}
+.toque button{display:block}button.on{background:#fff7}
+button.p{width:13vmin;height:9vmin;border-radius:3vmin}
+</style></head><body>
+<canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
+<div id="status">Carregando…</div><div id="fps"></div>
+<div id="vire">Vire o celular de lado 🔄
+(toque aqui)</div>
+<div class="t" id="stick"><div id="bola"></div></div>
+<button style="right:calc(2vmin + 17vmin);bottom:3vmin" data-k="s">PASSE</button>
+<button style="right:2vmin;bottom:19vmin" data-k="d">CHUTE</button>
+<button style="right:calc(2vmin + 34vmin);bottom:19vmin" data-k="a">CRUZA /<br>CARRINHO</button>
+<button style="right:calc(2vmin + 17vmin);bottom:36vmin" data-k="w">ENFIADA</button>
+<button class="p" style="right:2vmin;bottom:42vmin" data-k="e">CORRER</button>
+<button class="p" style="left:3vmin;bottom:calc(36vmin + 30px)" data-k="q">TROCAR</button>
+<button class="p" style="left:2vmin;top:2vmin" data-k="Escape">VOLTAR</button>
+<button class="p" style="left:17vmin;top:2vmin" data-k="Enter">OK</button>
+<script>
+const st=document.getElementById('status');
+const DICA='\nNos menus: direcional + OK';
+var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),printErr:t=>console.log(t),
+  setStatus:t=>{const m=t&&t.match(/\((\d+)\/(\d+)\)/);
+    st.textContent=!t?'':(m&&m[2]>1e6?'Baixando o jogo… '+Math.round(m[1]/1048576)+' MB':'Carregando…')+DICA},
+  onAbort:e=>falhou(e)};
+function falhou(m){st.textContent='Travou: '+m+'\n(tire um print desta tela)'}
+window.onerror=m=>falhou(m);
+addEventListener('unhandledrejection',e=>falhou(e.reason));
+
+// Threads só funcionam com a página "isolada"; quem faz isso é o isolar.js.
+// Na 1ª visita ele é instalado e a página recarrega uma vez.
+function semSuporte(){st.textContent='Este navegador não roda o jogo.\nAbra o link no Chrome.'}
+if(self.crossOriginIsolated){
+  sessionStorage.removeItem('iso');
+  const s=document.createElement('script');s.src='gameplayfootball.js';s.onerror=()=>falhou('download falhou');document.body.appendChild(s);
+}else if(!navigator.serviceWorker)semSuporte();
+else navigator.serviceWorker.register('isolar.js').then(reg=>{
+  const w=reg.installing||reg.waiting||reg.active;
+  const pronto=()=>{if(w.state!=='activated')return;
+    const n=+sessionStorage.getItem('iso')||0;
+    if(n>=2)return semSuporte();
+    sessionStorage.setItem('iso',n+1);location.reload()};
+  w.addEventListener('statechange',pronto);pronto();
+}).catch(semSuporte);
+
+const SDLK={Enter:13,Escape:27,Backspace:8,Tab:9,' ':32,ArrowRight:0x4000004F,ArrowLeft:0x40000050,ArrowDown:0x40000051,ArrowUp:0x40000052,F1:0x4000003A};
+const cod=k=>SDLK[k]??(k.length===1?k.toLowerCase().charCodeAt(0):null);
+function envia(k,v){const c=cod(k);if(c!==null&&Module._web_tecla&&Module.calledRun){Module._web_tecla(c,v);return true}return false}
+addEventListener('keydown',e=>{if(!e.repeat&&envia(e.key,1))e.preventDefault()});
+addEventListener('keyup',e=>{if(envia(e.key,0))e.preventDefault()});
+
+function ligaToque(){document.body.classList.add('toque')}
+if(matchMedia('(pointer:coarse)').matches||location.search.includes('toque'))ligaToque();
+// Tela cheia só é liberada no soltar do dedo (no encostar o Chrome recusa).
+addEventListener('touchstart',ligaToque,{passive:true});
+addEventListener('touchend',()=>{const d=document.documentElement;
+  if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})});
+
+// Controle Bluetooth (layout padrão): A passe/OK, B cruza, X chute, Y enfiada,
+// LB troca, RB/RT corre, Start/Select pausa ou volta.
+const MAPA={0:['s','Enter'],1:['a'],2:['d'],3:['w'],4:['q'],5:['e'],7:['e'],8:['Escape'],9:['Escape'],12:['ArrowUp'],13:['ArrowDown'],14:['ArrowLeft'],15:['ArrowRight']};
+let antes=new Set();
+(function controle(){requestAnimationFrame(controle);
+  const agora=new Set();
+  for(const p of navigator.getGamepads?navigator.getGamepads():[]){if(!p)continue;
+    p.buttons.forEach((b,i)=>{if(b.pressed&&MAPA[i])MAPA[i].forEach(k=>agora.add(k))});
+    const [x,y]=p.axes;
+    if(x>.38)agora.add('ArrowRight');if(x<-.38)agora.add('ArrowLeft');
+    if(y>.38)agora.add('ArrowDown');if(y<-.38)agora.add('ArrowUp');
+  }
+  if(agora.size)document.body.classList.remove('toque');
+  for(const k of agora)if(!antes.has(k))envia(k,1);
+  for(const k of antes)if(!agora.has(k))envia(k,0);
+  antes=agora;
+})();
+
+document.querySelectorAll('button').forEach(b=>{let t0=0,timer;
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);clearTimeout(timer);t0=performance.now();b.classList.add('on');envia(b.dataset.k,1)};
+  b.onpointerup=b.onpointercancel=()=>{b.classList.remove('on');timer=setTimeout(()=>envia(b.dataset.k,0),Math.max(0,90-(performance.now()-t0)))};
+});
+const stick=document.getElementById('stick'),bola=document.getElementById('bola');let ativo=null,dir={};
+function aponta(x,y){const n={ArrowRight:x>.38,ArrowLeft:x<-.38,ArrowDown:y>.38,ArrowUp:y<-.38};
+  for(const k in n)if(n[k]!==!!dir[k])envia(k,n[k]?1:0);dir=n;
+  bola.style.transform=`translate(${x*60}%,${y*60}%)`}
+function move(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1;
+  const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}aponta(x,y)}
+stick.onpointerdown=e=>{e.preventDefault();ativo=e.pointerId;stick.setPointerCapture(ativo);move(e)};
+stick.onpointermove=e=>{if(e.pointerId===ativo)move(e)};
+stick.onpointerup=stick.onpointercancel=e=>{if(e.pointerId===ativo){ativo=null;aponta(0,0)}};
+
+let ant=0;setInterval(()=>{if(!Module.calledRun||!Module._web_quadros)return;const q=Module._web_quadros();document.getElementById('fps').textContent=(q-ant)+' fps';ant=q},1000);
+</script>
+</body></html>

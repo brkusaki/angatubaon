@@ -9,7 +9,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 #status{position:fixed;left:0;right:0;top:42%;text-align:center;font-size:18px;white-space:pre-line;padding:0 16px;pointer-events:none}
 #vire{display:none;position:fixed;inset:0;z-index:9;background:#000e;align-items:center;justify-content:center;text-align:center;font-size:20px;white-space:pre-line}
 @media (orientation:portrait) and (pointer:coarse){#vire{display:flex}}
-#fps{position:fixed;right:6px;top:4px;font-size:11px;opacity:.7}
+#fps{position:fixed;right:0;top:0;padding:4px 6px 12px 16px;font-size:11px;opacity:.7;z-index:5}
 .t{position:fixed;display:none}.toque .t{display:block}
 #stick{left:max(24px,env(safe-area-inset-left));bottom:24px;width:34vmin;height:34vmin;border-radius:50%;background:#ffffff1f;border:2px solid #fff5}
 #bola{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#fff6}
@@ -37,6 +37,22 @@ var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),pri
   setStatus:t=>{const m=t&&t.match(/\((\d+)\/(\d+)\)/);
     st.textContent=!t?'':(m&&m[2]>1e6?'Baixando o jogo… '+Math.round(m[1]/1048576)+' MB':'Carregando…')+DICA},
   onAbort:e=>falhou(e)};
+// Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
+// Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
+// de publicações diferentes que ficaram no cache do navegador.
+const VERSAO='?v=2';
+const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
+Module.locateFile=f=>f+VERSAO;
+Module.onRuntimeInitialized=()=>{
+  if(!leve)return;
+  Module._web_escala3d(2/3); // 3D em 640x360; placar e menus continuam em 960x540
+  const muda=(arq,trocas)=>{let t=FS.readFile('/game/'+arq,{encoding:'utf8'});
+    for(const [a,b] of trocas){if(!t.includes(a))console.log('leve: não achei em '+arq+': '+a);t=t.replace(a,b)}
+    FS.writeFile('/game/'+arq,t)};
+  muda('media/shaders/ambient.frag',[['i < SSAO_kernelSize; ++i','i < 8; ++i'],['SSAO /= float(SSAO_kernelSize);','SSAO /= 8.0;'],['stdout1.r = GetEdge(texCoord);','stdout1.r = 0.0;']]);
+  muda('media/shaders/postprocess.frag',[['int SSAO_blurSize = 4;','int SSAO_blurSize = 2;']]);
+  muda('media/shaders/lighting.frag',[['i < poisson_size; i++','i < 4; i++'],['(1.0f / float(poisson_size));','0.25;']]);
+};
 function falhou(m){st.textContent='Travou: '+m+'\n(tire um print desta tela)'}
 window.onerror=m=>falhou(m);
 addEventListener('unhandledrejection',e=>falhou(e.reason));
@@ -46,7 +62,7 @@ addEventListener('unhandledrejection',e=>falhou(e.reason));
 function semSuporte(){st.textContent='Este navegador não roda o jogo.\nAbra o link no Chrome.'}
 if(self.crossOriginIsolated){
   sessionStorage.removeItem('iso');
-  const s=document.createElement('script');s.src='gameplayfootball.js';s.onerror=()=>falhou('download falhou');document.body.appendChild(s);
+  const s=document.createElement('script');s.src='gameplayfootball.js'+VERSAO;s.onerror=()=>falhou('download falhou');document.body.appendChild(s);
 }else if(!navigator.serviceWorker)semSuporte();
 else navigator.serviceWorker.register('isolar.js').then(reg=>{
   const w=reg.installing||reg.waiting||reg.active;
@@ -102,6 +118,7 @@ stick.onpointerdown=e=>{e.preventDefault();ativo=e.pointerId;stick.setPointerCap
 stick.onpointermove=e=>{if(e.pointerId===ativo)move(e)};
 stick.onpointerup=stick.onpointercancel=e=>{if(e.pointerId===ativo){ativo=null;aponta(0,0)}};
 
-let ant=0;setInterval(()=>{if(!Module.calledRun||!Module._web_quadros)return;const q=Module._web_quadros();document.getElementById('fps').textContent=(q-ant)+' fps';ant=q},1000);
+let ant=0;setInterval(()=>{if(!Module.calledRun||!Module._web_quadros)return;const q=Module._web_quadros();document.getElementById('fps').textContent=(q-ant)+' fps · '+(leve?'leve':'normal');ant=q},1000);
+document.getElementById('fps').onclick=()=>{localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload()};
 </script>
 </body></html>

@@ -1,5 +1,5 @@
 {
- "versaoSW": 693,
+ "versaoSW": 695,
  "hashes": {
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
@@ -69,9 +69,9 @@
   "admin.html": "6773cc5bbc4011ac",
   "app.js": "70d6577003c02f01",
   "fonts/icones/icones.css": "1c017e6046dd1862",
-  "futebol-teste/gameplayfootball.js": "df63ecd92a1fe91f",
+  "futebol-teste/gameplayfootball.js": "c138e87464ceaf68",
   "futebol-teste/gameplayfootball.worker.js": "fbd56f8666fcabc9",
-  "futebol-teste/index.html": "ce797bdf2f4fafaf",
+  "futebol-teste/index.html": "b0894c384f8b679d",
   "futebol-teste/isolar.js": "017fd2f6bd3c2f3b",
   "index.html": "aae7b4193471a16b",
   "lojista.js": "42af4985434e866b",

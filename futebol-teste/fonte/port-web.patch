@@ -9849,7 +9849,7 @@ index 4b98350..0b490d0 100755
    betaSign->SetTransparency(0.3f);
    this->AddView(betaSign);
 diff --git a/src/menu/ingame/ingame.cpp b/src/menu/ingame/ingame.cpp
-index 60f7453..2a587a0 100755
+index 60f7453..e880ec4 100755
 --- a/src/menu/ingame/ingame.cpp
 +++ b/src/menu/ingame/ingame.cpp
 @@ -23,13 +23,13 @@ IngamePage::IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pag
@@ -9872,7 +9872,17 @@ index 60f7453..2a587a0 100755
  
    buttonGamePlan->sig_OnClick.connect(boost::bind(&IngamePage::GoGamePlan, this));
    buttonControllerSelect->sig_OnClick.connect(boost::bind(&IngamePage::GoControllerSelect, this));
-@@ -112,9 +112,9 @@ PreQuitPage::PreQuitPage(Gui2WindowManager *windowManager, const Gui2PageData &p
+@@ -53,7 +53,9 @@ IngamePage::IngamePage(Gui2WindowManager *windowManager, const Gui2PageData &pag
+   grid->UpdateLayout(0.5);
+ 
+   this->AddView(grid);
++#ifndef __EMSCRIPTEN__ // na web a pausa e desenhada em HTML
+   grid->Show();
++#endif
+ 
+   buttonGamePlan->SetFocus();
+ 
+@@ -112,9 +114,9 @@ PreQuitPage::PreQuitPage(Gui2WindowManager *windowManager, const Gui2PageData &p
    bg->LoadImage("media/menu/backgrounds/black.png");
    this->AddView(bg);
  
@@ -9923,12 +9933,16 @@ index 50135e1..8c1be8f 100755
    tvLogo->LoadImage("media/menu/tvlogo.png");
    tvLogo->Show();
 diff --git a/src/menu/mainmenu.cpp b/src/menu/mainmenu.cpp
-index 5ecc9ed..2576a17 100755
+index 5ecc9ed..6d1f833 100755
 --- a/src/menu/mainmenu.cpp
 +++ b/src/menu/mainmenu.cpp
-@@ -92,13 +92,13 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData
+@@ -90,15 +90,17 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData
+   title->LoadImage("media/menu/main/title01.png");
+ 
    this->AddView(title);
++#ifndef __EMSCRIPTEN__ // na web o menu principal e desenhado em HTML
    title->Show();
++#endif
  
 -  buttons.push_back(new Gui2Button(windowManager, "button_main_start", 0, 0, 20, 3, "Match"));
 -  buttons.push_back(new Gui2Button(windowManager, "button_main_cup", 0, 0, 20, 3, "Cup"));
@@ -9946,6 +9960,158 @@ index 5ecc9ed..2576a17 100755
    if (!IsReleaseVersion()) {
      buttons.push_back(new Gui2Button(windowManager, "button_main_import", 0, 0, 20, 3, "Import FM"));
    }
+@@ -134,7 +136,9 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData
+   grid->UpdateLayout(0.25, 0.25, 0.25, 0.25);
+ 
+   this->AddView(grid);
++#ifndef __EMSCRIPTEN__
+   grid->Show();
++#endif
+ 
+   buttons.at(pageData.properties->GetInt("selectedButtonID"))->SetFocus();
+ 
+diff --git a/src/menu/menutask.cpp b/src/menu/menutask.cpp
+index 2598526..98c1c3c 100755
+--- a/src/menu/menutask.cpp
++++ b/src/menu/menutask.cpp
+@@ -24,6 +24,105 @@
+ 
+ using namespace blunted;
+ 
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#include "utils/database.hpp"
++#include <boost/filesystem.hpp>
++
++// Na web, os menus principais e a pausa sao desenhados em HTML pela pagina. Ela pede as acoes por
++// aqui e o menu do jogo as executa na propria thread, no proximo passo.
++extern "C" int web_pagina();
++static volatile int web_cmd = 0;
++static volatile int web_cmd_a = 0, web_cmd_b = 0;
++static volatile float web_cmd_x = 0, web_cmd_y = 0;
++static std::string web_times_json;
++static volatile int web_times_pronto = 0;
++extern "C" EMSCRIPTEN_KEEPALIVE void web_comando(int cmd, int a, int b, float x, float y) {
++  web_cmd_a = a; web_cmd_b = b; web_cmd_x = x; web_cmd_y = y;
++  __atomic_store_n(&web_cmd, cmd, __ATOMIC_SEQ_CST);
++}
++// Ligas e times em JSON (pronto depois do primeiro passo do menu).
++extern "C" EMSCRIPTEN_KEEPALIVE const char *web_times() { return web_times_pronto ? web_times_json.c_str() : 0; }
++
++static std::string WebJson(const std::string &s) {
++  std::string r = "\"";
++  for (unsigned int i = 0; i < s.size(); i++) {
++    if (s[i] == '"' || s[i] == '\\') r += '\\';
++    if ((unsigned char)s[i] >= 32) r += s[i];
++  }
++  return r + "\"";
++}
++
++static std::string WebLogo(const std::string &url) {
++  std::string path = "databases/default/" + url;
++  return boost::filesystem::exists(path) ? path : "";
++}
++
++static void WebMenu(Gui2WindowManager *windowManager) {
++  if (!web_times_pronto) {
++    std::string json = "{\"ligas\":[";
++    DatabaseResult *result = GetDB()->Query("select id, name, logo_url from leagues");
++    for (unsigned int r = 0; r < result->data.size(); r++) {
++      if (r) json += ",";
++      json += "{\"id\":" + result->data.at(r).at(0) + ",\"nome\":" + WebJson(result->data.at(r).at(1)) + ",\"logo\":" + WebJson(WebLogo(result->data.at(r).at(2))) + "}";
++    }
++    delete result;
++    json += "],\"times\":[";
++    result = GetDB()->Query("select id, name, logo_url, league_id from teams order by name");
++    for (unsigned int r = 0; r < result->data.size(); r++) {
++      if (r) json += ",";
++      json += "{\"id\":" + result->data.at(r).at(0) + ",\"nome\":" + WebJson(result->data.at(r).at(1)) + ",\"logo\":" + WebJson(WebLogo(result->data.at(r).at(2))) + ",\"liga\":" + result->data.at(r).at(3) + "}";
++    }
++    delete result;
++    web_times_json = json + "]}";
++    web_times_pronto = 1;
++  }
++
++  int cmd = __atomic_exchange_n(&web_cmd, 0, __ATOMIC_SEQ_CST);
++  if (!cmd) return;
++  Gui2Page *page = windowManager->GetPageFactory()->GetMostRecentlyCreatedPage();
++  int pagina = web_pagina();
++  if (!page) return;
++
++  if (cmd == 1 && (pagina == e_PageID_MainMenu || pagina == e_PageID_Intro)) { // comecar partida
++    // teclado (e toque, que chega como teclado) joga no time 1; o resto fica de fora
++    std::vector<SideSelection> sides;
++    for (unsigned int i = 0; i < GetControllers().size(); i++) {
++      SideSelection side;
++      side.controllerID = i;
++      side.controllerImage = 0;
++      side.side = (i == 0) ? -1 : 0;
++      sides.push_back(side);
++    }
++    GetMenuTask()->SetControllerSetup(sides);
++    GetMenuTask()->SetTeamIDs(int_to_str(web_cmd_a), int_to_str(web_cmd_b));
++    GetConfiguration()->Set("match_difficulty", clamp(web_cmd_x, 0.0f, 1.0f));
++    GetConfiguration()->Set("match_duration", clamp(web_cmd_y, 0.0f, 1.0f));
++    GetConfiguration()->SaveFile(GetConfigFilename());
++    page->CreatePage((int)e_PageID_LoadingMatch);
++  } else if (cmd == 2 && pagina == e_PageID_MainMenu) { // telas antigas a partir do menu principal
++    MainMenuPage *menu = static_cast<MainMenuPage*>(page);
++    if (web_cmd_a == 1) menu->GoSettings();
++    if (web_cmd_a == 2) menu->GoCredits();
++  } else if (cmd == 3 && pagina == e_PageID_Ingame) { // menu de pausa
++    IngamePage *ingame = static_cast<IngamePage*>(page);
++    if (web_cmd_a == 1) ingame->GoGamePlan();
++    if (web_cmd_a == 2) ingame->GoControllerSelect();
++    if (web_cmd_a == 3) ingame->GoCameraSettings();
++    if (web_cmd_a == 4) ingame->GoVisualOptions();
++    if (web_cmd_a == 5) ingame->GoSystemSettings();
++    if (web_cmd_a == 6) ingame->GoReplay();
++    if (web_cmd_a == 7) { // sair da partida (o mesmo que "Sair" na confirmacao)
++      page->Exit();
++      GetMenuTask()->SetMenuAction(e_MenuAction_Menu);
++      delete page;
++    }
++  } else if (cmd == 4 && pagina == e_PageID_Intro) { // abertura: vai para o menu principal
++    page->CreatePage((int)e_PageID_MainMenu);
++  }
++}
++#endif
++
+ void SetActiveController(int side, bool keyboard) {
+   bool keyboardActive = true;
+   const std::vector<SideSelection> sides = GetMenuTask()->GetControllerSetup();
+@@ -136,6 +235,10 @@ MenuTask::~MenuTask() {
+ 
+ void MenuTask::ProcessPhase() {
+ 
++#ifdef __EMSCRIPTEN__
++  WebMenu(windowManager);
++#endif
++
+   Gui2Task::ProcessPhase();
+ 
+   if (menuAction == e_MenuAction_Menu) {
+diff --git a/src/menu/pagefactory.cpp b/src/menu/pagefactory.cpp
+index 6012bf2..309d484 100755
+--- a/src/menu/pagefactory.cpp
++++ b/src/menu/pagefactory.cpp
+@@ -30,7 +30,16 @@
+ 
+ #include "../main.hpp"
+ 
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++static volatile int web_pagina_atual = -1;
++extern "C" EMSCRIPTEN_KEEPALIVE int web_pagina() { return web_pagina_atual; } // id da ultima pagina de menu criada
++#endif
++
+ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
++#ifdef __EMSCRIPTEN__
++  web_pagina_atual = pageData.pageID;
++#endif
+ 
+   Gui2Page *page = 0;
+ 
 diff --git a/src/menu/settings.cpp b/src/menu/settings.cpp
 index 66126dd..bf3e115 100755
 --- a/src/menu/settings.cpp

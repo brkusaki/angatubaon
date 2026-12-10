@@ -10452,10 +10452,27 @@ index 55d000e..d0367d8 100755
  
    grid->AddView(kitSelectionCaption1, 0, 0);
 diff --git a/src/onthepitch/match.cpp b/src/onthepitch/match.cpp
-index e891d9b..332e948 100755
+index e891d9b..d1bb6d3 100755
 --- a/src/onthepitch/match.cpp
 +++ b/src/onthepitch/match.cpp
-@@ -1081,18 +1081,18 @@ void Match::Process() {
+@@ -225,11 +225,16 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
+ 
+   Log(e_Notice, "Match", "Match", "Generating pitch");
+ 
++#ifdef __EMSCRIPTEN__
++  // Web: um quarto dos pontos. Carrega bem mais rapido e a tela do celular nao mostra a diferenca.
++  GeneratePitch(1024, 512, 512, 256, 1024, 512);
++#else
+   if (IsReleaseVersion()) {
+     GeneratePitch(2048, 1024, 1024, 512, 2048, 1024);
+   } else {
+     GeneratePitch(1024, 512, 1024, 512, 2048, 1024);
+   }
++#endif
+ 
+ 
+   // sun
+@@ -1081,18 +1086,18 @@ void Match::Process() {
          if (!ownGoal) {
            lastGoalScorer = teams[GetLastGoalTeamID()]->GetLastTouchPlayer();
            if (lastGoalScorer) {
@@ -10478,6 +10495,207 @@ index e891d9b..332e948 100755
            }
          }
          // Keep the actor's team separate from the team awarded the goal.
+diff --git a/src/onthepitch/player/humanoid/humanoidbase.cpp b/src/onthepitch/player/humanoid/humanoidbase.cpp
+index b7760ee..e96b4cc 100755
+--- a/src/onthepitch/player/humanoid/humanoidbase.cpp
++++ b/src/onthepitch/player/humanoid/humanoidbase.cpp
+@@ -431,15 +431,32 @@ void HumanoidBase::UpdateFullbodyNodes() {
+ }
+ 
+ bool HumanoidBase::NeedsModelUpdate() {
+-  if (buf_LowDetailMode && buf_bodyUpdatePhase != 1 - buf_bodyUpdatePhaseOffset) return false; else return true;
++  // Web: no PC, quem esta longe da bola atualizava o corpo um quadro sim, outro nao. No celular, a
++  // 40 fps isso vira 20 e a partida parece travada. Agora todos atualizam sempre.
++  return true;
+ }
+ 
+ void HumanoidBase::UpdateFullbodyModel(bool updateSrc) {
+ 
+-  int uploadVertices = true;
+-  int uploadNormals = true;
+-  int uploadTangents = true;
+-  int uploadBitangents = true;
++  // Uma matriz 3x4 por articulacao, calculada uma vez. Mesmo resultado de girar por quaternion cada
++  // vertice, normal, tangente e bitangente para cada osso, com bem menos contas.
++  std::vector<float> jointMatrix(joints.size() * 12);
++  for (unsigned int j = 0; j < joints.size(); j++) {
++    Vector3 axisX(1, 0, 0), axisY(0, 1, 0), axisZ(0, 0, 1);
++    axisX.Rotate(joints[j].orientation);
++    axisY.Rotate(joints[j].orientation);
++    axisZ.Rotate(joints[j].orientation);
++    Vector3 origin = joints[j].origPos * zMultiplier;
++    origin.Rotate(joints[j].orientation);
++    Vector3 translation = joints[j].position * zMultiplier - origin;
++    for (int r = 0; r < 3; r++) {
++      float *row = &jointMatrix[j * 12 + r * 4];
++      row[0] = axisX.coords[r];
++      row[1] = axisY.coords[r];
++      row[2] = axisZ.coords[r];
++      row[3] = translation.coords[r];
++    }
++  }
+ 
+   boost::intrusive_ptr < Resource<GeometryData> > fullbodyGeometryData = boost::static_pointer_cast<Geometry>(fullbodyNode->GetObject("fullbody"))->GetGeometryData();
+   fullbodyGeometryData->resourceMutex.lock();
+@@ -455,103 +472,39 @@ void HumanoidBase::UpdateFullbodyModel(bool updateSrc) {
+ 
+     int uniqueElementOffset = uniqueMesh.size / GetTriangleMeshElementCount();
+ 
+-    Vector3 origVertex;
+-    Vector3 origNormal;
+-    Vector3 origTangent;
+-    Vector3 origBitangent;
+-    Vector3 resultVertex;
+-    Vector3 resultNormal;
+-    Vector3 resultTangent;
+-    Vector3 resultBitangent;
+-    Vector3 adaptedVertex;
+-    Vector3 adaptedNormal;
+-    Vector3 adaptedTangent;
+-    Vector3 adaptedBitangent;
++    float *dest = materializedTriangleMeshes[subgeom].vertices;
+ 
+     for (int v = 0; v < uniqueVertexCount; v++) {
+-      if (uploadVertices)   memcpy(origVertex.coords,    &uniqueMesh.data[weightedVertices[v].vertexID * 3],                           3 * sizeof(float)); // was: uniqueFullbodyMeshSrc
+-      if (uploadNormals)    memcpy(origNormal.coords,    &uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset],     3 * sizeof(float));
+-      if (uploadTangents)   memcpy(origTangent.coords,   &uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 3], 3 * sizeof(float));
+-      if (uploadBitangents) memcpy(origBitangent.coords, &uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 4], 3 * sizeof(float));
+-
+-      if (weightedVertices[v].bones.size() == 1) {
+-
+-        if (uploadVertices) {
+-          resultVertex = origVertex;
+-          resultVertex -= joints[weightedVertices[v].bones[0].jointID].origPos * zMultiplier;
+-          resultVertex.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
+-          resultVertex += joints[weightedVertices[v].bones[0].jointID].position * zMultiplier;
+-        }
+-
+-        if (uploadNormals) {
+-          resultNormal = origNormal;
+-          resultNormal.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
+-        }
+-
+-        if (uploadTangents) {
+-          resultTangent = origTangent;
+-          resultTangent.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
++      const WeightedVertex &weighted = weightedVertices[v];
++      const bool blend = weighted.bones.size() != 1;
++
++      float blended[12];
++      const float *m;
++      if (blend) {
++        for (int k = 0; k < 12; k++) blended[k] = 0.0f;
++        for (unsigned int b = 0; b < weighted.bones.size(); b++) {
++          const float *bone = &jointMatrix[weighted.bones[b].jointID * 12];
++          const float weight = weighted.bones[b].weight;
++          for (int k = 0; k < 12; k++) blended[k] += bone[k] * weight;
+         }
+-
+-        if (uploadBitangents) {
+-          resultBitangent = origBitangent;
+-          resultBitangent.Rotate(joints[weightedVertices[v].bones[0].jointID].orientation);
+-        }
+-
++        m = blended;
+       } else {
+-
+-        if (uploadVertices)   resultVertex.Set(0);
+-        if (uploadNormals)    resultNormal.Set(0);
+-        if (uploadTangents)   resultTangent.Set(0);
+-        if (uploadBitangents) resultBitangent.Set(0);
+-
+-        for (unsigned int b = 0; b < weightedVertices[v].bones.size(); b++) {
+-
+-          if (uploadVertices) {
+-            adaptedVertex = origVertex;
+-            adaptedVertex -= joints[weightedVertices[v].bones[b].jointID].origPos * zMultiplier;
+-            adaptedVertex.Rotate(joints[weightedVertices[v].bones[b].jointID].orientation);
+-            adaptedVertex += joints[weightedVertices[v].bones[b].jointID].position * zMultiplier;
+-            resultVertex += adaptedVertex * weightedVertices[v].bones[b].weight;
+-          }
+-
+-          if (uploadNormals) {
+-            adaptedNormal = origNormal;
+-            adaptedNormal.Rotate(joints[weightedVertices[v].bones[b].jointID].orientation);
+-            resultNormal += adaptedNormal * weightedVertices[v].bones[b].weight;
+-          }
+-
+-          if (uploadTangents) {
+-            adaptedTangent = origTangent;
+-            adaptedTangent.Rotate(joints[weightedVertices[v].bones[b].jointID].orientation);
+-            resultTangent += adaptedTangent * weightedVertices[v].bones[b].weight;
+-          }
+-
+-          if (uploadBitangents) {
+-            adaptedBitangent = origBitangent;
+-            adaptedBitangent.Rotate(joints[weightedVertices[v].bones[b].jointID].orientation);
+-            resultBitangent += adaptedBitangent * weightedVertices[v].bones[b].weight;
+-          }
+-
+-        }
+-
+-        if (uploadNormals)    resultNormal.FastNormalize();
+-        if (uploadTangents)   resultTangent.FastNormalize();
+-        if (uploadBitangents) resultBitangent.FastNormalize();
+-
++        m = &jointMatrix[weighted.bones[0].jointID * 12];
+       }
+ 
+-      if (updateSrc) {
+-        if (uploadVertices)   memcpy(&uniqueMesh.data[weightedVertices[v].vertexID * 3],                           resultVertex.coords,    3 * sizeof(float));
+-        if (uploadNormals)    memcpy(&uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset],     resultNormal.coords,    3 * sizeof(float));
+-        if (uploadTangents)   memcpy(&uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 3], resultTangent.coords,   3 * sizeof(float));
+-        if (uploadBitangents) memcpy(&uniqueMesh.data[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 4], resultBitangent.coords, 3 * sizeof(float));
++      // 0 = posicao, 1 = normal, 3 = tangente, 4 = bitangente (2 = coordenada de textura, nao muda)
++      const int elements[4] = { 0, 1, 3, 4 };
++      for (int e = 0; e < 4; e++) {
++        const int index = weighted.vertexID * 3 + uniqueElementOffset * elements[e];
++        const float x = uniqueMesh.data[index], y = uniqueMesh.data[index + 1], z = uniqueMesh.data[index + 2];
++        const float w = (e == 0) ? 1.0f : 0.0f; // so a posicao leva a translacao
++        Vector3 result(m[0] * x + m[1] * y + m[2]  * z + m[3]  * w,
++                       m[4] * x + m[5] * y + m[6]  * z + m[7]  * w,
++                       m[8] * x + m[9] * y + m[10] * z + m[11] * w);
++        if (blend && e != 0) result.FastNormalize();
++        if (updateSrc) memcpy(&uniqueMesh.data[index], result.coords, 3 * sizeof(float));
++        memcpy(&dest[index], result.coords, 3 * sizeof(float));
+       }
+-
+-      if (uploadVertices)   memcpy(&materializedTriangleMeshes[subgeom].vertices[weightedVertices[v].vertexID * 3],                           resultVertex.coords,    3 * sizeof(float));
+-      if (uploadNormals)    memcpy(&materializedTriangleMeshes[subgeom].vertices[weightedVertices[v].vertexID * 3 + uniqueElementOffset],     resultNormal.coords,    3 * sizeof(float));
+-      if (uploadTangents)   memcpy(&materializedTriangleMeshes[subgeom].vertices[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 3], resultTangent.coords,   3 * sizeof(float));
+-      if (uploadBitangents) memcpy(&materializedTriangleMeshes[subgeom].vertices[weightedVertices[v].vertexID * 3 + uniqueElementOffset * 4], resultBitangent.coords, 3 * sizeof(float));
+     }
+ 
+   } // subgeom
+diff --git a/src/onthepitch/proceduralpitch.cpp b/src/onthepitch/proceduralpitch.cpp
+index 230ba8f..fd78546 100755
+--- a/src/onthepitch/proceduralpitch.cpp
++++ b/src/onthepitch/proceduralpitch.cpp
+@@ -16,6 +16,7 @@
+ 
+ #include "../main.hpp" // for getconfig
+ 
++float pitchRedToBlue = 1.0f; // lido da configuracao antes das threads (ler a cada ponto travava todas)
+ float *perlinTex;
+ int perlinTexW;
+ int perlinTexH;
+@@ -61,7 +62,7 @@ Uint32 GetPitchDiffuseColor(SDL_Surface *pitchSurf, float xCoord, float yCoord)
+   float r, g, b;
+ 
+   float contrast = 0.4f; // g <=> rb contrast. lower = less saturation, higher = greener
+-  float rToB = GetConfiguration()->GetReal("graphics_pitchredtoblueratio", 0.5f) * 2.0f; // 0 .. 2, higher is more red, lower is more blue
++  float rToB = pitchRedToBlue; // 0 .. 2, higher is more red, lower is more blue
+   r = ((35 - contrast * 10) * rToB ) * brightness;
+   g = 46 * brightness;
+   b = ((25 - contrast * 10) * (2.0f - rToB) ) * brightness;
+@@ -451,6 +452,7 @@ void GeneratePitch(int resX, int resY, int resSpecularX, int resSpecularY, int r
+     }
+   }
+ 
++  pitchRedToBlue = GetConfiguration()->GetReal("graphics_pitchredtoblueratio", 0.5f) * 2.0f;
+   boost::thread pitchThread[4];
+   float grassNormalRepeatMultiplier = (random(0, 1) > 0.5f) ? 1.0f : 0.5f;
+   for (int i = 0; i < 4; i++) {
 diff --git a/src/onthepitch/referee.cpp b/src/onthepitch/referee.cpp
 index f691cfe..61b3197 100755
 --- a/src/onthepitch/referee.cpp
@@ -10565,6 +10783,19 @@ index 17f36cf..83053bb 100644
  #else
      // Linux / Windows: renderer runs in its own thread.
      renderer3DTask->Run();
+diff --git a/src/systems/graphics/objects/graphics_geometry.cpp b/src/systems/graphics/objects/graphics_geometry.cpp
+index 78caeee..688451a 100644
+--- a/src/systems/graphics/objects/graphics_geometry.cpp
++++ b/src/systems/graphics/objects/graphics_geometry.cpp
+@@ -273,7 +273,7 @@ namespace blunted {
+     resource->resourceMutex.lock();
+ 
+     bool dynamicBuffer = resource->GetResource()->IsDynamic();
+-    std::vector < MaterializedTriangleMesh > triangleMeshes = resource->GetResource()->GetTriangleMeshes();
++    const std::vector < MaterializedTriangleMesh > &triangleMeshes = resource->GetResource()->GetTriangleMeshesRef();
+     Renderer3D *renderer3D = caller->GetGraphicsScene()->GetGraphicsSystem()->GetRenderer3D();
+ 
+     caller->vertexBuffer->resourceMutex.lock();
 diff --git a/src/systems/graphics/rendering/interface_renderer3d.hpp b/src/systems/graphics/rendering/interface_renderer3d.hpp
 index 0597cc9..f4acb70 100644
 --- a/src/systems/graphics/rendering/interface_renderer3d.hpp

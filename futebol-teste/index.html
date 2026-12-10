@@ -19,11 +19,13 @@ button b{display:block;font-size:5.4vmin;line-height:1}button.on{background:#fff
 button.p{width:14vmin;height:9vmin;border-radius:3vmin}
 /* .menu = direcional, OK e VOLTAR · .jogo = botões do PS2 e pausa */
 .toque:not(.jogo) button.menu,.toque.jogo button.jogo{display:block}
+#carrega{position:fixed;left:50%;bottom:12vmin;transform:translateX(-50%);display:none;background:#000c;border:1px solid #fff4;border-radius:3vmin;padding:2.5vmin 5vmin;font:600 4vmin system-ui;color:#fff;white-space:nowrap;z-index:5}
 </style></head><body>
 <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
 <div id="status">Carregando…</div><div id="fps"></div>
 <div id="vire">Vire o celular de lado 🔄
 (toque aqui)</div>
+<div id="carrega"></div>
 <div class="t" id="zona"></div>
 <div class="t" id="stick"><div id="bola"></div></div>
 <button class="jogo" style="right:calc(2vmin + 14vmin);bottom:3vmin" data-k="s Enter"><b style="color:#8fb4ff">✕</b>PASSE</button>
@@ -45,7 +47,7 @@ var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),pri
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=3';
+const VERSAO='?v=4';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -131,10 +133,13 @@ zona.onpointerup=zona.onpointercancel=e=>{if(e.pointerId===ativo){ativo=null;sti
 setInterval(()=>{if(Module.calledRun&&Module._web_jogando)document.body.classList.toggle('jogo',!!Module._web_jogando())},200);
 
 // fps e quanto de um núcleo vai para: desenho (tela), partida (jogo) e jogadores 3D (bonecos)
-let ant=null;setInterval(()=>{if(!Module.calledRun||!Module._web_tempo)return;
+// Ao montar a partida o jogo passa um tempo sem desenhar: avisa que está carregando.
+let ant=null,parado=0;setInterval(()=>{if(!Module.calledRun||!Module._web_tempo)return;
   const n=[performance.now(),Module._web_quadros(),Module._web_tempo(0),Module._web_tempo(1),Module._web_tempo(2)];
   if(ant){const s=(n[0]-ant[0])/1000,p=i=>Math.round((n[i]-ant[i])/s/10);
     document.getElementById('fps').textContent=Math.round((n[1]-ant[1])/s)+' fps · '+(leve?'leve':'normal')+'\ntela '+p(2)+' · jogo '+p(3)+' · bonecos '+p(4)}
+  if(ant){parado=n[1]===ant[1]?parado+1:0;const c=document.getElementById('carrega');
+    c.style.display=parado>1?'block':'none';c.textContent='Carregando a partida… '+parado+' s'}
   ant=n},1000);
 document.getElementById('fps').onclick=()=>{localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload()};
 </script>

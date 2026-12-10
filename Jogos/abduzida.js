@@ -988,7 +988,29 @@
     cena.add(luzCoisa);
 
     var tex = {};
-    Object.keys(AST).forEach(function (k) { if (k.indexOf('ui/') !== 0) tex[k] = textura(AST[k]); });
+    // bordas que somem aos poucos (sem corte reto): o escuro de baixo do chão e o de cima do teto viram transparência,
+    // e a ponta das plataformas some no lado que encosta na faixa
+    function sm(a, b, v) { var t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+    var ESMAECE = {
+      chao: function (i, j, w, h) { return 1 - sm(0.5, 0.97, j / h); },
+      teto: function (i, j, w, h) { return sm(0.03, 0.4, j / h); },
+      pontas: function (i, j) {
+        for (var n = 0; n < ATL.pontas.length; n++) {
+          var r = ATL.pontas[n];
+          if (i >= r[0] && i < r[0] + r[2] && j >= r[1] && j < r[1] + r[3]) return sm(0, 0.4, (i - r[0]) / r[2]);
+        }
+        return 1;
+      }
+    };
+    function esmaecer(img, fn) {
+      var c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      var x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      var d = x.getImageData(0, 0, c.width, c.height), q = d.data;
+      for (var j = 0; j < c.height; j++) for (var i = 0; i < c.width; i++) q[(j * c.width + i) * 4 + 3] *= fn(i, j, c.width, c.height);
+      x.putImageData(d, 0, 0); return c;
+    }
+    Object.keys(AST).forEach(function (k) { if (k.indexOf('ui/') !== 0) tex[k] = textura(ESMAECE[k] ? esmaecer(AST[k], ESMAECE[k]) : AST[k]); });
+
     ['parede', 'chao', 'teto', 'borda', 'veia'].forEach(function (k) { repetir(tex[k]); });
 
     // materiais compartilhados por todas as salas
@@ -1015,8 +1037,8 @@
       // faces de profundidade (topo do chão, fundo do teto, laterais): o fundo delas some em degradê, sem linha reta
       ladoH: lambert(tex.parede, 0x6d7576, 0x0e1517, { transparent: true, depthWrite: false, alphaMap: texDegrade(false) }),
       ladoV: lambert(tex.parede, 0x6d7576, 0x0e1517, { transparent: true, depthWrite: false, alphaMap: texDegrade(true) }),
-      chao: lambert(tex.chao, 0xd8d0cc, 0x27373a, { transparent: true, alphaTest: 0.3 }),
-      teto: lambert(tex.teto, 0xb8b0ae, 0x1f2c2e, { transparent: true, alphaTest: 0.3 }),
+      chao: lambert(tex.chao, 0xd8d0cc, 0x27373a, { transparent: true, alphaTest: 0.02 }),
+      teto: lambert(tex.teto, 0xb8b0ae, 0x1f2c2e, { transparent: true, alphaTest: 0.02 }),
       borda: lambert(tex.borda, 0xd8d0cc, 0x27373a, { transparent: true, alphaTest: 0.3 }),
       espinho: lambert(texEspinho(), 0xffffff, 0x3a1414, { transparent: true, alphaTest: 0.3 }),
       fungo: new T.MeshBasicMaterial({ map: tFungo, transparent: true, depthWrite: false }),
@@ -1039,8 +1061,8 @@
       if (k.indexOf('enf-') === 0) mats[k] = lambert(tex[k], 0xd0c8c8, 0x2a2228, { transparent: true, alphaTest: 0.35 });
     });
     // atlas de detalhes: pendurados do teto, crescimentos do chão, pontas das plataformas e a veia das paredes
-    ['pen', 'cre', 'pontas', 'veia'].forEach(function (k) { mats[k] = lambert(tex[k], 0xd0c8c8, 0x2a2228, { transparent: true, alphaTest: 0.3 }); });
-    mats.pontas.color.setHex(0xb4aca8);   // as pontas são mais vivas que a faixa: um tom abaixo esconde a emenda
+    ['pen', 'cre', 'pontas', 'veia'].forEach(function (k) { mats[k] = lambert(tex[k], 0xd0c8c8, 0x2a2228, { transparent: true, alphaTest: k === 'pontas' ? 0.04 : 0.3 }); });
+    mats.pontas.emissive.setHex(0x4a4248);   // a arte das pontas é escura: um pouco de brilho próprio para não virar mancha
     var brilhos = {
       verde: texBrilho(90, 240, 200), amarelo: texBrilho(255, 236, 140), brasa: texBrilho(255, 150, 60),
       frio: texBrilho(170, 220, 255), quente: texBrilho(255, 190, 110), branco: texBrilho(255, 255, 255), vermelho: texBrilho(255, 50, 60)
@@ -1270,10 +1292,10 @@
     corridas(function (rr, cc) { return sala.grade[rr * W + cc] === 2; },
       function (rr, a, b) {
         var top = yDe(rr) + 1, yt = top + 0.13 * hB;
-        faixa(bordaM, a + 0.1, b - 0.1, yt - hB, yt, 0.05, 3);
+        faixa(bordaM, a - 0.15, b + 0.15, yt - hB, yt, 0.05, 3);   // o fim da faixa fica escondido debaixo do corpo da ponta
         // pontas orgânicas (desenhadas com a ponta para a direita; a esquerda é o espelho)
         [0, 1].forEach(function (lado) {
-          var i = Math.floor(sorte(lado ? b : a, rr) * 4), r = ATL.pontas[i], wc = 1.0, hc = wc * r[3] / r[2], yTop = yt + 0.02 + 0.11 * hc;
+          var i = [0, 3, 0, 3][Math.floor(sorte(lado ? b : a, rr) * 4)], r = ATL.pontas[i], wc = 1.0, hc = wc * r[3] / r[2], yTop = yt + 0.02 + 0.11 * hc;
           if (lado) recorte(pontaM, 'pontas', i, b - 0.5, b - 0.5 + wc, yTop - hc, yTop, 0.055, false);
           else recorte(pontaM, 'pontas', i, a + 0.5 - wc, a + 0.5, yTop - hc, yTop, 0.055, true);
         });
@@ -1300,7 +1322,7 @@
     }
     [[frenteM, M.parede], [ladoHM, M.ladoH], [ladoVM, M.ladoV], [chaoM, M.chao], [tetoM, M.teto], [bordaM, M.borda], [espM, M.espinho],
       [veiaM, M.veia], [pontaM, M.pontas], [penM, M.pen], [creM, M.cre]].forEach(function (p) {
-      var me = p[0].mesh(p[1]); if (me) gr.add(me);
+      var me = p[0].mesh(p[1]); if (me) { if (p[1] === M.pen || p[1] === M.cre) me.renderOrder = -1; gr.add(me); }   // pendurados e crescimentos desenham antes das faixas que os cobrem
     });
     // ── enfeites: espalhados pelo chão (e alguns ovos pendurados no teto),
     // sempre no mesmo lugar (sorteio com semente pela posição)

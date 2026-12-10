@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 8d84bac..ad74e52 100644
+index 8d84bac..88ed5cb 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -44,30 +44,13 @@ endif(MSVC)
@@ -33,7 +33,7 @@ index 8d84bac..ad74e52 100644
 +set(P /home/claude/futebol/prefix)
 +target_include_directories(gameplayfootball_dependencies INTERFACE ${P}/include ${P}/include/SDL2)
 +target_link_libraries(gameplayfootball_dependencies INTERFACE ${P}/lib/libSDL2_image.a ${P}/lib/libSDL2_ttf.a ${P}/lib/libfreetype.a ${P}/lib/libSDL2.a ${P}/lib/libboost.a ${P}/lib/libsqlite3.a openal)
-+add_compile_options(-pthread -fexceptions -DBOOST_FILESYSTEM_NO_LIB)
++add_compile_options(-pthread -fwasm-exceptions -sSUPPORT_LONGJMP=wasm -msimd128 -flto -DBOOST_FILESYSTEM_NO_LIB)
  
  # Include the sources
  include(sources.cmake)
@@ -61,8 +61,8 @@ index 8d84bac..ad74e52 100644
 -   target_link_libraries(match_report_tests PRIVATE match_report)
 -   add_test(NAME match_report COMMAND match_report_tests)
 -endif()
-+target_link_options(gameplayfootball PRIVATE -pthread -fexceptions --profiling-funcs
-+  -sASSERTIONS=1 -sPROXY_TO_PTHREAD=1 -sPTHREAD_POOL_SIZE=24 -sINITIAL_MEMORY=536870912 -sTOTAL_STACK=5242880 -sDEFAULT_PTHREAD_STACK_SIZE=4194304
++target_link_options(gameplayfootball PRIVATE -pthread -fwasm-exceptions -sSUPPORT_LONGJMP=wasm -msimd128 -flto --profiling-funcs
++  -sASSERTIONS=0 -sPROXY_TO_PTHREAD=1 -sPTHREAD_POOL_SIZE=24 -sINITIAL_MEMORY=536870912 -sTOTAL_STACK=5242880 -sDEFAULT_PTHREAD_STACK_SIZE=4194304
 +  -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sFULL_ES3=1 -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1
 +  "SHELL:--preload-file ${PROJECT_SOURCE_DIR}/data@/game" -lGL)
 +set_target_properties(gameplayfootball PROPERTIES SUFFIX .js)
@@ -8826,6 +8826,273 @@ zD9gef^qf>|{uJO3p)@i}(UHIUD$5=wDw5@!(4PP>>~QIW)p;R#K-h!d1K_fk|AIMw
 zNBDnDkZ3Hc_OF2Qm6^5zx?U#j3Yf&@!tXbTD41-m`vwawC-dbMbQEQ(u0UE|EmlZ0
 p`9AP>slPkdN<jQ~!|BOaWpD(3ZI!~`!LhRG+S}~=xrF4C@DFi6mPG&n
 
+diff --git a/data/media/menu/tvlogo.png b/data/media/menu/tvlogo.png
+index fc4b4d730601809a6bc9be172cb37c051e3bdf7d..0d7a13de223c4d70654a099a9acdf0ca56242fc7 100644
+GIT binary patch
+literal 10331
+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
+X&D`rT`qAM3eg|JDYr(1&EhGL9MN>;3
+
+literal 3366
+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
+
 diff --git a/data/media/shaders/ambient.frag b/data/media/shaders/ambient.frag
 index 526e1a9..df5bfa8 100755
 --- a/data/media/shaders/ambient.frag
@@ -9030,7 +9297,7 @@ index 71116ac..32c34ed 100644
  in vec4 vertex;
  
 diff --git a/data/media/shaders/postprocess.frag b/data/media/shaders/postprocess.frag
-index bc26b7c..897dd44 100755
+index bc26b7c..a11691a 100755
 --- a/data/media/shaders/postprocess.frag
 +++ b/data/media/shaders/postprocess.frag
 @@ -1,6 +1,10 @@
@@ -9070,7 +9337,11 @@ index bc26b7c..897dd44 100755
      smoothPixel *= 0.25;
      base = base * (1.0 - modifier.r) + smoothPixel * modifier.r;
      //base = base * (1.0 - modifier.r) + vec3(0, 0, 0) * modifier.r * 0.5 + smoothPixel * modifier.r * 0.5; // cartooney effect
-@@ -133,5 +137,5 @@ void main(void) {
+@@ -130,8 +134,9 @@ void main(void) {
+   fragColor = ContrastSaturationBrightness(fragColor, brightness, 1.0f, saturation);
+   fragColor = AlternateContrast(fragColor, contrastBias);
+   fragColor = clamp(fragColor, 0.0, 1.0);
++  fragColor = pow(fragColor, vec3(0.68f)); // clareia o campo na tela do celular
  
    //gl_FragColor = vec4(fragColor, 0);
    //fragColor = vec3(0, 0.5, 1.0);
@@ -9264,6 +9535,55 @@ index 447000a..8b09099 100755
      }
  
      iter++;
+diff --git a/src/gametask.cpp b/src/gametask.cpp
+index 1252ad8..8a85f25 100755
+--- a/src/gametask.cpp
++++ b/src/gametask.cpp
+@@ -12,6 +12,15 @@
+ 
+ #include "blunted.hpp"
+ 
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++extern double web_ms[3];
++// 1 com a bola rolando; a pagina troca os botoes de toque entre menu e partida.
++static volatile int web_bola_rolando = 0;
++extern "C" EMSCRIPTEN_KEEPALIVE int web_jogando() { return web_bola_rolando; }
++namespace { struct WebCrono { int i; double t0; WebCrono(int i) : i(i), t0(emscripten_get_now()) {} ~WebCrono() { web_ms[i] += emscripten_get_now() - t0; } }; }
++#endif
++
+ void UploadFullbodyModel::Update() {
+   for (unsigned int i = 0; i < geometryToUpload.size(); i++) {
+     geometryToUpload.at(i)->OnUpdateGeometryData(false);
+@@ -124,6 +133,9 @@ void GameTask::GetPhase() {
+ }
+ 
+ void GameTask::ProcessPhase() {
++#ifdef __EMSCRIPTEN__
++  WebCrono crono(1);
++#endif
+ 
+   for (unsigned int i = 0; i < GetControllers().size(); i++) {
+     GetControllers().at(i)->Process();
+@@ -144,12 +156,18 @@ void GameTask::ProcessPhase() {
+ }
+ 
+ void GameTask::PutPhase() {
++#ifdef __EMSCRIPTEN__
++  WebCrono crono(2);
++#endif
+ 
+   std::vector < boost::intrusive_ptr<UpdateFullbodyModel> > updateFullbodyModels;
+   std::vector < boost::intrusive_ptr<UploadFullbodyModel> > uploadFullbodyModels;
+   std::vector<PlayerBase*> playersToProcess;
+ 
+   matchLifetimeMutex.lock();
++#ifdef __EMSCRIPTEN__
++  web_bola_rolando = match && !match->GetPause();
++#endif
+ 
+   if (match) {
+ 
 diff --git a/src/main.cpp b/src/main.cpp
 index c30769c..041a23f 100755
 --- a/src/main.cpp
@@ -9429,7 +9749,7 @@ index 9dd8c34..70c8c78 100755
  
    grid->UpdateLayout(0.5);
 diff --git a/src/menu/ingame/gamepage.cpp b/src/menu/ingame/gamepage.cpp
-index 4b98350..cb83953 100755
+index 4b98350..0b490d0 100755
 --- a/src/menu/ingame/gamepage.cpp
 +++ b/src/menu/ingame/gamepage.cpp
 @@ -18,7 +18,7 @@ using namespace blunted;
@@ -9437,7 +9757,7 @@ index 4b98350..cb83953 100755
  GamePage::GamePage(Gui2WindowManager *windowManager, const Gui2PageData &pageData) : Gui2Page(windowManager, pageData), match(0) {
  
 -  Gui2Caption *betaSign = new Gui2Caption(windowManager, "caption_betasign", 0, 0, 0, 2, "gameplay football public beta 2 v0.2");
-+  Gui2Caption *betaSign = new Gui2Caption(windowManager, "caption_betasign", 0, 0, 0, 2, "gameplay football - teste AngatubaON");
++  Gui2Caption *betaSign = new Gui2Caption(windowManager, "caption_betasign", 0, 0, 0, 2, "versão de teste");
    betaSign->SetColor(Vector3(180, 180, 180));
    betaSign->SetTransparency(0.3f);
    this->AddView(betaSign);
@@ -9502,6 +9822,19 @@ index 466ab5b..ab6dddd 100755
  
    buttonNext->sig_OnClick.connect(boost::bind(&MatchPhasePage::ContinueGame, this));
    button1->sig_OnClick.connect(boost::bind(&MatchPhasePage::GoGamePlan, this));
+diff --git a/src/menu/ingame/scoreboard.cpp b/src/menu/ingame/scoreboard.cpp
+index 50135e1..8c1be8f 100755
+--- a/src/menu/ingame/scoreboard.cpp
++++ b/src/menu/ingame/scoreboard.cpp
+@@ -70,7 +70,7 @@ Gui2ScoreBoard::Gui2ScoreBoard(Gui2WindowManager *windowManager, Match *match) :
+   goalCountCaption[1]->SetColor(textColor);
+   goalCountCaption[1]->SetOutlineColor(textOutlineColor);
+ 
+-  tvLogo = new Gui2Image(windowManager, "game_scoreboard_tvlogo", width_percent - (height_percent * 2.0f) / windowManager->GetAspectRatio(), 0, (height_percent * 2.0f) / windowManager->GetAspectRatio(), height_percent);
++  tvLogo = new Gui2Image(windowManager, "game_scoreboard_tvlogo", width_percent - (height_percent * 4.0f) / windowManager->GetAspectRatio(), 0, (height_percent * 4.0f) / windowManager->GetAspectRatio(), height_percent * 2.0f); // logo maior para ler no celular
+   this->AddView(tvLogo);
+   tvLogo->LoadImage("media/menu/tvlogo.png");
+   tvLogo->Show();
 diff --git a/src/menu/mainmenu.cpp b/src/menu/mainmenu.cpp
 index 5ecc9ed..2576a17 100755
 --- a/src/menu/mainmenu.cpp
@@ -10245,7 +10578,7 @@ index 0597cc9..f4acb70 100644
      int gBufferID;
      int gBuffer_DepthTexID;
 diff --git a/src/systems/graphics/rendering/opengl_renderer3d.cpp b/src/systems/graphics/rendering/opengl_renderer3d.cpp
-index d6d2a44..d5324f1 100644
+index d6d2a44..e4932a9 100644
 --- a/src/systems/graphics/rendering/opengl_renderer3d.cpp
 +++ b/src/systems/graphics/rendering/opengl_renderer3d.cpp
 @@ -17,6 +17,9 @@
@@ -10258,13 +10591,16 @@ index d6d2a44..d5324f1 100644
  #ifdef __APPLE__
  #define GL_SILENCE_DEPRECATION
  #include <OpenGL/gl3.h>
-@@ -47,7 +50,22 @@
+@@ -47,7 +50,25 @@
  #include "../resources/texture.hpp"
  
  
 +#ifdef __EMSCRIPTEN__
 +static volatile int web_total_quadros = 0;
 +extern "C" EMSCRIPTEN_KEEPALIVE int web_quadros() { return web_total_quadros; }
++// Milissegundos acumulados: 0 = desenho (thread principal), 1 = logica da partida, 2 = modelos dos jogadores.
++double web_ms[3] = {0, 0, 0};
++extern "C" EMSCRIPTEN_KEEPALIVE double web_tempo(int i) { return web_ms[i]; }
 +#endif
 +
 +// Escala so do 3D; placar e menus continuam na resolucao da tela.
@@ -10281,7 +10617,7 @@ index d6d2a44..d5324f1 100644
  
  struct GLfunctions {
  #define SDL_PROC(ret,func,params) ret (APIENTRYP func) params;
-@@ -73,6 +91,10 @@ struct GLfunctions {
+@@ -73,6 +94,10 @@ struct GLfunctions {
  
    void OpenGLRenderer3D::SwapBuffers() {
      SDL_GL_SwapWindow(window);
@@ -10292,7 +10628,7 @@ index d6d2a44..d5324f1 100644
    }
  
    void OpenGLRenderer3D::SetMatrix(const std::string &shaderUniformName, const Matrix4 &matrix) {
-@@ -385,6 +407,14 @@ struct GLfunctions {
+@@ -385,6 +410,14 @@ struct GLfunctions {
  
  //#endif
  
@@ -10307,7 +10643,7 @@ index d6d2a44..d5324f1 100644
      window = SDL_CreateWindow("Gameplay Football", SDL_WINDOWPOS_UNDEFINED,
                                  SDL_WINDOWPOS_UNDEFINED, width, height,
                                  SDL_WINDOW_OPENGL /* | SDL_RESIZABLE*/ |
-@@ -416,6 +446,13 @@ struct GLfunctions {
+@@ -416,6 +449,13 @@ struct GLfunctions {
      //    *reinterpret_cast<void**>(&(mapping.func)) =
      //    SDL_GL_GetProcAddress(#func); *reinterpret_cast<void**>(&(mapping.func))
      //    = (void*) func;
@@ -10321,7 +10657,7 @@ index d6d2a44..d5324f1 100644
  #define SDL_PROC(ret,func,params)                                        \
    do {                                                                     \
      *reinterpret_cast<void **>(&(mapping.func)) =                          \
-@@ -432,6 +469,7 @@ struct GLfunctions {
+@@ -432,6 +472,7 @@ struct GLfunctions {
        return false;                                                         \
      }                                                                      \
    } while (0);
@@ -10329,7 +10665,7 @@ index d6d2a44..d5324f1 100644
  #include "sdl_glfuncs.h"
  #undef SDL_PROC
  
-@@ -521,7 +559,9 @@ struct GLfunctions {
+@@ -521,7 +562,9 @@ struct GLfunctions {
      //mapping.glEnable(GL_COLOR_MATERIAL);
      //mapping.glColorMaterial(GL_FRONT, GL_AMBIENT_AND_DIFFUSE);
  
@@ -10339,7 +10675,7 @@ index d6d2a44..d5324f1 100644
      mapping.glCullFace(GL_BACK);
  
  
-@@ -549,7 +589,9 @@ struct GLfunctions {
+@@ -549,7 +592,9 @@ struct GLfunctions {
      mapping.glClearDepth(1.0);
      mapping.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
  
@@ -10349,7 +10685,7 @@ index d6d2a44..d5324f1 100644
  
  #ifdef __APPLE__
      // On macOS the window + GL context must be created on the process main
-@@ -600,8 +642,10 @@ struct GLfunctions {
+@@ -600,8 +645,10 @@ struct GLfunctions {
  
      // init FBO
  
@@ -10362,7 +10698,7 @@ index d6d2a44..d5324f1 100644
  
      view.gBufferID = CreateFrameBuffer();
      BindFrameBuffer(view.gBufferID);
-@@ -643,8 +687,8 @@ struct GLfunctions {
+@@ -643,8 +690,8 @@ struct GLfunctions {
  
      // accumulation buffer
  
@@ -10373,7 +10709,7 @@ index d6d2a44..d5324f1 100644
  
      view.accumBufferID = CreateFrameBuffer();
      BindFrameBuffer(view.accumBufferID);
-@@ -1037,9 +1081,13 @@ struct GLfunctions {
+@@ -1037,9 +1084,13 @@ struct GLfunctions {
  
          mapping.glBufferData(GL_ARRAY_BUFFER, verticesDataSize * sizeof(float), NULL, GL_DYNAMIC_DRAW);
          //glInvalidateBufferData(vertexBufferID.bufferID);
@@ -10387,7 +10723,7 @@ index d6d2a44..d5324f1 100644
  
    //      glBufferData(GL_ARRAY_BUFFER, verticesDataSize * sizeof(float), vertices, GL_DYNAMIC_DRAW);
  
-@@ -1535,6 +1583,20 @@ struct GLfunctions {
+@@ -1535,6 +1586,20 @@ struct GLfunctions {
      return format;
    }
  
@@ -10408,7 +10744,7 @@ index d6d2a44..d5324f1 100644
    int OpenGLRenderer3D::CreateTexture(e_InternalPixelFormat internalPixelFormat, e_PixelFormat pixelFormat, int width, int height, bool alpha, bool repeat, bool mipmaps, bool filter, bool multisample, bool compareDepth) {
  
  /*
-@@ -1584,7 +1646,17 @@ struct GLfunctions {
+@@ -1584,7 +1649,17 @@ struct GLfunctions {
      }
  
      if (!multisample) {
@@ -10426,7 +10762,7 @@ index d6d2a44..d5324f1 100644
      } else {
        // todo: needs opengl 3.2 libs!
        //glTexImage2DMultiSample(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, 5, GetGLInternalPixelFormat(internalPixelFormat), width, height, GL_TRUE);
-@@ -1608,9 +1680,17 @@ struct GLfunctions {
+@@ -1608,9 +1683,17 @@ struct GLfunctions {
      int width = source->w;
      int height = source->h;
  
@@ -10444,7 +10780,7 @@ index d6d2a44..d5324f1 100644
  
      if (mipmaps) {
        mapping.glGenerateMipmap(GL_TEXTURE_2D);
-@@ -1665,10 +1745,16 @@ struct GLfunctions {
+@@ -1665,10 +1748,16 @@ struct GLfunctions {
      int w = source->w;
      int h = source->h;
  
@@ -10461,7 +10797,7 @@ index d6d2a44..d5324f1 100644
  
    if (mipmaps) {
      mapping.glGenerateMipmap(GL_TEXTURE_2D);
-@@ -1736,7 +1822,7 @@ struct GLfunctions {
+@@ -1736,7 +1825,7 @@ struct GLfunctions {
  
        case e_TargetAttachment_None:    target = GL_NONE; break;
        case e_TargetAttachment_Front:   target = GL_FRONT_LEFT; break;
@@ -10470,7 +10806,7 @@ index d6d2a44..d5324f1 100644
        case e_TargetAttachment_Depth:   target = GL_DEPTH_ATTACHMENT; break;
        case e_TargetAttachment_Stencil: target = GL_STENCIL_ATTACHMENT; break;
        case e_TargetAttachment_Color0:  target = GL_COLOR_ATTACHMENT0; break;
-@@ -2329,6 +2415,25 @@ struct GLfunctions {
+@@ -2329,6 +2418,25 @@ struct GLfunctions {
      }
    }
  
@@ -10488,7 +10824,7 @@ index d6d2a44..d5324f1 100644
 +    while (!webSwapped && emscripten_get_now() - start < 250.0) {
 +      bool isMessage;
 +      boost::intrusive_ptr<Command> message = messageQueue.WaitForMessage(isMessage, 1);
-+      if (isMessage) { message->Handle(this); message.reset(); }
++      if (isMessage) { double t0 = emscripten_get_now(); message->Handle(this); message.reset(); web_ms[0] += emscripten_get_now() - t0; }
 +    }
 +  }
 +#endif

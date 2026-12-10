@@ -5,4 +5,6 @@ Emscripten 3.1.6 do apt do Ubuntu 24.04 com LLVM 15 (nao deixar misturar com o c
   com links de /usr/lib/llvm-15/bin/* com e sem o sufixo -15; apontar EM_CONFIG para a copia.
 Bibliotecas: libs.sh (SDL 2.26.5, SDL_image 2.6.3, SDL_ttf 2.20.2, freetype 2.12.1, boost 1.83 filesystem/thread,
 sqlite 3.44.2 do pacote npm sqlite3@5.1.7; boost headers e nlohmann via apt).
-index.html (esta pasta) e a pagina com os controles de toque.
+../index.html e a pagina com os controles de toque.
+Excecoes em WebAssembly nativo (-fwasm-exceptions), SIMD e LTO: bibliotecas e jogo precisam usar as
+mesmas opcoes (ver libs.sh); misturar com -fexceptions quebra o link e deixa a partida 2x mais pesada.

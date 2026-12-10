@@ -9,27 +9,32 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 #status{position:fixed;left:0;right:0;top:42%;text-align:center;font-size:18px;white-space:pre-line;padding:0 16px;pointer-events:none}
 #vire{display:none;position:fixed;inset:0;z-index:9;background:#000e;align-items:center;justify-content:center;text-align:center;font-size:20px;white-space:pre-line}
 @media (orientation:portrait) and (pointer:coarse){#vire{display:flex}}
-#fps{position:fixed;right:0;top:0;padding:4px 6px 12px 16px;font-size:11px;opacity:.7;z-index:5}
+#fps{position:fixed;right:0;top:0;padding:4px 6px 12px 16px;font-size:11px;opacity:.7;z-index:5;white-space:pre;text-align:right}
 .t{position:fixed;display:none}.toque .t{display:block}
-#stick{left:max(24px,env(safe-area-inset-left));bottom:24px;width:34vmin;height:34vmin;border-radius:50%;background:#ffffff1f;border:2px solid #fff5}
-#bola{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#fff6}
-button{position:fixed;display:none;width:17vmin;height:17vmin;border-radius:50%;border:2px solid #fff7;background:#0006;color:#fff;font:600 2.8vmin system-ui;padding:0;touch-action:none}
-.toque button{display:block}button.on{background:#fff7}
-button.p{width:13vmin;height:9vmin;border-radius:3vmin}
+#zona{left:0;bottom:0;width:42%;height:72%;touch-action:none}
+#stick{left:max(24px,env(safe-area-inset-left));bottom:20px;width:32vmin;height:32vmin;border-radius:50%;background:#ffffff14;border:2px solid #fff4;pointer-events:none}
+#bola{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:#fff5}
+button{position:fixed;display:none;width:15vmin;height:15vmin;border-radius:50%;border:2px solid #fff5;background:#0005;color:#fff;font:600 2.5vmin system-ui;padding:0;touch-action:none;line-height:1.15}
+button b{display:block;font-size:5.4vmin;line-height:1}button.on{background:#fff6}
+button.p{width:14vmin;height:9vmin;border-radius:3vmin}
+/* .menu = direcional, OK e VOLTAR · .jogo = botões do PS2 e pausa */
+.toque:not(.jogo) button.menu,.toque.jogo button.jogo{display:block}
 </style></head><body>
 <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
 <div id="status">Carregando…</div><div id="fps"></div>
 <div id="vire">Vire o celular de lado 🔄
 (toque aqui)</div>
+<div class="t" id="zona"></div>
 <div class="t" id="stick"><div id="bola"></div></div>
-<button style="right:calc(2vmin + 17vmin);bottom:3vmin" data-k="s">PASSE</button>
-<button style="right:2vmin;bottom:19vmin" data-k="d">CHUTE</button>
-<button style="right:calc(2vmin + 34vmin);bottom:19vmin" data-k="a">CRUZA /<br>CARRINHO</button>
-<button style="right:calc(2vmin + 17vmin);bottom:36vmin" data-k="w">ENFIADA</button>
-<button class="p" style="right:2vmin;bottom:42vmin" data-k="e">CORRER</button>
-<button class="p" style="left:3vmin;bottom:calc(36vmin + 30px)" data-k="q">TROCAR</button>
-<button class="p" style="left:2vmin;top:2vmin" data-k="Escape">VOLTAR</button>
-<button class="p" style="left:17vmin;top:2vmin" data-k="Enter">OK</button>
+<button class="jogo" style="right:calc(2vmin + 14vmin);bottom:3vmin" data-k="s Enter"><b style="color:#8fb4ff">✕</b>PASSE</button>
+<button class="jogo" style="right:2vmin;bottom:17vmin" data-k="a"><b style="color:#ff7b7b">○</b>CRUZA</button>
+<button class="jogo" style="right:calc(2vmin + 28vmin);bottom:17vmin" data-k="d"><b style="color:#f49ac1">□</b>CHUTE</button>
+<button class="jogo" style="right:calc(2vmin + 14vmin);bottom:31vmin" data-k="w"><b style="color:#7fe0b0">△</b>ENFIADA</button>
+<button class="jogo p" style="right:2vmin;bottom:43vmin" data-k="e">CORRER</button>
+<button class="jogo p" style="left:3vmin;bottom:calc(34vmin + 28px)" data-k="q">TROCAR</button>
+<button class="jogo p" style="left:2vmin;top:2vmin" data-k="Escape">❚❚</button>
+<button class="menu" style="right:5vmin;bottom:5vmin" data-k="Enter">OK</button>
+<button class="menu p" style="right:23vmin;bottom:5vmin" data-k="Escape">VOLTAR</button>
 <script>
 const st=document.getElementById('status');
 const DICA='\nNos menus: direcional + OK';
@@ -40,15 +45,18 @@ var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),pri
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=2';
+const VERSAO='?v=3';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
-  if(!leve)return;
-  Module._web_escala3d(2/3); // 3D em 640x360; placar e menus continuam em 960x540
   const muda=(arq,trocas)=>{let t=FS.readFile('/game/'+arq,{encoding:'utf8'});
     for(const [a,b] of trocas){if(!t.includes(a))console.log('leve: não achei em '+arq+': '+a);t=t.replace(a,b)}
     FS.writeFile('/game/'+arq,t)};
+  // Celular é mais largo que 16:9: desenha na proporção da tela para não sobrar barra preta.
+  const prop=Math.min(2.25,Math.max(16/9,Math.max(screen.width,screen.height)/Math.min(screen.width,screen.height)));
+  muda('football.config',[['"context_x" "960"','"context_x" "'+Math.round(540*prop/8)*8+'"']]);
+  if(!leve)return;
+  Module._web_escala3d(2/3); // 3D em 360 linhas; placar e menus continuam em 540
   muda('media/shaders/ambient.frag',[['i < SSAO_kernelSize; ++i','i < 8; ++i'],['SSAO /= float(SSAO_kernelSize);','SSAO /= 8.0;'],['stdout1.r = GetEdge(texCoord);','stdout1.r = 0.0;']]);
   muda('media/shaders/postprocess.frag',[['int SSAO_blurSize = 4;','int SSAO_blurSize = 2;']]);
   muda('media/shaders/lighting.frag',[['i < poisson_size; i++','i < 4; i++'],['(1.0f / float(poisson_size));','0.25;']]);
@@ -104,21 +112,30 @@ let antes=new Set();
   antes=agora;
 })();
 
-document.querySelectorAll('button').forEach(b=>{let t0=0,timer;
-  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);clearTimeout(timer);t0=performance.now();b.classList.add('on');envia(b.dataset.k,1)};
-  b.onpointerup=b.onpointercancel=()=>{b.classList.remove('on');timer=setTimeout(()=>envia(b.dataset.k,0),Math.max(0,90-(performance.now()-t0)))};
+document.querySelectorAll('button').forEach(b=>{let t0=0,timer;const teclas=b.dataset.k.split(' ');
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);clearTimeout(timer);t0=performance.now();b.classList.add('on');teclas.forEach(k=>envia(k,1))};
+  b.onpointerup=b.onpointercancel=()=>{b.classList.remove('on');timer=setTimeout(()=>teclas.forEach(k=>envia(k,0)),Math.max(0,90-(performance.now()-t0)))};
 });
-const stick=document.getElementById('stick'),bola=document.getElementById('bola');let ativo=null,dir={};
+const zona=document.getElementById('zona'),stick=document.getElementById('stick'),bola=document.getElementById('bola');let ativo=null,dir={},centro;
 function aponta(x,y){const n={ArrowRight:x>.38,ArrowLeft:x<-.38,ArrowDown:y>.38,ArrowUp:y<-.38};
   for(const k in n)if(n[k]!==!!dir[k])envia(k,n[k]?1:0);dir=n;
   bola.style.transform=`translate(${x*60}%,${y*60}%)`}
-function move(e){const r=stick.getBoundingClientRect();let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1;
+function move(e){const r=stick.offsetWidth/2;let x=(e.clientX-centro.x)/r,y=(e.clientY-centro.y)/r;
   const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}aponta(x,y)}
-stick.onpointerdown=e=>{e.preventDefault();ativo=e.pointerId;stick.setPointerCapture(ativo);move(e)};
-stick.onpointermove=e=>{if(e.pointerId===ativo)move(e)};
-stick.onpointerup=stick.onpointercancel=e=>{if(e.pointerId===ativo){ativo=null;aponta(0,0)}};
+zona.onpointerdown=e=>{e.preventDefault();ativo=e.pointerId;zona.setPointerCapture(ativo);
+  const r=stick.offsetWidth/2;centro={x:Math.max(r,e.clientX),y:Math.min(innerHeight-r,e.clientY)};
+  stick.style.left=centro.x-r+'px';stick.style.bottom=innerHeight-centro.y-r+'px';move(e)};
+zona.onpointermove=e=>{if(e.pointerId===ativo)move(e)};
+zona.onpointerup=zona.onpointercancel=e=>{if(e.pointerId===ativo){ativo=null;stick.style.left=stick.style.bottom='';aponta(0,0)}};
+// troca os botões entre menu e bola rolando
+setInterval(()=>{if(Module.calledRun&&Module._web_jogando)document.body.classList.toggle('jogo',!!Module._web_jogando())},200);
 
-let ant=0;setInterval(()=>{if(!Module.calledRun||!Module._web_quadros)return;const q=Module._web_quadros();document.getElementById('fps').textContent=(q-ant)+' fps · '+(leve?'leve':'normal');ant=q},1000);
+// fps e quanto de um núcleo vai para: desenho (tela), partida (jogo) e jogadores 3D (bonecos)
+let ant=null;setInterval(()=>{if(!Module.calledRun||!Module._web_tempo)return;
+  const n=[performance.now(),Module._web_quadros(),Module._web_tempo(0),Module._web_tempo(1),Module._web_tempo(2)];
+  if(ant){const s=(n[0]-ant[0])/1000,p=i=>Math.round((n[i]-ant[i])/s/10);
+    document.getElementById('fps').textContent=Math.round((n[1]-ant[1])/s)+' fps · '+(leve?'leve':'normal')+'\ntela '+p(2)+' · jogo '+p(3)+' · bonecos '+p(4)}
+  ant=n},1000);
 document.getElementById('fps').onclick=()=>{localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload()};
 </script>
 </body></html>

@@ -10989,20 +10989,21 @@ index 0597cc9..f4acb70 100644
      int gBufferID;
      int gBuffer_DepthTexID;
 diff --git a/src/systems/graphics/rendering/opengl_renderer3d.cpp b/src/systems/graphics/rendering/opengl_renderer3d.cpp
-index d6d2a44..e4932a9 100644
+index d6d2a44..9bd441c 100644
 --- a/src/systems/graphics/rendering/opengl_renderer3d.cpp
 +++ b/src/systems/graphics/rendering/opengl_renderer3d.cpp
-@@ -17,6 +17,9 @@
+@@ -17,6 +17,10 @@
  
  #include "opengl_renderer3d.hpp"
  
 +#ifdef __EMSCRIPTEN__
 +#include <emscripten.h>
++#include <emscripten/eventloop.h>
 +#endif
  #ifdef __APPLE__
  #define GL_SILENCE_DEPRECATION
  #include <OpenGL/gl3.h>
-@@ -47,7 +50,25 @@
+@@ -47,7 +51,25 @@
  #include "../resources/texture.hpp"
  
  
@@ -11028,7 +11029,7 @@ index d6d2a44..e4932a9 100644
  
  struct GLfunctions {
  #define SDL_PROC(ret,func,params) ret (APIENTRYP func) params;
-@@ -73,6 +94,10 @@ struct GLfunctions {
+@@ -73,6 +95,10 @@ struct GLfunctions {
  
    void OpenGLRenderer3D::SwapBuffers() {
      SDL_GL_SwapWindow(window);
@@ -11039,7 +11040,7 @@ index d6d2a44..e4932a9 100644
    }
  
    void OpenGLRenderer3D::SetMatrix(const std::string &shaderUniformName, const Matrix4 &matrix) {
-@@ -385,6 +410,14 @@ struct GLfunctions {
+@@ -385,6 +411,14 @@ struct GLfunctions {
  
  //#endif
  
@@ -11054,7 +11055,7 @@ index d6d2a44..e4932a9 100644
      window = SDL_CreateWindow("Gameplay Football", SDL_WINDOWPOS_UNDEFINED,
                                  SDL_WINDOWPOS_UNDEFINED, width, height,
                                  SDL_WINDOW_OPENGL /* | SDL_RESIZABLE*/ |
-@@ -416,6 +449,13 @@ struct GLfunctions {
+@@ -416,6 +450,13 @@ struct GLfunctions {
      //    *reinterpret_cast<void**>(&(mapping.func)) =
      //    SDL_GL_GetProcAddress(#func); *reinterpret_cast<void**>(&(mapping.func))
      //    = (void*) func;
@@ -11068,7 +11069,7 @@ index d6d2a44..e4932a9 100644
  #define SDL_PROC(ret,func,params)                                        \
    do {                                                                     \
      *reinterpret_cast<void **>(&(mapping.func)) =                          \
-@@ -432,6 +472,7 @@ struct GLfunctions {
+@@ -432,6 +473,7 @@ struct GLfunctions {
        return false;                                                         \
      }                                                                      \
    } while (0);
@@ -11076,7 +11077,7 @@ index d6d2a44..e4932a9 100644
  #include "sdl_glfuncs.h"
  #undef SDL_PROC
  
-@@ -521,7 +562,9 @@ struct GLfunctions {
+@@ -521,7 +563,9 @@ struct GLfunctions {
      //mapping.glEnable(GL_COLOR_MATERIAL);
      //mapping.glColorMaterial(GL_FRONT, GL_AMBIENT_AND_DIFFUSE);
  
@@ -11086,7 +11087,7 @@ index d6d2a44..e4932a9 100644
      mapping.glCullFace(GL_BACK);
  
  
-@@ -549,7 +592,9 @@ struct GLfunctions {
+@@ -549,7 +593,9 @@ struct GLfunctions {
      mapping.glClearDepth(1.0);
      mapping.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
  
@@ -11096,7 +11097,7 @@ index d6d2a44..e4932a9 100644
  
  #ifdef __APPLE__
      // On macOS the window + GL context must be created on the process main
-@@ -600,8 +645,10 @@ struct GLfunctions {
+@@ -600,8 +646,10 @@ struct GLfunctions {
  
      // init FBO
  
@@ -11109,7 +11110,7 @@ index d6d2a44..e4932a9 100644
  
      view.gBufferID = CreateFrameBuffer();
      BindFrameBuffer(view.gBufferID);
-@@ -643,8 +690,8 @@ struct GLfunctions {
+@@ -643,8 +691,8 @@ struct GLfunctions {
  
      // accumulation buffer
  
@@ -11120,7 +11121,7 @@ index d6d2a44..e4932a9 100644
  
      view.accumBufferID = CreateFrameBuffer();
      BindFrameBuffer(view.accumBufferID);
-@@ -1037,9 +1084,13 @@ struct GLfunctions {
+@@ -1037,9 +1085,13 @@ struct GLfunctions {
  
          mapping.glBufferData(GL_ARRAY_BUFFER, verticesDataSize * sizeof(float), NULL, GL_DYNAMIC_DRAW);
          //glInvalidateBufferData(vertexBufferID.bufferID);
@@ -11134,7 +11135,7 @@ index d6d2a44..e4932a9 100644
  
    //      glBufferData(GL_ARRAY_BUFFER, verticesDataSize * sizeof(float), vertices, GL_DYNAMIC_DRAW);
  
-@@ -1535,6 +1586,20 @@ struct GLfunctions {
+@@ -1535,6 +1587,20 @@ struct GLfunctions {
      return format;
    }
  
@@ -11155,7 +11156,7 @@ index d6d2a44..e4932a9 100644
    int OpenGLRenderer3D::CreateTexture(e_InternalPixelFormat internalPixelFormat, e_PixelFormat pixelFormat, int width, int height, bool alpha, bool repeat, bool mipmaps, bool filter, bool multisample, bool compareDepth) {
  
  /*
-@@ -1584,7 +1649,17 @@ struct GLfunctions {
+@@ -1584,7 +1650,17 @@ struct GLfunctions {
      }
  
      if (!multisample) {
@@ -11173,7 +11174,7 @@ index d6d2a44..e4932a9 100644
      } else {
        // todo: needs opengl 3.2 libs!
        //glTexImage2DMultiSample(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, 5, GetGLInternalPixelFormat(internalPixelFormat), width, height, GL_TRUE);
-@@ -1608,9 +1683,17 @@ struct GLfunctions {
+@@ -1608,9 +1684,17 @@ struct GLfunctions {
      int width = source->w;
      int height = source->h;
  
@@ -11191,7 +11192,7 @@ index d6d2a44..e4932a9 100644
  
      if (mipmaps) {
        mapping.glGenerateMipmap(GL_TEXTURE_2D);
-@@ -1665,10 +1748,16 @@ struct GLfunctions {
+@@ -1665,10 +1749,16 @@ struct GLfunctions {
      int w = source->w;
      int h = source->h;
  
@@ -11208,7 +11209,7 @@ index d6d2a44..e4932a9 100644
  
    if (mipmaps) {
      mapping.glGenerateMipmap(GL_TEXTURE_2D);
-@@ -1736,7 +1825,7 @@ struct GLfunctions {
+@@ -1736,7 +1826,7 @@ struct GLfunctions {
  
        case e_TargetAttachment_None:    target = GL_NONE; break;
        case e_TargetAttachment_Front:   target = GL_FRONT_LEFT; break;
@@ -11217,7 +11218,7 @@ index d6d2a44..e4932a9 100644
        case e_TargetAttachment_Depth:   target = GL_DEPTH_ATTACHMENT; break;
        case e_TargetAttachment_Stencil: target = GL_STENCIL_ATTACHMENT; break;
        case e_TargetAttachment_Color0:  target = GL_COLOR_ATTACHMENT0; break;
-@@ -2329,6 +2418,25 @@ struct GLfunctions {
+@@ -2329,6 +2419,53 @@ struct GLfunctions {
      }
    }
  
@@ -11227,16 +11228,44 @@ index d6d2a44..e4932a9 100644
 +  // a funcao retorna, entao parar no meio exibe meio quadro (3D sem placar,
 +  // depois placar sobre tela preta). O limite de 250 ms e so para o
 +  // carregamento, quando nao ha quadro nenhum.
++  // Mensagens que so enviam dados para a placa (buffers e texturas), sem desenhar na tela.
++  // Os bonecos de cada quadro esperam por elas, e o quadro seguinte espera pelos bonecos: se
++  // ficassem para o proximo requestAnimationFrame, cada quadro perdia ate 16 ms parado.
++  static bool WebSoEnvio(const boost::intrusive_ptr<Command> &message) {
++    const std::string name = message->GetName();
++    return name == "r3dmsg_UpdateVertexBuffer" || name == "r3dmsg_CreateVertexBuffer" || name == "r3dmsg_DeleteVertexBuffer" ||
++           name == "r3dmsg_UpdateTexture" || name == "r3dmsg_CreateTexture" || name == "r3dmsg_ResizeTexture" || name == "r3dmsg_DeleteTexture";
++  }
++  static boost::intrusive_ptr<Command> webGuardada; // mensagem de desenho que chegou fora da hora: vai primeiro no proximo quadro
++
++  // Atende os envios que ja estao na fila, sem esperar e sem desenhar.
++  void OpenGLRenderer3D::WebEnvios() {
++    while (!webGuardada) {
++      bool isMessage;
++      boost::intrusive_ptr<Command> message = messageQueue.WaitForMessage(isMessage, 0);
++      if (!isMessage) break;
++      if (!WebSoEnvio(message)) { webGuardada = message; break; }
++      double t0 = emscripten_get_now(); message->Handle(this); message.reset(); web_ms[0] += emscripten_get_now() - t0;
++    }
++  }
++
 +  void OpenGLRenderer3D::WebTick() {
++    static bool bomba = false;
++    if (!bomba) { // tambem atende os envios entre um quadro e outro (a cada ~4 ms)
++      bomba = true;
++      emscripten_set_timeout_loop([](double, void *r) -> EM_BOOL { static_cast<OpenGLRenderer3D*>(r)->WebEnvios(); return EM_TRUE; }, 2, this);
++    }
 +    SDL_Event event;
 +    while (SDL_PollEvent(&event)) { if (event.type != SDL_KEYDOWN && event.type != SDL_KEYUP) UserEventManager::GetInstance().InputSDLEvent(event); }
 +    webSwapped = false;
 +    double start = emscripten_get_now();
++    if (webGuardada) { boost::intrusive_ptr<Command> message = webGuardada; webGuardada.reset(); double t0 = emscripten_get_now(); message->Handle(this); web_ms[0] += emscripten_get_now() - t0; }
 +    while (!webSwapped && emscripten_get_now() - start < 250.0) {
 +      bool isMessage;
 +      boost::intrusive_ptr<Command> message = messageQueue.WaitForMessage(isMessage, 1);
 +      if (isMessage) { double t0 = emscripten_get_now(); message->Handle(this); message.reset(); web_ms[0] += emscripten_get_now() - t0; }
 +    }
++    WebEnvios(); // o quadro ja foi entregue: adianta os envios do proximo
 +  }
 +#endif
 +
@@ -11244,15 +11273,16 @@ index d6d2a44..e4932a9 100644
      Log(e_Notice, "OpenGLRenderer3D", "operator()()", "Starting OpenGLRenderer3D thread");
  
 diff --git a/src/systems/graphics/rendering/opengl_renderer3d.hpp b/src/systems/graphics/rendering/opengl_renderer3d.hpp
-index d2235f0..8c377cf 100644
+index d2235f0..043a524 100644
 --- a/src/systems/graphics/rendering/opengl_renderer3d.hpp
 +++ b/src/systems/graphics/rendering/opengl_renderer3d.hpp
-@@ -135,7 +135,9 @@ namespace blunted {
+@@ -135,7 +135,10 @@ namespace blunted {
  
        // Pump SDL/Cocoa events on the macOS main thread until the game quits.
        // OpenGL rendering and its message queue stay on the renderer thread.
 -      virtual void RunLoop() override;
 +      virtual void WebTick();
++      void WebEnvios();
 +      bool webSwapped = false;
 +      void RunLoop() override;
  

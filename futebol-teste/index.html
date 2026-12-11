@@ -179,6 +179,8 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
 <button class="menu p" style="right:23vmin;bottom:5vmin" data-k="Escape">VOLTAR</button>
 <script>
 const st=document.getElementById('status');
+// App Android: o motor roda nativo e esta pagina fica numa WebView; a ponte Java (window.Ponte) faz o papel do Module do Emscripten.
+const ANDROID=!!window.Ponte;
 // ===== Tela de carregamento (arte da coruja goleira + dicas) =====
 const DICAS=['<b>Passe:</b> ✕ ou S. Segure para um passe mais forte.','<b>Chute:</b> □ ou D. A barra de força mostra a potência.',
   '<b>Enfiada:</b> △ ou W coloca a bola nas costas da zaga.','<b>Cruzamento:</b> ○ ou A. Sem a bola, ○ dá o carrinho.',
@@ -197,6 +199,15 @@ var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),pri
     if(m&&m[2]>1e6)carga('Baixando o jogo',m[1]/m[2],Math.round(m[1]/1048576)+' de '+Math.round(m[2]/1048576)+' MB');
     else if(t)carga('Preparando o estádio',1,'')},
   onAbort:e=>falhou(e)};
+if(ANDROID){const P=window.Ponte;
+  Module.calledRun=true;
+  Object.assign(Module,{_web_pagina:()=>P.pagina_(),_web_jogando:()=>P.jogando_(),_web_quadros:()=>P.quadros_(),_web_passos:()=>P.passos_(),_web_evento:()=>P.evento_(),
+    _web_tempo:i=>P.tempo_(i),_web_comando:(c,a,b,x,y)=>P.comando_(c,a,b,x||0,y||0),_web_tecla:(c,v)=>P.tecla_(c,v),
+    _web_times:()=>P.times_()||0,_web_info:()=>P.info_()||0,_web_escala3d:e=>P.escala3d_(e),_web_simples3d:s=>P.simples3d_(s)});
+  document.documentElement.style.background=document.body.style.background='transparent'; // o jogo aparece por tras da pagina
+  document.getElementById('canvas').remove();
+}
+const MUSICAS=ANDROID?'https://angatubaon.com.br/musicas/':'../musicas/';
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
@@ -231,7 +242,13 @@ addEventListener('unhandledrejection',e=>falhou(e.reason));
 // Threads só funcionam com a página "isolada"; quem faz isso é o isolar.js.
 // Na 1ª visita ele é instalado e a página recarrega uma vez.
 function semSuporte(){st.textContent='Este navegador não roda o jogo.\nAbra o link no Chrome.'}
-if(self.crossOriginIsolated){
+function iniciaAndroid(){
+  aplicaQuadros();
+  try{new FontFace('Jogo','url(AlegreyaSansSC-ExtraBold.ttf)').load().then(x=>document.fonts.add(x)).catch(()=>{})}catch(e){}
+  if(leve){Module._web_escala3d(2/3);Module._web_simples3d(1)} // mesmo modo leve da versao web
+}
+if(ANDROID)iniciaAndroid();
+else if(self.crossOriginIsolated){
   sessionStorage.removeItem('iso');
   const s=document.createElement('script');s.src='gameplayfootball.js'+VERSAO;s.onerror=()=>falhou('download falhou');document.body.appendChild(s);
 }else if(!navigator.serviceWorker)semSuporte();
@@ -275,9 +292,11 @@ addEventListener('touchend',()=>{const d=document.documentElement;
 // LB troca, RB/RT corre, Start/Select pausa ou volta.
 const MAPA={0:['s','Enter'],1:['a'],2:['d'],3:['w'],4:['q'],5:['e'],7:['e'],8:['Escape'],9:['Escape'],12:['ArrowUp'],13:['ArrowDown'],14:['ArrowLeft'],15:['ArrowRight']};
 let antes=new Set();const repete={};
+// No Android o app le o controle e entrega aqui no mesmo formato do Gamepad API.
+function padAndroid(){const [m,x,y]=window.Ponte.controle_().split(',');return{buttons:Array.from({length:16},(_,i)=>({pressed:!!(+m&(1<<i))})),axes:[+x,+y]}}
 (function controle(){requestAnimationFrame(controle);
   const agora=new Set();
-  for(const p of navigator.getGamepads?navigator.getGamepads():[]){if(!p)continue;
+  for(const p of ANDROID?[padAndroid()]:navigator.getGamepads?navigator.getGamepads():[]){if(!p)continue;
     p.buttons.forEach((b,i)=>{if(b.pressed&&MAPA[i])MAPA[i].forEach(k=>agora.add(k))});
     const [x,y]=p.axes;
     if(x>.38)agora.add('ArrowRight');if(x<-.38)agora.add('ArrowLeft');
@@ -330,7 +349,7 @@ const DIF=[['FÁCIL',.3],['NORMAL',.6],['DIFÍCIL',.9]],DUR=[['5 MIN',0],['10 MI
 const M={tique:0,tela:null,itens:[],foco:0,dados:null,logos:{},esperando:0,sair:0,
   esc:Object.assign({l1:0,t1:0,l2:0,t2:1,dif:1,dur:1},JSON.parse(localStorage.getItem('futebol-escolha')||'{}'))};
 const menuEl=document.getElementById('menu');
-function texto(p){const h=Module.HEAPU8;let e=p;while(h[e])e++;return new TextDecoder().decode(h.slice(p,e))}
+function texto(p){if(typeof p==='string')return p;const h=Module.HEAPU8;let e=p;while(h[e])e++;return new TextDecoder().decode(h.slice(p,e))}
 function dados(){
   if(!M.dados&&Module._web_times){const p=Module._web_times();
     if(p){M.dados=JSON.parse(texto(p));
@@ -487,7 +506,7 @@ const FAIXAS=[['Nível Doutorado','Trap funk'],['Perdi o Passo','Piseiro'],['Mar
   ['Fera de Estimação','Sertanejo pop'],['Transborda','Melodic house'],['Legend','Dubstep épico'],['Digitando','Trap romântico'],['Saudade de Carona','Sertanejo romântico']];
 const som=new Audio();som.volume=.45;let faixa=Math.floor(Math.random()*FAIXAS.length),somLiberado=false;
 som.onended=()=>{faixa=(faixa+1)%FAIXAS.length;tocaFaixa()};
-function tocaFaixa(){const [nome,estilo]=FAIXAS[faixa];som.src='../musicas/'+encodeURIComponent(nome+'.mp3');som.play().catch(()=>{});
+function tocaFaixa(){const [nome,estilo]=FAIXAS[faixa];som.src=MUSICAS+encodeURIComponent(nome+'.mp3');som.play().catch(()=>{});
   const el=document.getElementById('musica');el.textContent='♪ '+nome+' · '+estilo;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),5000)}
 function musica(){const quer=somLiberado&&localStorage.getItem('futebol-musica')!=='nao'&&(M.tela==='inicio'||M.tela==='times'||M.tela==='opcoes'||M.tela==='creditos');
   if(quer&&som.paused){if(!som.src)tocaFaixa();else som.play().catch(()=>{})}

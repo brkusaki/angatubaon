@@ -1,0 +1,36 @@
+# Compila o app Android do futebol (motor nativo + menus numa WebView) e publica o APK numa Release do GitHub.
+# Disparo: push que mexe em futebol-teste/android/, no patch do Android ou na pagina, ou manual (Actions > Run workflow).
+name: App Android do futebol
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "futebol-teste/android/**"
+      - "futebol-teste/fonte/port-*.patch"
+      - "futebol-teste/index.html"
+      - ".github/workflows/android.yml"
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - name: Dependências do sistema
+        run: sudo apt-get install -y --no-install-recommends nlohmann-json3-dev
+      - name: Compilar
+        run: futebol-teste/android/montar.sh
+      - name: Publicar APK
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          gh release delete futebol-android --yes --cleanup-tag 2>/dev/null || true
+          gh release create futebol-android _build/futebol-coruja.apk --title "Futebol da Coruja (Android) build ${{ github.run_number }}" \
+            --notes "APK de teste (assinatura de depuração). Instale no celular Android: baixe o arquivo e abra. Commit ${GITHUB_SHA::7}."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: logs, path: _build/gradle.log, if-no-files-found: ignore }

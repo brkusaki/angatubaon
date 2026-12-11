@@ -1,0 +1,175 @@
+package br.com.angatubaon.futebol;
+
+import android.annotation.SuppressLint;
+import android.content.SharedPreferences;
+import android.content.res.AssetManager;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.util.DisplayMetrics;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.MimeTypeMap;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import org.libsdl.app.SDLActivity;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/** Tela do jogo: o motor desenha na superficie do SDL e a pagina HTML (menus, botoes de toque) fica por cima. */
+public class FutebolActivity extends SDLActivity {
+    private static final String ORIGEM = "https://app.local/";
+    private WebView web;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        try { preparaDados(); } catch (Exception e) { android.util.Log.e("Futebol", "dados", e); }
+        super.onCreate(b);
+        criaWebView();
+    }
+
+    // Copia os dados do jogo do APK para a pasta interna (so na primeira vez de cada versao) e ajusta o football.config.
+    private void preparaDados() throws Exception {
+        File dir = new File(getFilesDir(), "game");
+        SharedPreferences sp = getSharedPreferences("futebol", MODE_PRIVATE);
+        int versao = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        if (sp.getInt("dados", -1) != versao || !new File(dir, "football.config").exists()) {
+            apaga(dir);
+            dir.mkdirs();
+            try (ZipInputStream zip = new ZipInputStream(getAssets().open("game.zip"))) {
+                byte[] buf = new byte[1 << 16];
+                for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                    File f = new File(dir, e.getName());
+                    if (e.isDirectory()) { f.mkdirs(); continue; }
+                    f.getParentFile().mkdirs();
+                    try (OutputStream o = new FileOutputStream(f)) {
+                        for (int n; (n = zip.read(buf)) > 0; ) o.write(buf, 0, n);
+                    }
+                }
+            }
+            ajustaConfig(new File(dir, "football.config"));
+            sp.edit().putInt("dados", versao).apply();
+        }
+    }
+
+    private static void apaga(File f) {
+        File[] filhos = f.listFiles();
+        if (filhos != null) for (File c : filhos) apaga(c);
+        f.delete();
+    }
+
+    // Mesmos ajustes que a versao web faz: tela na proporcao do celular e jogabilidade estilo FIFA 15.
+    private void ajustaConfig(File arq) throws Exception {
+        String c = new String(java.nio.file.Files.readAllBytes(arq.toPath()), StandardCharsets.UTF_8);
+        DisplayMetrics m = getResources().getDisplayMetrics();
+        double prop = Math.min(2.25, Math.max(16.0 / 9, (double) Math.max(m.widthPixels, m.heightPixels) / Math.min(m.widthPixels, m.heightPixels)));
+        long x = Math.round(540 * prop / 8) * 8;
+        c = c.replace("\"context_x\" \"960\"", "\"context_x\" \"" + x + "\"");
+        String[][] padrao = {{"gameplay_agilityfactor", ".62"}, {"gameplay_accelerationfactor", ".6"}, {"gameplay_shortpass_autodirection", ".7"},
+            {"gameplay_shortpass_autopower", ".85"}, {"gameplay_throughpass_autodirection", ".6"}, {"gameplay_throughpass_autopower", ".85"},
+            {"gameplay_highpass_autodirection", ".5"}, {"gameplay_highpass_autopower", ".7"}, {"gameplay_shot_autodirection", ".35"},
+            {"camera_zoom", ".36"}, {"camera_height", ".3"}};
+        StringBuilder sb = new StringBuilder(c);
+        for (String[] p : padrao) if (!c.contains("\"" + p[0] + "\"")) sb.append("\n\"").append(p[0]).append("\" \"").append(p[1]).append("\"");
+        java.nio.file.Files.write(arq.toPath(), sb.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void criaWebView() {
+        web = new WebView(this);
+        web.setBackgroundColor(Color.TRANSPARENT);
+        web.setFocusable(false);
+        web.setFocusableInTouchMode(false);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        web.addJavascriptInterface(new Ponte(), "Ponte");
+        web.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                String u = r.getUrl().toString();
+                if (!u.startsWith(ORIGEM)) return null;
+                String caminho = u.substring(ORIGEM.length());
+                int q = caminho.indexOf('?'); if (q >= 0) caminho = caminho.substring(0, q);
+                try {
+                    InputStream in = getAssets().open("futebol/" + caminho, AssetManager.ACCESS_STREAMING);
+                    String ext = MimeTypeMap.getFileExtensionFromUrl(caminho);
+                    String mime = ext.equals("js") ? "text/javascript" : ext.equals("ttf") ? "font/ttf" : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+                    return new WebResourceResponse(mime == null ? "application/octet-stream" : mime, "utf-8", in);
+                } catch (Exception e) { return new WebResourceResponse("text/plain", "utf-8", 404, "nao achei", null, null); }
+            }
+        });
+        mLayout.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.loadUrl(ORIGEM + "index.html");
+        modoImersivo();
+    }
+
+    private void modoImersivo() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) modoImersivo(); }
+
+    // --- Controle Bluetooth: vira o "gamepad" que a pagina le (layout padrao do Gamepad API) ---
+    private static int bit(int keyCode) {
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_BUTTON_A: return 0;
+            case KeyEvent.KEYCODE_BUTTON_B: return 1;
+            case KeyEvent.KEYCODE_BUTTON_X: return 2;
+            case KeyEvent.KEYCODE_BUTTON_Y: return 3;
+            case KeyEvent.KEYCODE_BUTTON_L1: return 4;
+            case KeyEvent.KEYCODE_BUTTON_R1: return 5;
+            case KeyEvent.KEYCODE_BUTTON_L2: return 6;
+            case KeyEvent.KEYCODE_BUTTON_R2: return 7;
+            case KeyEvent.KEYCODE_BUTTON_SELECT: return 8;
+            case KeyEvent.KEYCODE_BUTTON_START: return 9;
+            case KeyEvent.KEYCODE_DPAD_UP: return 12;
+            case KeyEvent.KEYCODE_DPAD_DOWN: return 13;
+            case KeyEvent.KEYCODE_DPAD_LEFT: return 14;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return 15;
+        }
+        return -1;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int s = e.getSource();
+        if ((s & (InputDevice.SOURCE_GAMEPAD | InputDevice.SOURCE_JOYSTICK | InputDevice.SOURCE_DPAD)) != 0) {
+            int b = bit(e.getKeyCode());
+            if (b >= 0) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN) Ponte.botoes |= (1 << b); else if (e.getAction() == KeyEvent.ACTION_UP) Ponte.botoes &= ~(1 << b);
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != 0 && e.getAction() == MotionEvent.ACTION_MOVE) {
+            float x = e.getAxisValue(MotionEvent.AXIS_X), y = e.getAxisValue(MotionEvent.AXIS_Y);
+            float hx = e.getAxisValue(MotionEvent.AXIS_HAT_X), hy = e.getAxisValue(MotionEvent.AXIS_HAT_Y);
+            Ponte.eixoX = Math.abs(hx) > 0.5f ? hx : x;
+            Ponte.eixoY = Math.abs(hy) > 0.5f ? hy : y;
+            float rt = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+            float lt = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
+            Ponte.botoes = (Ponte.botoes & ~((1 << 6) | (1 << 7))) | (rt > 0.5f ? 1 << 7 : 0) | (lt > 0.5f ? 1 << 6 : 0);
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(e);
+    }
+}

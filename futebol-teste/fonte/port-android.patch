@@ -1,0 +1,601 @@
+diff --git a/src/gametask.cpp b/src/gametask.cpp
+index 03a6c27..70d15ac 100755
+--- a/src/gametask.cpp
++++ b/src/gametask.cpp
+@@ -2,6 +2,7 @@
+ // this work is public domain. the code is undocumented, scruffy, untested, and should generally not be used for anything important.
+ // i do not offer support, so don't ask. to be used for inspiration :)
+ 
++#include "webport.hpp"
+ #include "gametask.hpp"
+ 
+ #include "main.hpp"
+@@ -12,8 +13,8 @@
+ 
+ #include "blunted.hpp"
+ 
+-#ifdef __EMSCRIPTEN__
+-#include <emscripten.h>
++#ifdef WEB_PORT
++#include "webport.hpp"
+ extern double web_ms[3];
+ // 1 com a bola rolando; a pagina troca os botoes de toque entre menu e partida.
+ static volatile int web_bola_rolando = 0;
+@@ -138,10 +139,10 @@ void GameTask::GetPhase() {
+ }
+ 
+ void GameTask::ProcessPhase() {
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+   WebCrono crono(1);
+ #endif
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+   web_total_passos++;
+   if (web_freio_ms > 0) { double fim = emscripten_get_now() + web_freio_ms * (0.5 + (rand() % 100) / 100.0); while (emscripten_get_now() < fim) {} }
+ #endif
+@@ -165,7 +166,7 @@ void GameTask::ProcessPhase() {
+ }
+ 
+ void GameTask::PutPhase() {
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+   WebCrono crono(2);
+ #endif
+ 
+@@ -174,7 +175,7 @@ void GameTask::PutPhase() {
+   std::vector<PlayerBase*> playersToProcess;
+ 
+   matchLifetimeMutex.lock();
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+   web_bola_rolando = match && !match->GetPause();
+ #endif
+ 
+diff --git a/src/main.cpp b/src/main.cpp
+index 041a23f..2a42e6e 100755
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -16,7 +16,12 @@
+ #undef NOMINMAX
+ #endif
+ 
++#include "webport.hpp"
+ #include "main.hpp"
++#ifdef ANDROID_PORT
++#include <unistd.h>
++#include <SDL2/SDL.h>
++#endif
+ 
+ #include "base/utils.hpp"
+ #include "base/math/bluntmath.hpp"
+@@ -289,6 +294,12 @@ static int game_main(int argc, char** argv) {
+   chdir("/game");
+   printf("main: iniciou\n");
+ #endif
++#ifdef ANDROID_PORT
++  { // os dados do jogo sao copiados do APK para a pasta interna do app na primeira abertura
++    std::string pasta = std::string(SDL_AndroidGetInternalStoragePath()) + "/game";
++    if (chdir(pasta.c_str()) != 0) printf("main: sem pasta de dados %s\n", pasta.c_str());
++  }
++#endif
+ 
+   // --- Config ------------------------------------------------------------------
+   config = new Properties();
+@@ -464,7 +475,7 @@ static int game_main(int argc, char** argv) {
+ 
+ 
+   // --- Run --------------------------------------------------------------------
+-#ifdef __APPLE__
++#ifdef MAIN_THREAD_SDL
+   // macOS creates the window and pumps Cocoa events on the main thread.
+   // The scheduler moves to a background thread; OpenGL rendering stays on
+   // the renderer thread while RunMainLoop() pumps events until the game exits.
+@@ -543,8 +554,7 @@ int main(int argc, char** argv) { return game_main(argc, argv); }
+ extern "C" int pthread_setname_np(pthread_t, const char*) { return 0; }
+ #endif
+ 
+-#ifdef __EMSCRIPTEN__
+-#include <emscripten.h>
++#ifdef WEB_PORT
+ #include "managers/usereventmanager.hpp"
+ // Entrada vinda da pagina (teclado e botoes de toque).
+ extern "C" EMSCRIPTEN_KEEPALIVE void web_tecla(int codigo, int apertada) {
+diff --git a/src/managers/taskmanager.cpp b/src/managers/taskmanager.cpp
+index 15f4431..50644f8 100644
+--- a/src/managers/taskmanager.cpp
++++ b/src/managers/taskmanager.cpp
+@@ -2,6 +2,7 @@
+ // this work is public domain. the code is undocumented, scruffy, untested, and should generally not be used for anything important.
+ // i do not offer support, so don't ask. to be used for inspiration :)
+ 
++#include "webport.hpp"
+ #include "taskmanager.hpp"
+ 
+ #include "framework/workerthread.hpp"
+@@ -22,7 +23,7 @@ namespace blunted {
+ 
+     int numthreads = boost::thread::hardware_concurrency();
+     if (numthreads < 3) numthreads = 3; // todo: make minimum configurable
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+     // Web: o envio dos bonecos para a placa prende uma thread ate a thread principal desenhar. Sem
+     // folga, a logica da partida ficava na fila e so andava 1 ou 2 passos por quadro (camera lenta).
+     // Thread parada esperando nao gasta processador.
+diff --git a/src/menu/mainmenu.cpp b/src/menu/mainmenu.cpp
+index 6d1f833..42390ab 100755
+--- a/src/menu/mainmenu.cpp
++++ b/src/menu/mainmenu.cpp
+@@ -2,6 +2,7 @@
+ // this work is public domain. the code is undocumented, scruffy, untested, and should generally not be used for anything important.
+ // i do not offer support, so don't ask. to be used for inspiration :)
+ 
++#include "webport.hpp"
+ #include "mainmenu.hpp"
+ 
+ #include "../main.hpp"
+@@ -90,7 +91,7 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData
+   title->LoadImage("media/menu/main/title01.png");
+ 
+   this->AddView(title);
+-#ifndef __EMSCRIPTEN__ // na web o menu principal e desenhado em HTML
++#ifndef WEB_PORT // na web o menu principal e desenhado em HTML
+   title->Show();
+ #endif
+ 
+@@ -136,7 +137,7 @@ MainMenuPage::MainMenuPage(Gui2WindowManager *windowManager, const Gui2PageData
+   grid->UpdateLayout(0.25, 0.25, 0.25, 0.25);
+ 
+   this->AddView(grid);
+-#ifndef __EMSCRIPTEN__
++#ifndef WEB_PORT
+   grid->Show();
+ #endif
+ 
+diff --git a/src/menu/menutask.cpp b/src/menu/menutask.cpp
+index e200ff6..cb64751 100755
+--- a/src/menu/menutask.cpp
++++ b/src/menu/menutask.cpp
+@@ -2,6 +2,7 @@
+ // this work is public domain. the code is undocumented, scruffy, untested, and should generally not be used for anything important.
+ // i do not offer support, so don't ask. to be used for inspiration :)
+ 
++#include "webport.hpp"
+ #include "menutask.hpp"
+ 
+ #include "../onthepitch/match.hpp"
+@@ -24,8 +25,8 @@
+ 
+ using namespace blunted;
+ 
+-#ifdef __EMSCRIPTEN__
+-#include <emscripten.h>
++#ifdef WEB_PORT
++#include "webport.hpp"
+ #include "utils/database.hpp"
+ #include <boost/filesystem.hpp>
+ 
+@@ -266,7 +267,7 @@ MenuTask::~MenuTask() {
+ 
+ void MenuTask::ProcessPhase() {
+ 
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+   WebMenu(windowManager);
+ #endif
+ 
+diff --git a/src/menu/pagefactory.cpp b/src/menu/pagefactory.cpp
+index 309d484..7d87ee2 100755
+--- a/src/menu/pagefactory.cpp
++++ b/src/menu/pagefactory.cpp
+@@ -2,6 +2,7 @@
+ // this work is public domain. the code is undocumented, scruffy, untested, and should generally not be used for anything important.
+ // i do not offer support, so don't ask. to be used for inspiration :)
+ 
++#include "webport.hpp"
+ #include "pagefactory.hpp"
+ 
+ #include "mainmenu.hpp"
+@@ -30,14 +31,14 @@
+ 
+ #include "../main.hpp"
+ 
+-#ifdef __EMSCRIPTEN__
+-#include <emscripten.h>
++#ifdef WEB_PORT
++#include "webport.hpp"
+ static volatile int web_pagina_atual = -1;
+ extern "C" EMSCRIPTEN_KEEPALIVE int web_pagina() { return web_pagina_atual; } // id da ultima pagina de menu criada
+ #endif
+ 
+ Gui2Page *PageFactory::CreatePage(const Gui2PageData &pageData) {
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+   web_pagina_atual = pageData.pageID;
+ #endif
+ 
+diff --git a/src/onthepitch/ball.cpp b/src/onthepitch/ball.cpp
+index 3ece957..ba9f594 100755
+--- a/src/onthepitch/ball.cpp
++++ b/src/onthepitch/ball.cpp
+@@ -2,6 +2,7 @@
+ // this work is public domain. the code is undocumented, scruffy, untested, and should generally not be used for anything important.
+ // i do not offer support, so don't ask. to be used for inspiration :)
+ 
++#include "webport.hpp"
+ #include "ball.hpp"
+ 
+ #include <cmath>
+@@ -324,7 +325,7 @@ BallSpatialInfo Ball::CalculatePrediction() {
+       if (woodwork) {
+         goalpostsound->SetGain(clamp(momentumPredict.GetLength() * 0.05f, 0.01f, 1.0f) * 0.5f * GetConfiguration()->GetReal("audio_volume", 0.5f));
+         goalpostsound->Poke(e_SystemType_Audio);
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+         { extern void WebEvento(int, int, int); if (momentumPredict.GetLength() > 8.0f) WebEvento(20, -1, 0); } // bola na trave (narracao)
+ #endif
+       }
+diff --git a/src/onthepitch/match.cpp b/src/onthepitch/match.cpp
+index 1bfc7b0..b69c8b0 100755
+--- a/src/onthepitch/match.cpp
++++ b/src/onthepitch/match.cpp
+@@ -2,6 +2,7 @@
+ // this work is public domain. the code is undocumented, scruffy, untested, and should generally not be used for anything important.
+ // i do not offer support, so don't ask. to be used for inspiration :)
+ 
++#include "webport.hpp"
+ #include "match.hpp"
+ 
+ // Modified: optional PASS reporting adapted from Tijmen Krijnen; see FORK_BRANCH_INVENTORY.md (R030).
+@@ -225,7 +226,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
+ 
+   Log(e_Notice, "Match", "Match", "Generating pitch");
+ 
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+   // Web: um quarto dos pontos. Carrega bem mais rapido e a tela do celular nao mostra a diferenca.
+   GeneratePitch(1024, 512, 512, 256, 1024, 512);
+ #else
+@@ -453,8 +454,8 @@ void Match::CaptureReportLineup() {
+   }
+ }
+ 
+-#ifdef __EMSCRIPTEN__
+-#include <emscripten.h>
++#ifdef WEB_PORT
++#include "webport.hpp"
+ // Fila de lances para a pagina narrar (um produtor: a logica; um consumidor: a pagina).
+ // Codigo = lance * 100 + time * 10 + fase. Lances 0..13 = match_report::Action; 20 trave, 21 fim de jogo, 22 troca de fase.
+ static volatile int web_fila[64];
+@@ -476,7 +477,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int web_evento() {
+ 
+ void Match::StoreMatchAction(match_report::Action action, Player *actor,
+                             int actorTeamID, int beneficiaryTeamID) {
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+   {
+     Team *t = actor ? actor->GetTeam() : actorTeamID >= 0 && actorTeamID < 2 ? teams[actorTeamID] : nullptr;
+     WebEvento((int)action, t ? t->GetID() : -1, (int)GetMatchPhase());
+@@ -978,7 +979,7 @@ void Match::Process() {
+   if (gameOver) {
+     // todonow: just once ^
+     sig_OnGameOver(this);
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+     WebEvento(21, -1, 0); // fim de jogo (narracao)
+ #endif
+   }
+@@ -1294,8 +1295,8 @@ void Match::PreparePutBuffers() {
+   buf_actualTime_ms = actualTime_ms;
+ }
+ 
+-#ifdef __EMSCRIPTEN__
+-#include <emscripten.h>
++#ifdef WEB_PORT
++#include "webport.hpp"
+ static volatile double web_atraso_ms = 0;
+ extern "C" EMSCRIPTEN_KEEPALIVE double web_atraso() { return web_atraso_ms; } // quanto a logica esta atras do relogio
+ // Para testes: relogio original (1) ou novo (0), e posicao da camera mostrada.
+@@ -1315,7 +1316,7 @@ void Match::FetchPutBuffers() {
+   timeSincePreviousPut_ms = time_ms - GetPreviousPutTime_ms();
+   previousPutTime_ms = time_ms;
+   unsigned long putTime_ms = time_ms;// - gameSequenceInfo.startTime_ms; // test: + PredictFrameTimeToGo_ms(7) - 15;
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+   {
+     // Web: no celular a logica (100 passos/s) atrasa e depois recupera em rajadas. O original mostrava
+     // "agora - 20 ms": quando o atraso passava de 20 ms os jogadores congelavam e depois pulavam.
+@@ -1364,7 +1365,7 @@ void Match::FetchPutBuffers() {
+   fetchedbuf_cameraOrientation = buf_cameraOrientation.GetValue(putTime_ms);
+   fetchedbuf_cameraNodeOrientation = buf_cameraNodeOrientation.GetValue(putTime_ms);
+   fetchedbuf_cameraNodePosition = buf_cameraNodePosition.GetValue(putTime_ms);
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+   web_cam_x = fetchedbuf_cameraNodePosition.coords[0]; web_cam_y = fetchedbuf_cameraNodePosition.coords[1];
+ #endif
+   fetchedbuf_cameraFOV = buf_cameraFOV.GetValue(putTime_ms);
+diff --git a/src/onthepitch/referee.cpp b/src/onthepitch/referee.cpp
+index b5921a9..9b4e961 100755
+--- a/src/onthepitch/referee.cpp
++++ b/src/onthepitch/referee.cpp
+@@ -2,6 +2,7 @@
+ // this work is public domain. the code is undocumented, scruffy, untested, and should generally not be used for anything important.
+ // i do not offer support, so don't ask. to be used for inspiration :)
+ 
++#include "webport.hpp"
+ #include "referee.hpp"
+ 
+ // Modified: PASS event hooks adapted from Tijmen Krijnen; actor and beneficiary are distinct.
+@@ -215,7 +216,7 @@ void Referee::Process() {
+               return;
+             }
+             match->sig_OnMatchPhaseChange(match);
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+             { extern void WebEvento(int, int, int); WebEvento(22, -1, (int)match->GetMatchPhase()); } // troca de fase (narracao)
+ #endif
+           }
+diff --git a/src/systems/graphics/graphics_system.cpp b/src/systems/graphics/graphics_system.cpp
+index 83053bb..f9259de 100644
+--- a/src/systems/graphics/graphics_system.cpp
++++ b/src/systems/graphics/graphics_system.cpp
+@@ -2,6 +2,7 @@
+ // this work is public domain. the code is undocumented, scruffy, untested, and should generally not be used for anything important.
+ // i do not offer support, so don't ask. to be used for inspiration :)
+ 
++#include "webport.hpp"
+ #include "graphics_system.hpp"
+ 
+ #include "graphics_scene.hpp"
+@@ -42,7 +43,7 @@ namespace blunted {
+     bpp = config.GetInt("context_bpp", 32);
+     bool fullscreen = config.GetBool("context_fullscreen", false);
+ 
+-#ifdef __APPLE__
++#ifdef MAIN_THREAD_SDL
+     // On macOS the SDL video subsystem and the OpenGL context must be created on
+     // the process main thread (Cocoa / NSApp requirement).  We therefore call
+     // InitSDL() and CreateContext() directly here rather than via the renderer
+@@ -118,7 +119,7 @@ namespace blunted {
+   }
+ 
+   void GraphicsSystem::RunMainLoop() {
+-#ifdef __APPLE__
++#ifdef MAIN_THREAD_SDL
+     renderer3DTask->RunLoop();
+ #endif
+   }
+diff --git a/src/systems/graphics/rendering/opengl_renderer3d.cpp b/src/systems/graphics/rendering/opengl_renderer3d.cpp
+index 684048e..6064728 100644
+--- a/src/systems/graphics/rendering/opengl_renderer3d.cpp
++++ b/src/systems/graphics/rendering/opengl_renderer3d.cpp
+@@ -15,6 +15,7 @@
+ // this work is public domain. the code is undocumented, scruffy, untested, and should generally not be used for anything important.
+ // i do not offer support, so don't ask. to be used for inspiration :)
+ 
++#include "webport.hpp"
+ #include "opengl_renderer3d.hpp"
+ 
+ #ifdef __EMSCRIPTEN__
+@@ -25,6 +26,10 @@
+ #define GL_SILENCE_DEPRECATION
+ #include <OpenGL/gl3.h>
+ #include <OpenGL/gl3ext.h>
++#elif defined(ANDROID_PORT)
++#include <GLES3/gl3.h>
++#include <GLES3/gl3ext.h>
++#include "webport_gl.hpp"
+ #else
+ #include <GL/gl.h>
+ //#include <GL/glcorearb.h>  // can be used to check for core profile only
+@@ -51,7 +56,7 @@
+ #include "../resources/texture.hpp"
+ 
+ 
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+ static volatile int web_total_quadros = 0;
+ extern "C" EMSCRIPTEN_KEEPALIVE int web_quadros() { return web_total_quadros; }
+ // Milissegundos acumulados: 0 = desenho (thread principal), 1 = logica da partida, 2 = modelos dos jogadores.
+@@ -61,7 +66,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE double web_tempo(int i) { return web_ms[i]; }
+ 
+ // Escala so do 3D; placar e menus continuam na resolucao da tela.
+ static float web_escala = 1.0f;
+-#ifdef __EMSCRIPTEN__
++#ifdef WEB_PORT
+ extern "C" EMSCRIPTEN_KEEPALIVE void web_escala3d(float e) { web_escala = e; }
+ // web: 1 = shaders simples (sem SSAO/AA, sombra com 1 amostra) para celular
+ float web_simples = 0.0f;
+@@ -69,7 +74,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void web_simples3d(float s) { web_simples = s; }
+ #endif
+ 
+ namespace blunted {
+-#ifdef __EMSCRIPTEN__
++#ifdef GLES_PORT
+   template <class R, class... A> static void SetStub(R (*&fp)(A...)) { fp = [](A...) -> R { return R(); }; }
+ #endif
+ 
+@@ -100,6 +105,8 @@ struct GLfunctions {
+     SDL_GL_SwapWindow(window);
+ #ifdef __EMSCRIPTEN__
+     webSwapped = true;
++#endif
++#ifdef WEB_PORT
+     web_total_quadros++;
+ #endif
+   }
+@@ -414,11 +421,13 @@ struct GLfunctions {
+ 
+ //#endif
+ 
+-#ifdef __EMSCRIPTEN__
++#ifdef GLES_PORT
+     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
++#ifdef __EMSCRIPTEN__
+     SDL_GL_SetAttribute(SDL_GL_ACCELERATED_VISUAL, -1);
++#endif
+     SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);
+     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+ #endif
+@@ -453,7 +462,7 @@ struct GLfunctions {
+     //    *reinterpret_cast<void**>(&(mapping.func)) =
+     //    SDL_GL_GetProcAddress(#func); *reinterpret_cast<void**>(&(mapping.func))
+     //    = (void*) func;
+-#ifdef __EMSCRIPTEN__
++#ifdef GLES_PORT
+ #define SDL_PROC(ret,func,params) \
+   do { \
+     *reinterpret_cast<void **>(&(mapping.func)) = SDL_GL_GetProcAddress(#func); \
+@@ -566,7 +575,7 @@ struct GLfunctions {
+     //mapping.glEnable(GL_COLOR_MATERIAL);
+     //mapping.glColorMaterial(GL_FRONT, GL_AMBIENT_AND_DIFFUSE);
+ 
+-#ifndef __EMSCRIPTEN__
++#ifndef GLES_PORT
+     mapping.glDisable(GL_MULTISAMPLE);
+ #endif
+     mapping.glCullFace(GL_BACK);
+@@ -596,11 +605,11 @@ struct GLfunctions {
+     mapping.glClearDepth(1.0);
+     mapping.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+ 
+-#ifndef __EMSCRIPTEN__
++#ifndef GLES_PORT
+     mapping.glDisable(GL_MULTISAMPLE);
+ #endif
+ 
+-#ifdef __APPLE__
++#ifdef MAIN_THREAD_SDL
+     // On macOS the window + GL context must be created on the process main
+     // thread (Cocoa requirement), which is where we are now.  The renderer,
+     // however, runs on its own thread (see operator()()), so release the
+@@ -1088,7 +1097,7 @@ struct GLfunctions {
+ 
+         mapping.glBufferData(GL_ARRAY_BUFFER, verticesDataSize * sizeof(float), NULL, GL_DYNAMIC_DRAW);
+         //glInvalidateBufferData(vertexBufferID.bufferID);
+-#ifdef __EMSCRIPTEN__
++#ifdef GLES_PORT
+         mapping.glBufferSubData(GL_ARRAY_BUFFER, 0, verticesDataSize * sizeof(float), vertices);
+ #else
+         float *ptr = (float*)mapping.glMapBufferRange(GL_ARRAY_BUFFER, 0, verticesDataSize * sizeof(float), GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT); // GL_MAP_INVALIDATE_BUFFER_BIT | GL_MAP_INVALIDATE_RANGE_BIT |
+@@ -1590,7 +1599,7 @@ struct GLfunctions {
+     return format;
+   }
+ 
+-#ifdef __EMSCRIPTEN__
++#ifdef GLES_PORT
+   static void WebTexFormat(GLenum &internal, GLenum &format, GLenum &type) {
+     type = GL_UNSIGNED_BYTE;
+     switch (internal) {
+@@ -1653,7 +1662,7 @@ struct GLfunctions {
+     }
+ 
+     if (!multisample) {
+-#ifdef __EMSCRIPTEN__
++#ifdef GLES_PORT
+       GLenum wi = GetGLInternalPixelFormat(internalPixelFormat), wf, wt;
+       WebTexFormat(wi, wf, wt);
+       if (wf == GL_DEPTH_COMPONENT && !compareDepth) {
+@@ -1687,7 +1696,7 @@ struct GLfunctions {
+     int width = source->w;
+     int height = source->h;
+ 
+-#ifdef __EMSCRIPTEN__
++#ifdef GLES_PORT
+     SDL_Surface *conv = SDL_ConvertSurfaceFormat(source, SDL_PIXELFORMAT_RGBA32, 0);
+     GLenum wi = GetGLInternalPixelFormat(internalPixelFormat), wf, wt;
+     WebTexFormat(wi, wf, wt);
+@@ -1752,7 +1761,7 @@ struct GLfunctions {
+     int w = source->w;
+     int h = source->h;
+ 
+-#ifdef __EMSCRIPTEN__
++#ifdef GLES_PORT
+   SDL_Surface *conv = SDL_ConvertSurfaceFormat(source, SDL_PIXELFORMAT_RGBA32, 0);
+   mapping.glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, conv->pixels);
+   SDL_FreeSurface(conv);
+@@ -2215,7 +2224,7 @@ struct GLfunctions {
+   }
+ 
+   void OpenGLRenderer3D::SetFramebufferGammaCorrection(bool onOff) {
+-#ifndef __EMSCRIPTEN__ // WebGL não tem GL_FRAMEBUFFER_SRGB: gerava 2 erros por quadro
++#ifndef GLES_PORT // WebGL/GLES não tem GL_FRAMEBUFFER_SRGB: gerava 2 erros por quadro
+     if (onOff) {
+       mapping.glEnable(GL_FRAMEBUFFER_SRGB);
+     } else {
+@@ -2483,7 +2492,7 @@ struct GLfunctions {
+ 
+     if (!sdlInitialized) InitSDL();
+ 
+-#ifdef __APPLE__
++#ifdef MAIN_THREAD_SDL
+     // The window + GL context were created on the main thread and released
+     // there (see CreateContext).  Claim the context on this, the renderer
+     // thread, so all subsequent GL work happens here.  SDL/Cocoa window events
+@@ -2499,7 +2508,7 @@ struct GLfunctions {
+ 
+       // process messages
+ 
+-#ifndef __APPLE__
++#ifndef MAIN_THREAD_SDL
+       // On macOS SDL/Cocoa events must be pumped on the process main thread, so
+       // they are handled in RunLoop() instead of here.
+       while (SDL_PollEvent(&event)) {
+@@ -2552,7 +2561,7 @@ struct GLfunctions {
+ 
+     Exit();
+ 
+-#ifndef __APPLE__
++#ifndef MAIN_THREAD_SDL
+     // On macOS SDL was initialised on the main thread; leave SDL_image / video
+     // subsystem teardown to process exit rather than tearing it down from this
+     // secondary thread.
+diff --git a/src/webport.hpp b/src/webport.hpp
+new file mode 100644
+index 0000000..d190d9f
+--- /dev/null
++++ b/src/webport.hpp
+@@ -0,0 +1,21 @@
++// Porte para navegador (Emscripten) e para Android (NDK): a pagina HTML (menus, narracao, botoes de toque)
++// conversa com o jogo pelas funcoes web_*. Em Android o jogo e uma biblioteca nativa e a pagina roda numa WebView.
++#pragma once
++#if defined(__EMSCRIPTEN__)
++#include <emscripten.h>
++#define WEB_PORT 1
++#define GLES_PORT 1
++#elif defined(__ANDROID__) || defined(ANDROID_TESTE)
++#include <chrono>
++#define WEB_PORT 1
++#define GLES_PORT 1
++#define ANDROID_PORT 1
++#define EMSCRIPTEN_KEEPALIVE __attribute__((visibility("default"), used))
++inline double emscripten_get_now() {
++  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++#endif
++// SDL e o contexto GL sao criados na thread principal (macOS e Android); a thread de desenho assume o contexto.
++#if defined(__APPLE__) || defined(ANDROID_PORT)
++#define MAIN_THREAD_SDL 1
++#endif
+diff --git a/src/webport_gl.hpp b/src/webport_gl.hpp
+new file mode 100644
+index 0000000..b0dfd47
+--- /dev/null
++++ b/src/webport_gl.hpp
+@@ -0,0 +1,14 @@
++// Pontes entre o OpenGL desktop usado pelo motor e o OpenGL ES 3.0 do Android.
++// Funcoes que o ES nao tem viram "stubs" na hora de carregar (ver SetStub); aqui ficam so tipos e constantes.
++#pragma once
++#ifndef APIENTRYP
++#define APIENTRYP GL_APIENTRY *
++#endif
++typedef double GLclampd;
++typedef double GLdouble;
++#define GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT 0x84FF
++#define GL_TEXTURE_MAX_ANISOTROPY_EXT 0x84FE
++#define GL_RGB16 0x8054
++#define GL_RGBA16 0x805B
++#define GL_DEPTH_COMPONENT32 0x81A7
++#define GL_FRONT_LEFT 0x0400

@@ -48,7 +48,11 @@ public class FutebolActivity extends SDLActivity {
         try { preparaDados(); } catch (Exception e) { android.util.Log.e("Futebol", "dados", e); }
         super.onCreate(b);
         int[] r = resolucao();
-        if (mSurface != null) mSurface.getHolder().setFixedSize(r[0], r[1]);
+        if (mSurface != null) {
+            // o SDL poe a superficie com tamanho "do conteudo"; com o buffer fixo ela encolheria: forca a tela toda
+            mSurface.setLayoutParams(new android.widget.RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            mSurface.getHolder().setFixedSize(r[0], r[1]);
+        }
         criaWebView();
         if (relatorio != null) mostraRelatorio(relatorio);
     }
@@ -169,11 +173,22 @@ public class FutebolActivity extends SDLActivity {
     }
 
     private void modoImersivo() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) { // Android 11+: esconde barra de status e de navegacao
+            getWindow().setDecorFitsSystemWindows(false);
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(android.view.WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        }
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
 
-    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) modoImersivo(); }
+    @Override public void onWindowFocusChanged(boolean f) {
+        super.onWindowFocusChanged(f);
+        if (f) { modoImersivo(); web.postDelayed(this::modoImersivo, 600); } // o SDL mexe nas barras depois de criar a janela
+    }
 
     // --- Controle Bluetooth: vira o "gamepad" que a pagina le (layout padrao do Gamepad API) ---
     private static int bit(int keyCode) {

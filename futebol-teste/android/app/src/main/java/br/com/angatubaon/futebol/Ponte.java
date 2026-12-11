@@ -12,6 +12,7 @@ public class Ponte {
     static native int evento();
     static native int jogando();
     static native int quadros();
+    static native int defesa();
     static native int passos();
     static native double tempo(int i);
     static native void escala3d(float e);
@@ -38,6 +39,7 @@ public class Ponte {
     @JavascriptInterface public String info_() { return info(); }
     @JavascriptInterface public int evento_() { return evento(); }
     @JavascriptInterface public int jogando_() { return jogando(); }
+    @JavascriptInterface public int defesa_() { return defesa(); }
     @JavascriptInterface public int quadros_() { return quadros(); }
     @JavascriptInterface public int passos_() { return passos(); }
     @JavascriptInterface public double tempo_(int i) { return tempo(i); }

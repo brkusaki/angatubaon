@@ -9,6 +9,7 @@ const char *web_times();
 const char *web_info();
 int web_evento();
 int web_jogando();
+int web_defesa();
 int web_quadros();
 int web_passos();
 double web_tempo(int i);
@@ -27,6 +28,7 @@ PONTE(jstring, times)(JNIEnv *env, jclass) { return texto(env, web_times()); }
 PONTE(jstring, info)(JNIEnv *env, jclass) { return texto(env, web_info()); }
 PONTE(jint, evento)(JNIEnv *, jclass) { return web_evento(); }
 PONTE(jint, jogando)(JNIEnv *, jclass) { return web_jogando(); }
+PONTE(jint, defesa)(JNIEnv *, jclass) { return web_defesa(); }
 PONTE(jint, quadros)(JNIEnv *, jclass) { return web_quadros(); }
 PONTE(jint, passos)(JNIEnv *, jclass) { return web_passos(); }
 PONTE(jdouble, tempo)(JNIEnv *, jclass, jint i) { return web_tempo(i); }

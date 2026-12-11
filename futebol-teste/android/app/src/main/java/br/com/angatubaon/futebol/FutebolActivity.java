@@ -36,10 +36,9 @@ public class FutebolActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle b) {
-        if (android.os.Build.VERSION.SDK_INT >= 28) { // ocupa tambem a area da camera frontal
+        if (android.os.Build.VERSION.SDK_INT >= 28) { // fica fora da area da camera frontal (neste caso o aparelho pinta de preto por cima)
             android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            if (android.os.Build.VERSION.SDK_INT >= 30) lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
             getWindow().setAttributes(lp);
         }
         System.loadLibrary("SDL2");

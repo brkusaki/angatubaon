@@ -11,3 +11,4 @@ Excecoes em WebAssembly nativo (-fwasm-exceptions), SIMD e LTO: bibliotecas e jo
 mesmas opcoes (ver libs.sh); misturar com -fexceptions quebra o link e deixa a partida 2x mais pesada.
 
 Arte (pasta arte/): placas.py gera as placas de publicidade; liga.py cria a Liga Brasileira (escudos, uniformes e elencos) no banco.
+Narração: alinhar.py separa a gravação do ElevenLabs (narracao-futebol.mp3) nas 43 falas de narracao/, escolhendo as pausas pelo tamanho de cada texto. Música dos menus: faixas do Ritmo da Coruja em /musicas/.

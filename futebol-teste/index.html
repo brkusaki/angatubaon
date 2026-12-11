@@ -72,12 +72,16 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
 #t-pausa .bt{justify-content:flex-start;height:9.5vmin;font-size:4.8vmin}
 #forca{position:fixed;left:50%;bottom:27vmin;width:34vmin;height:2.6vmin;transform:translateX(-50%) skewX(-12deg);background:#000a;box-shadow:0 0 0 .4vmin #fff6;display:none;z-index:4}
 #forca i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2ecc71,#ffd21f 60%,#ff4444)}
+#musica{position:fixed;left:max(4vmin,env(safe-area-inset-left));bottom:4vmin;z-index:7;font:800 3.4vmin Jogo,system-ui;color:#fff;
+  background:#000b;padding:1.4vmin 3vmin;transform:skewX(-12deg);box-shadow:inset .8vmin 0 0 #ffd21f;opacity:0;transition:opacity .6s;pointer-events:none}
+#musica.on{opacity:1}
 </style></head><body>
 <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
 <div id="status">Carregando…</div><div id="fps"></div>
 <div id="vire">Vire o celular de lado 🔄
 (toque aqui)</div>
 <div id="carrega"></div>
+<div id="musica"></div>
 <div id="forca"><i></i></div>
 <div id="menu">
   <div class="tela" id="t-inicio">
@@ -111,8 +115,9 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
     <div class="sel" data-l="0" data-troca="graficos"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
     <div class="sel" data-l="1" data-troca="quadros"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
     <div class="sel" data-l="2" data-troca="narracao"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
-    <div class="bt" data-l="3" data-acao="opcoesjogo"><span>MAIS OPÇÕES (SOM, TECLAS…)</span></div>
-    <div class="bt" data-l="4" data-acao="voltar"><span>VOLTAR</span></div>
+    <div class="sel" data-l="3" data-troca="musica"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
+    <div class="bt" data-l="4" data-acao="opcoesjogo"><span>MAIS OPÇÕES (SOM, TECLAS…)</span></div>
+    <div class="bt" data-l="5" data-acao="voltar"><span>VOLTAR</span></div>
   </div>
   <div class="tela" id="t-intervalo">
     <h2 class="fase">INTERVALO</h2>
@@ -157,7 +162,7 @@ var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),pri
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=10';
+const VERSAO='?v=11';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -299,6 +304,7 @@ function logo(arq){if(!arq)return '';
 const ciclo=(v,n,d)=>(v+d+n)%n;
 function trocaValor(qual,d){const e=M.esc,D=dados();
   if(qual==='graficos'){localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload();return}
+  if(qual==='musica'){localStorage.setItem('futebol-musica',localStorage.getItem('futebol-musica')==='nao'?'sim':'nao');musica()}
   if(qual==='narracao')localStorage.setItem('futebol-narracao',localStorage.getItem('futebol-narracao')==='nao'?'sim':'nao');
   if(qual==='quadros'){localStorage.setItem('futebol-quadros',limite30()?'livre':'30');aplicaQuadros()}
   if(qual==='dif')e.dif=ciclo(e.dif,DIF.length,d);
@@ -311,6 +317,7 @@ function trocaValor(qual,d){const e=M.esc,D=dados();
   localStorage.setItem('futebol-escolha',JSON.stringify(e));mostra()}
 function mostra(){const e=M.esc,D=dados(),q=s=>menuEl.querySelector('[data-troca="'+s+'"] .meio');
   q('graficos').textContent='GRÁFICO '+(leve?'LEVE':'NORMAL');
+  q('musica').textContent='MÚSICA '+(localStorage.getItem('futebol-musica')==='nao'?'DESLIGADA':'LIGADA');
   q('narracao').textContent='NARRAÇÃO '+(localStorage.getItem('futebol-narracao')==='nao'?'DESLIGADA':'LIGADA');
   q('quadros').textContent=limite30()?'30 FPS FIXO (MAIS LISO)':'FPS LIVRE (ATÉ 60)';
   info();
@@ -432,6 +439,19 @@ function narLance(c){const lance=Math.floor(c/100),time=Math.floor(c/10)%10,fase
   NAR.pendente={t:ag,imp,timer:setTimeout(()=>{NAR.pendente=null;if(NAR.tocando&&imp<3)return;narToca(falas)},350)}}
 setInterval(()=>{if(!Module.calledRun||!Module._web_evento)return;
   for(let c=Module._web_evento(),n=0;c>=0&&n<8;c=Module._web_evento(),n++)narLance(c)},100);
+
+// ===== Música nos menus (faixas do Ritmo da Coruja), com o nome da faixa no canto, como no Bomba Patch =====
+const FAIXAS=[['Nível Doutorado','Trap funk'],['Perdi o Passo','Piseiro'],['Maré Alta','Trap'],['Remei Sozinho','Pagode romântico'],
+  ['Fera de Estimação','Sertanejo pop'],['Transborda','Melodic house'],['Legend','Dubstep épico'],['Digitando','Trap romântico'],['Saudade de Carona','Sertanejo romântico']];
+const som=new Audio();som.volume=.45;let faixa=Math.floor(Math.random()*FAIXAS.length),somLiberado=false;
+som.onended=()=>{faixa=(faixa+1)%FAIXAS.length;tocaFaixa()};
+function tocaFaixa(){const [nome,estilo]=FAIXAS[faixa];som.src='../musicas/'+encodeURIComponent(nome+'.mp3');som.play().catch(()=>{});
+  const el=document.getElementById('musica');el.textContent='♪ '+nome+' · '+estilo;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),5000)}
+function musica(){const quer=somLiberado&&localStorage.getItem('futebol-musica')!=='nao'&&(M.tela==='inicio'||M.tela==='times'||M.tela==='opcoes');
+  if(quer&&som.paused){if(!som.src)tocaFaixa();else som.play().catch(()=>{})}
+  if(!quer&&!som.paused)som.pause()}
+addEventListener('pointerdown',()=>{somLiberado=true;musica()});addEventListener('keydown',()=>{somLiberado=true;musica()});
+setInterval(musica,500);
 
 document.getElementById('fps').onclick=()=>{localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload()};
 </script>

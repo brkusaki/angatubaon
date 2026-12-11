@@ -1,0 +1,13 @@
+# Teste: mostra o que a máquina do GitHub tem para compilar o app Android do futebol.
+name: Android info
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/android-info.yml"]
+jobs:
+  info:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"; echo "NDK=$ANDROID_NDK_LATEST_HOME"; ls $ANDROID_HOME/ndk $ANDROID_HOME/platforms $ANDROID_HOME/build-tools $ANDROID_HOME/cmake
+          java -version; gradle --version | head -5; cmake --version | head -1; nproc; free -g | head -2

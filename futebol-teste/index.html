@@ -4,12 +4,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex"><title>Futebol - teste</title>
 <style>
+:root{--md:env(safe-area-inset-right,0px)}
+button.jogo,button.menu{margin-right:var(--md)}
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#fff}
 #canvas{position:fixed;inset:0;width:100%!important;height:100%!important;object-fit:contain}
 #status{display:none}
 #vire{display:none;position:fixed;inset:0;z-index:9;background:#000e;align-items:center;justify-content:center;text-align:center;font-size:20px;white-space:pre-line}
 @media (orientation:portrait) and (pointer:coarse){#vire{display:flex}}
-#fps{position:fixed;right:0;top:0;padding:4px 6px 12px 16px;font-size:11px;opacity:.7;z-index:5;white-space:pre;text-align:right}
+#fps{position:fixed;right:var(--md);top:0;padding:4px 6px 12px 16px;font-size:11px;opacity:.7;z-index:5;white-space:pre;text-align:right}
 .t{position:fixed;display:none}.toque .t{display:block}
 #zona{left:0;bottom:0;width:42%;height:72%;touch-action:none}
 #stick{left:max(24px,env(safe-area-inset-left));bottom:20px;width:32vmin;height:32vmin;border-radius:50%;background:#ffffff14;border:2px solid #fff4;pointer-events:none}
@@ -245,9 +247,16 @@ function semSuporte(){st.textContent='Este navegador não roda o jogo.\nAbra o l
 function iniciaAndroid(){
   aplicaQuadros();
   try{new FontFace('Jogo','url(AlegreyaSansSC-ExtraBold.ttf)').load().then(x=>document.fonts.add(x)).catch(()=>{})}catch(e){}
-  if(leve){Module._web_escala3d(2/3);Module._web_simples3d(1)} // mesmo modo leve da versao web
+  // a nitidez é aplicada pelo app antes de o jogo abrir; o app não tem o limite de 30 fps do navegador
+  menuEl.querySelector('[data-troca="quadros"]').remove();
+  menuEl.querySelectorAll('#t-opcoes [data-l]').forEach(x=>{if(+x.dataset.l>1)x.dataset.l-=1});
+  document.querySelector('#t-opcoes').insertAdjacentHTML('beforeend','<small class="medidas" style="font:600 2.2vmin system-ui;opacity:.6;text-transform:none"></small>');
+  // recua os botões da direita quando o app avisa que tem barra ou câmera ali
+  setInterval(()=>{const m=window.Ponte.margem_();document.documentElement.style.setProperty('--md',m?m+'px':'env(safe-area-inset-right,0px)')},1000);
 }
-if(ANDROID)iniciaAndroid();
+const NITIDEZ=['BAIXA','MÉDIA','ALTA'];
+let nitAtual=ANDROID?window.Ponte.nitidez_():0,nitNova=nitAtual;
+if(ANDROID)addEventListener('DOMContentLoaded',iniciaAndroid);
 else if(self.crossOriginIsolated){
   sessionStorage.removeItem('iso');
   const s=document.createElement('script');s.src='gameplayfootball.js'+VERSAO;s.onerror=()=>falhou('download falhou');document.body.appendChild(s);
@@ -333,7 +342,7 @@ setInterval(()=>{if(Module.calledRun&&Module._web_jogando)document.body.classLis
 let ant=null,parado=0;setInterval(()=>{if(!Module.calledRun||!Module._web_tempo)return;
   const n=[performance.now(),Module._web_quadros(),Module._web_tempo(0),Module._web_tempo(1),Module._web_tempo(2),Module._web_passos?Module._web_passos():0];
   if(ant){const s=(n[0]-ant[0])/1000,p=i=>Math.round((n[i]-ant[i])/s/10);
-    document.getElementById('fps').textContent=Math.round((n[1]-ant[1])/s)+' fps · '+(leve?'leve':'normal')+'\ntela '+p(2)+' · jogo '+p(3)+' · bonecos '+p(4)+(document.body.classList.contains('jogo')?'\nlógica '+Math.round((n[5]-ant[5])/s)+'/s':'')}
+    document.getElementById('fps').textContent=ANDROID?Math.round((n[1]-ant[1])/s)+' fps':Math.round((n[1]-ant[1])/s)+' fps · '+(leve?'leve':'normal')+'\ntela '+p(2)+' · jogo '+p(3)+' · bonecos '+p(4)+(document.body.classList.contains('jogo')?'\nlógica '+Math.round((n[5]-ant[5])/s)+'/s':'')}
   if(M.carregando){const s=Math.round((n[0]-M.carregando)/1000); // do toque em JOGAR até a bola rolar
     if(Module._web_jogando()&&n[1]-(ant?ant[1]:0)>3){M.carregando=0;semCarga()}
     else carga(M.timesJogo.join(' × '),Math.min(.95,s/45),'Montando o estádio… '+s+' s')}
@@ -358,10 +367,12 @@ function dados(){
       M.porLiga=M.dados.ligas.map(l=>M.dados.times.filter(t=>t.liga===l.id))}}
   return M.dados}
 function logo(arq){if(!arq)return '';
+  if(ANDROID)return 'game/'+encodeURI(arq);
   if(M.logos[arq]===undefined){try{M.logos[arq]=URL.createObjectURL(new Blob([FS.readFile('/game/'+arq)],{type:/\.jpe?g$/i.test(arq)?'image/jpeg':'image/png'}))}catch(e){M.logos[arq]=''}}
   return M.logos[arq]}
 const ciclo=(v,n,d)=>(v+d+n)%n;
 function trocaValor(qual,d){const e=M.esc,D=dados();
+  if(qual==='graficos'&&ANDROID){nitNova=ciclo(nitNova,3,d);mostra();return}
   if(qual==='graficos'){localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload();return}
   if(qual==='musica'){localStorage.setItem('futebol-musica',localStorage.getItem('futebol-musica')==='nao'?'sim':'nao');musica()}
   if(qual==='narracao')localStorage.setItem('futebol-narracao',localStorage.getItem('futebol-narracao')==='nao'?'sim':'nao');
@@ -375,10 +386,11 @@ function trocaValor(qual,d){const e=M.esc,D=dados();
     if(qual==='time2')e.t2=ciclo(e.t2,M.porLiga[e.l2].length,d)}
   localStorage.setItem('futebol-escolha',JSON.stringify(e));mostra()}
 function mostra(){const e=M.esc,D=dados(),q=s=>menuEl.querySelector('[data-troca="'+s+'"] .meio');
-  q('graficos').textContent='GRÁFICO '+(leve?'LEVE':'NORMAL');
+  q('graficos').textContent=ANDROID?'IMAGEM '+NITIDEZ[nitNova]+(nitNova!==nitAtual?' (REABRE)':''):'GRÁFICO '+(leve?'LEVE':'NORMAL');
+  if(ANDROID){const md=menuEl.querySelector('.medidas');if(md)md.textContent=window.Ponte.medidas_()}
   q('musica').textContent='MÚSICA '+(localStorage.getItem('futebol-musica')==='nao'?'DESLIGADA':'LIGADA');
   q('narracao').textContent='NARRAÇÃO '+(localStorage.getItem('futebol-narracao')==='nao'?'DESLIGADA':'LIGADA');
-  q('quadros').textContent=limite30()?'30 FPS FIXO (MAIS LISO)':'FPS LIVRE (ATÉ 60)';
+  if(!ANDROID)q('quadros').textContent=limite30()?'30 FPS FIXO (MAIS LISO)':'FPS LIVRE (ATÉ 60)';
   info();
   q('dif').textContent=DIF[e.dif][0];q('dur').textContent=DUR[e.dur][0];
   if(!D){['liga1','liga2','time1','time2'].forEach(s=>q(s).textContent='carregando…');return}
@@ -405,6 +417,7 @@ function info(){const p=Module._web_info&&Module._web_info();if(!p)return;let d;
 const limite30=()=>(localStorage.getItem('futebol-quadros')||(matchMedia('(pointer:coarse)').matches?'30':'livre'))==='30';
 function aplicaQuadros(){if(Module._web_limite_fps)Module._web_limite_fps(limite30()?30:0)}
 function abre(tela){
+  if(ANDROID&&tela==='inicio'&&nitNova!==nitAtual)window.Ponte.aplicaNitidez_(nitNova);
   if(!M.tela){for(const k of naJogo)envia(k,0);naJogo.clear()} // solta o que estava apertado no jogo
   M.tela=tela;M.sair=0;menuEl.style.display='block';menuEl.className=tela;
   document.body.classList.add('menu-on');
@@ -508,12 +521,12 @@ const som=new Audio();som.volume=.45;let faixa=Math.floor(Math.random()*FAIXAS.l
 som.onended=()=>{faixa=(faixa+1)%FAIXAS.length;tocaFaixa()};
 function tocaFaixa(){const [nome,estilo]=FAIXAS[faixa];som.src=MUSICAS+encodeURIComponent(nome+'.mp3');som.play().catch(()=>{});
   const el=document.getElementById('musica');el.textContent='♪ '+nome+' · '+estilo;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),5000)}
-function musica(){const quer=somLiberado&&localStorage.getItem('futebol-musica')!=='nao'&&(M.tela==='inicio'||M.tela==='times'||M.tela==='opcoes'||M.tela==='creditos');
+function musica(){const quer=somLiberado&&!document.hidden&&localStorage.getItem('futebol-musica')!=='nao'&&(M.tela==='inicio'||M.tela==='times'||M.tela==='opcoes'||M.tela==='creditos');
   if(quer&&som.paused){if(!som.src)tocaFaixa();else som.play().catch(()=>{})}
   if(!quer&&!som.paused)som.pause()}
 addEventListener('pointerdown',()=>{somLiberado=true;musica()});addEventListener('keydown',()=>{somLiberado=true;musica()});
 setInterval(musica,500);
 
-document.getElementById('fps').onclick=()=>{localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload()};
+if(!ANDROID)document.getElementById('fps').onclick=()=>{localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload()};
 </script>
 </body></html>

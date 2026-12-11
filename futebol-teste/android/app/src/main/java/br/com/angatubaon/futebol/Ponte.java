@@ -22,6 +22,16 @@ public class Ponte {
     static volatile int botoes = 0;
     static volatile float eixoX = 0, eixoY = 0;
 
+    private final FutebolActivity tela;
+    Ponte(FutebolActivity tela) { this.tela = tela; }
+    static volatile int margemDireita = 0;
+    static volatile String medidas = "";
+
+    @JavascriptInterface public int margem_() { return margemDireita; }
+    @JavascriptInterface public String medidas_() { return medidas; }
+    @JavascriptInterface public int nitidez_() { return tela.nitidez(); }
+    @JavascriptInterface public void aplicaNitidez_(int n) { tela.runOnUiThread(() -> tela.aplicaNitidez(n)); }
+
     @JavascriptInterface public int pagina_() { return pagina(); }
     @JavascriptInterface public void comando_(int c, int a, int b, float x, float y) { comando(c, a, b, x, y); }
     @JavascriptInterface public String times_() { return times(); }

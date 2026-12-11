@@ -39,6 +39,7 @@ public class FutebolActivity extends SDLActivity {
         if (android.os.Build.VERSION.SDK_INT >= 28) { // ocupa tambem a area da camera frontal
             android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            if (android.os.Build.VERSION.SDK_INT >= 30) lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
             getWindow().setAttributes(lp);
         }
         System.loadLibrary("SDL2");
@@ -46,6 +47,10 @@ public class FutebolActivity extends SDLActivity {
         String relatorio = leRelatorio();
         Ponte.iniciaLog(getFilesDir().getAbsolutePath());
         try { preparaDados(); } catch (Exception e) { android.util.Log.e("Futebol", "dados", e); }
+        try { ajustaConfig(new File(getFilesDir(), "football.config")); } catch (Exception e) { android.util.Log.e("Futebol", "config", e); }
+        // antes de o jogo iniciar (o 3D le esses valores uma vez so, ao criar a tela)
+        Ponte.escala3d(ESCALA[nitidez()]);
+        Ponte.simples3d(1);
         super.onCreate(b);
         int[] r = resolucao();
         if (mSurface != null) {
@@ -81,7 +86,6 @@ public class FutebolActivity extends SDLActivity {
                     }
                 }
             }
-            ajustaConfig(new File(dir, "football.config"));
             sp.edit().putInt("dados", versao).apply();
         }
     }
@@ -92,12 +96,31 @@ public class FutebolActivity extends SDLActivity {
         f.delete();
     }
 
-    // Resolucao do 3D: 540 de altura e largura na proporcao da tela real (o hardware amplia para a tela toda).
+    // Nitidez: 0 = baixa (3D em 360 linhas), 1 = media (540), 2 = alta (720). Sem escolha salva, depende da memoria do aparelho.
+    private static final int[] ALTURA = {540, 720, 720};
+    private static final float[] ESCALA = {2f / 3, .75f, 1f};
+
+    int nitidez() {
+        android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+        ((android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
+        int padrao = mi.totalMem > (6L << 30) ? 2 : mi.totalMem > (3L << 30) ? 1 : 0;
+        return Math.max(0, Math.min(2, getSharedPreferences("futebol", MODE_PRIVATE).getInt("nitidez", padrao)));
+    }
+
+    // A resolucao so vale ao abrir o jogo: salva a escolha e reabre o app.
+    void aplicaNitidez(int n) {
+        getSharedPreferences("futebol", MODE_PRIVATE).edit().putInt("nitidez", n).commit();
+        startActivity(android.content.Intent.makeRestartActivityTask(getComponentName()));
+        android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
+    // Resolucao da tela do jogo: altura pela nitidez, largura na proporcao da tela real (o hardware amplia para a tela toda).
     private int[] resolucao() {
         DisplayMetrics m = new DisplayMetrics();
         getWindowManager().getDefaultDisplay().getRealMetrics(m);
         double prop = (double) Math.max(m.widthPixels, m.heightPixels) / Math.min(m.widthPixels, m.heightPixels);
-        return new int[]{(int) (Math.round(540 * prop / 8) * 8), 540};
+        int h = ALTURA[nitidez()];
+        return new int[]{(int) (Math.round(h * prop / 8) * 8), h};
     }
 
     // Mesmos ajustes que a versao web faz: tela na proporcao do celular e jogabilidade estilo FIFA 15.
@@ -124,7 +147,7 @@ public class FutebolActivity extends SDLActivity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        web.addJavascriptInterface(new Ponte(), "Ponte");
+        web.addJavascriptInterface(new Ponte(this), "Ponte");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
@@ -132,7 +155,10 @@ public class FutebolActivity extends SDLActivity {
                 String caminho = u.substring(ORIGEM.length());
                 int q = caminho.indexOf('?'); if (q >= 0) caminho = caminho.substring(0, q);
                 try {
-                    InputStream in = getAssets().open("futebol/" + caminho, AssetManager.ACCESS_STREAMING);
+                    // "game/..." = arquivos do jogo ja extraidos (escudos dos times)
+                    InputStream in = caminho.startsWith("game/") && !caminho.contains("..")
+                        ? new java.io.FileInputStream(new File(getFilesDir(), android.net.Uri.decode(caminho.substring(5))))
+                        : getAssets().open("futebol/" + caminho, AssetManager.ACCESS_STREAMING);
                     String ext = MimeTypeMap.getFileExtensionFromUrl(caminho);
                     String mime = ext.equals("js") ? "text/javascript" : ext.equals("ttf") ? "font/ttf" : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
                     return new WebResourceResponse(mime == null ? "application/octet-stream" : mime, "utf-8", in);
@@ -140,8 +166,26 @@ public class FutebolActivity extends SDLActivity {
             }
         });
         mLayout.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.addOnLayoutChangeListener((v, a1, a2, a3, a4, a5, a6, a7, a8) -> medeMargens());
         web.loadUrl(ORIGEM + "index.html");
         modoImersivo();
+    }
+
+    // Area da direita tomada pela camera ou por barra do sistema: a pagina recua os botoes e mostra a medida em Opcoes.
+    private void medeMargens() {
+        android.view.WindowInsets in = web.getRootWindowInsets();
+        if (in == null) return;
+        int barra = in.getSystemWindowInsetRight(), camera = 0;
+        if (android.os.Build.VERSION.SDK_INT >= 30) barra = in.getInsets(android.view.WindowInsets.Type.systemBars()).right;
+        if (android.os.Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) camera = in.getDisplayCutout().getSafeInsetRight();
+        DisplayMetrics m = new DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(m);
+        int[] pos = new int[2];
+        web.getLocationOnScreen(pos);
+        int fora = Math.max(0, pos[0] + web.getWidth() - m.widthPixels); // pagina passando da tela
+        Ponte.margemDireita = Math.round((Math.max(barra, camera) + fora) / m.density);
+        Ponte.medidas = "tela " + m.widthPixels + "x" + m.heightPixels + " · pagina " + web.getWidth() + "x" + web.getHeight()
+            + " em " + pos[0] + "," + pos[1] + " · barra " + barra + " · camera " + camera;
     }
 
     // Se a abertura anterior caiu, mostra o motivo (para tirar print e mandar) por cima do jogo.
@@ -187,7 +231,7 @@ public class FutebolActivity extends SDLActivity {
 
     @Override public void onWindowFocusChanged(boolean f) {
         super.onWindowFocusChanged(f);
-        if (f) { modoImersivo(); web.postDelayed(this::modoImersivo, 600); } // o SDL mexe nas barras depois de criar a janela
+        if (f) { modoImersivo(); web.postDelayed(this::modoImersivo, 600); web.postDelayed(this::medeMargens, 1500); } // o SDL mexe nas barras depois de criar a janela
     }
 
     // --- Controle Bluetooth: vira o "gamepad" que a pagina le (layout padrao do Gamepad API) ---

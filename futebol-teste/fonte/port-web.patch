@@ -23707,8 +23707,22 @@ index 55d000e..d0367d8 100755
    randomizeSunButton->sig_OnClick.connect(boost::bind(&VisualOptionsPage::OnRandomizeSun, this));
  
    grid->AddView(kitSelectionCaption1, 0, 0);
+diff --git a/src/onthepitch/ball.cpp b/src/onthepitch/ball.cpp
+index 2941551..3ece957 100755
+--- a/src/onthepitch/ball.cpp
++++ b/src/onthepitch/ball.cpp
+@@ -324,6 +324,9 @@ BallSpatialInfo Ball::CalculatePrediction() {
+       if (woodwork) {
+         goalpostsound->SetGain(clamp(momentumPredict.GetLength() * 0.05f, 0.01f, 1.0f) * 0.5f * GetConfiguration()->GetReal("audio_volume", 0.5f));
+         goalpostsound->Poke(e_SystemType_Audio);
++#ifdef __EMSCRIPTEN__
++        { extern void WebEvento(int, int, int); if (momentumPredict.GetLength() > 8.0f) WebEvento(20, -1, 0); } // bola na trave (narracao)
++#endif
+       }
+     }
+ 
 diff --git a/src/onthepitch/match.cpp b/src/onthepitch/match.cpp
-index e891d9b..df00d5e 100755
+index e891d9b..1bfc7b0 100755
 --- a/src/onthepitch/match.cpp
 +++ b/src/onthepitch/match.cpp
 @@ -225,11 +225,16 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
@@ -23728,7 +23742,53 @@ index e891d9b..df00d5e 100755
  
  
    // sun
-@@ -1081,18 +1086,18 @@ void Match::Process() {
+@@ -448,8 +453,35 @@ void Match::CaptureReportLineup() {
+   }
+ }
+ 
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++// Fila de lances para a pagina narrar (um produtor: a logica; um consumidor: a pagina).
++// Codigo = lance * 100 + time * 10 + fase. Lances 0..13 = match_report::Action; 20 trave, 21 fim de jogo, 22 troca de fase.
++static volatile int web_fila[64];
++static volatile int web_fila_ini = 0, web_fila_fim = 0;
++void WebEvento(int lance, int time, int fase) {
++  int f = web_fila_fim, prox = (f + 1) & 63;
++  if (prox == web_fila_ini) return; // cheia: descarta
++  web_fila[f] = lance * 100 + (time < 0 ? 9 : time) * 10 + fase;
++  __atomic_store_n(&web_fila_fim, prox, __ATOMIC_SEQ_CST);
++}
++extern "C" EMSCRIPTEN_KEEPALIVE int web_evento() {
++  int i = web_fila_ini;
++  if (i == __atomic_load_n(&web_fila_fim, __ATOMIC_SEQ_CST)) return -1;
++  int c = web_fila[i];
++  web_fila_ini = (i + 1) & 63;
++  return c;
++}
++#endif
++
+ void Match::StoreMatchAction(match_report::Action action, Player *actor,
+                             int actorTeamID, int beneficiaryTeamID) {
++#ifdef __EMSCRIPTEN__
++  {
++    Team *t = actor ? actor->GetTeam() : actorTeamID >= 0 && actorTeamID < 2 ? teams[actorTeamID] : nullptr;
++    WebEvento((int)action, t ? t->GetID() : -1, (int)GetMatchPhase());
++  }
++#endif
+   if (matchReportDirectory.empty()) return;
+   Team *team = actor ? actor->GetTeam() :
+     actorTeamID >= 0 && actorTeamID < 2 ? teams[actorTeamID] : nullptr;
+@@ -946,6 +978,9 @@ void Match::Process() {
+   if (gameOver) {
+     // todonow: just once ^
+     sig_OnGameOver(this);
++#ifdef __EMSCRIPTEN__
++    WebEvento(21, -1, 0); // fim de jogo (narracao)
++#endif
+   }
+ 
+   if (!pause) {
+@@ -1081,18 +1116,18 @@ void Match::Process() {
          if (!ownGoal) {
            lastGoalScorer = teams[GetLastGoalTeamID()]->GetLastTouchPlayer();
            if (lastGoalScorer) {
@@ -23751,7 +23811,7 @@ index e891d9b..df00d5e 100755
            }
          }
          // Keep the actor's team separate from the team awarded the goal.
-@@ -1259,6 +1264,19 @@ void Match::PreparePutBuffers() {
+@@ -1259,6 +1294,19 @@ void Match::PreparePutBuffers() {
    buf_actualTime_ms = actualTime_ms;
  }
  
@@ -23771,7 +23831,7 @@ index e891d9b..df00d5e 100755
  void Match::FetchPutBuffers() {
  
    if (GetIterations() < 1) return; // no processes done yet
-@@ -1267,6 +1285,45 @@ void Match::FetchPutBuffers() {
+@@ -1267,6 +1315,45 @@ void Match::FetchPutBuffers() {
    timeSincePreviousPut_ms = time_ms - GetPreviousPutTime_ms();
    previousPutTime_ms = time_ms;
    unsigned long putTime_ms = time_ms;// - gameSequenceInfo.startTime_ms; // test: + PredictFrameTimeToGo_ms(7) - 15;
@@ -23817,7 +23877,7 @@ index e891d9b..df00d5e 100755
    //printf("FETCH time: %lu - seqstarttime: %lu = put time: %lu, times ran * 10: %i\n", time_ms, gameSequenceInfo.startTime_ms, putTime_ms, (int)gameSequenceInfo.timesRan * gameSequenceInfo.sequenceTime_ms);
    //printf("FETCH buf - snapshot time delta: %i\n", (int)putTime_ms - (int)gameSequenceInfo.timesRan * gameSequenceInfo.sequenceTime_ms);
    fetchedbuf_timeDelta = (int)putTime_ms - (int)gameSequenceInfo.timesRan * gameSequenceInfo.sequenceTime_ms;
-@@ -1277,6 +1334,9 @@ void Match::FetchPutBuffers() {
+@@ -1277,6 +1364,9 @@ void Match::FetchPutBuffers() {
    fetchedbuf_cameraOrientation = buf_cameraOrientation.GetValue(putTime_ms);
    fetchedbuf_cameraNodeOrientation = buf_cameraNodeOrientation.GetValue(putTime_ms);
    fetchedbuf_cameraNodePosition = buf_cameraNodePosition.GetValue(putTime_ms);
@@ -24234,10 +24294,20 @@ index 230ba8f..fd78546 100755
    float grassNormalRepeatMultiplier = (random(0, 1) > 0.5f) ? 1.0f : 0.5f;
    for (int i = 0; i < 4; i++) {
 diff --git a/src/onthepitch/referee.cpp b/src/onthepitch/referee.cpp
-index f691cfe..61b3197 100755
+index f691cfe..b5921a9 100755
 --- a/src/onthepitch/referee.cpp
 +++ b/src/onthepitch/referee.cpp
-@@ -301,7 +301,7 @@ void Referee::BallTouched() {
+@@ -215,6 +215,9 @@ void Referee::Process() {
+               return;
+             }
+             match->sig_OnMatchPhaseChange(match);
++#ifdef __EMSCRIPTEN__
++            { extern void WebEvento(int, int, int); WebEvento(22, -1, (int)match->GetMatchPhase()); } // troca de fase (narracao)
++#endif
+           }
+           buffer.endPhase = false;
+         }
+@@ -301,7 +304,7 @@ void Referee::BallTouched() {
            buffer.restartPos = playerIter->second;
            buffer.teamID = abs(lastTouchTeamID - 1);
            buffer.active = true;
@@ -24246,7 +24316,7 @@ index f691cfe..61b3197 100755
            match->StoreMatchAction(match_report::Action::offside, playerIter->first, -1, buffer.teamID);
            break;
          } else break;
-@@ -348,7 +348,7 @@ void Referee::TripNotice(Player *tripee, Player *tripper, int tackleType) {
+@@ -348,7 +351,7 @@ void Referee::TripNotice(Player *tripee, Player *tripper, int tackleType) {
        foul.foulTime = match->GetActualTime_ms();
        foul.foulPosition = tripee->GetPosition();
        foul.hasBeenProcessed = false;
@@ -24255,7 +24325,7 @@ index f691cfe..61b3197 100755
      }
  
    } else if (tackleType == 3 && (tripper != foul.foulPlayer || foul.foulType == 0)) { // sliding tackle
-@@ -384,7 +384,7 @@ void Referee::TripNotice(Player *tripee, Player *tripper, int tackleType) {
+@@ -384,7 +387,7 @@ void Referee::TripNotice(Player *tripee, Player *tripper, int tackleType) {
            foul.foulType = 3;
            foul.advantage = false;
          } else {
@@ -24264,7 +24334,7 @@ index f691cfe..61b3197 100755
          }
        }
      }
-@@ -441,16 +441,16 @@ bool Referee::CheckFoul() {
+@@ -441,16 +444,16 @@ bool Referee::CheckFoul() {
      match->StoreMatchAction(penalty ? match_report::Action::foul_penalty : match_report::Action::foul_free_kick,
        foul.foulPlayer, -1, buffer.teamID);
      buffer.active = true;

@@ -6,7 +6,7 @@
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif;color:#fff}
 #canvas{position:fixed;inset:0;width:100%!important;height:100%!important;object-fit:contain}
-#status{position:fixed;left:0;right:0;top:42%;text-align:center;font-size:18px;white-space:pre-line;padding:0 16px;pointer-events:none}
+#status{display:none}
 #vire{display:none;position:fixed;inset:0;z-index:9;background:#000e;align-items:center;justify-content:center;text-align:center;font-size:20px;white-space:pre-line}
 @media (orientation:portrait) and (pointer:coarse){#vire{display:flex}}
 #fps{position:fixed;right:0;top:0;padding:4px 6px 12px 16px;font-size:11px;opacity:.7;z-index:5;white-space:pre;text-align:right}
@@ -19,11 +19,14 @@ button b{display:block;font-size:5.4vmin;line-height:1}button.on{background:#fff
 button.p{width:14vmin;height:9vmin;border-radius:3vmin}
 /* .menu = direcional, OK e VOLTAR · .jogo = botões do PS2 e pausa */
 .toque:not(.jogo) button.menu,.toque.jogo button.jogo{display:block}
-#carrega{position:fixed;left:50%;bottom:12vmin;transform:translateX(-50%);display:none;background:#000c;border:1px solid #fff4;border-radius:3vmin;padding:2.5vmin 5vmin;font:600 4vmin system-ui;color:#fff;white-space:nowrap;z-index:5}
 /* Menus em HTML no estilo dos jogos de PS2: o menu principal, a escolha de times e a pausa */
 #menu{position:fixed;inset:0;z-index:6;display:none;font-family:Jogo,system-ui,sans-serif;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:.03em;
-  background:linear-gradient(115deg,#04200f 0%,#0b4a22 50%,#031409 100%)}
-#menu::before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(105deg,#ffffff07 0 7vmin,#0000 7vmin 14vmin)}
+  background:#031409 url(arte/festa.webp) center/cover no-repeat}
+/* fundo: arte do Gemini (capa no início, comemoração nas outras) com véu escuro para ler os botões */
+#menu::before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#020b06f0 0%,#020b06c8 45%,#020b0699 100%)}
+#menu.inicio{background-image:url(arte/capa.webp);background-position:70% center}
+#menu.inicio::before{background:linear-gradient(90deg,#020b06f2 0%,#020b06cc 30%,#020b0633 58%,#0000 75%)}
+#menu.intervalo::before,#menu.fim::before{background:radial-gradient(ellipse at center,#020b06d9 0%,#020b06b3 60%,#020b06e6 100%)}
 #menu.pausa{background:linear-gradient(90deg,#000000e6 0%,#000000b3 42%,#0000 70%)}#menu.pausa::before{display:none}
 .menu-on .t,.menu-on button{display:none!important}
 .tela{position:absolute;inset:0;display:none;box-sizing:border-box;padding:4vmin max(5vmin,env(safe-area-inset-left)) 4vmin max(5vmin,env(safe-area-inset-right))}
@@ -34,13 +37,29 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
 .foco{background:#ffd21f!important;color:#0b2a14;box-shadow:0 0 0 .6vmin #fff,0 1vmin 3vmin #000a!important}
 .sel{justify-content:space-between;padding:0 2vmin}.sel .meio{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis}
 .seta{font-style:normal;font-size:4.5vmin;padding:0 1.5vmin;opacity:.8}
-.titulo{font-size:15vmin;line-height:.9;font-style:italic;color:#ffd21f;text-shadow:.6vmin .6vmin 0 #0b2a14,0 0 4vmin #000}
+.titulo{font-size:16vmin;line-height:.88;font-style:italic;color:#ffd21f;text-shadow:.7vmin .7vmin 0 #0b2a14,0 0 5vmin #000}
 .sub{font-size:5vmin;margin-top:1vmin}.sub b{color:#ffd21f}
 .rotulo{font-size:3.4vmin;opacity:.75;margin:0 0 1vmin 1vmin}
-#t-inicio{align-items:center;justify-content:space-between}
-#t-inicio .lado{display:flex;align-items:center;gap:3vmin}
-#t-inicio img{height:62vmin;filter:drop-shadow(0 2vmin 3vmin #000a)}
-#t-inicio .lista{display:flex;flex-direction:column;gap:2.4vmin;width:58vmin}
+#t-inicio{flex-direction:column;justify-content:center;gap:5vmin}
+#t-inicio .lista{display:flex;flex-direction:column;gap:2.4vmin;width:62vmin}
+.logo .sel-coruja{display:block;font-size:6.4vmin;letter-spacing:.32em;color:#fff;margin:.6vmin 0 0 .8vmin;text-shadow:0 .5vmin 1.5vmin #000}
+#t-creditos{flex-direction:column;justify-content:center;gap:2vmin;max-width:120vmin}
+#t-creditos h2{margin:0 0 1vmin;font-size:9vmin;font-style:italic;color:#ffd21f;text-shadow:.5vmin .5vmin 0 #0b2a14}
+#t-creditos p{margin:0;font-size:3.8vmin;text-transform:none;font-family:system-ui,sans-serif;font-weight:600;line-height:1.35;opacity:.92}
+#t-creditos p b{color:#ffd21f;font-family:Jogo,system-ui;text-transform:uppercase;letter-spacing:.04em}
+#t-creditos .bt{align-self:flex-start;margin-top:2vmin;width:40vmin}
+/* tela de carregamento: arte da coruja goleira, dica e barra */
+#carga{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;padding:6vmin max(6vmin,env(safe-area-inset-right)) 7vmin;box-sizing:border-box;
+  background:#020b06 url(arte/goleira.webp) 25% center/cover no-repeat;font-family:Jogo,system-ui,sans-serif;font-weight:800;text-transform:uppercase;transition:opacity .4s}
+#carga::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0000 35%,#020b06cc 70%,#020b06f2 100%)}
+#carga>*{position:relative;width:min(70vmin,46vw)}
+#carga .tit{font-size:7vmin;font-style:italic;color:#ffd21f;text-shadow:.5vmin .5vmin 0 #0b2a14;margin-bottom:2vmin}
+#carga .dica{font:600 3.6vmin/1.35 system-ui,sans-serif;text-transform:none;min-height:10vmin;margin-bottom:3vmin;opacity:.95}
+#carga .dica b{color:#ffd21f}
+#carga .barra{height:2.4vmin;background:#ffffff26;transform:skewX(-12deg);overflow:hidden}
+#carga .barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2ecc71,#ffd21f);transition:width .5s}
+#carga .info{font-size:3.4vmin;margin-top:1.6vmin;opacity:.85}
+#carga.fora{opacity:0;pointer-events:none}
 #t-times{flex-direction:column;gap:2.4vmin}
 #t-times h2{margin:0;font-size:6vmin;font-style:italic}
 #t-times .cards{display:flex;gap:4vmin;flex:1;min-height:0}
@@ -72,20 +91,20 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
 #t-pausa .bt{justify-content:flex-start;height:9.5vmin;font-size:4.8vmin}
 #forca{position:fixed;left:50%;bottom:27vmin;width:34vmin;height:2.6vmin;transform:translateX(-50%) skewX(-12deg);background:#000a;box-shadow:0 0 0 .4vmin #fff6;display:none;z-index:4}
 #forca i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2ecc71,#ffd21f 60%,#ff4444)}
-#musica{position:fixed;left:max(4vmin,env(safe-area-inset-left));bottom:4vmin;z-index:7;font:800 3.4vmin Jogo,system-ui;color:#fff;
-  background:#000b;padding:1.4vmin 3vmin;transform:skewX(-12deg);box-shadow:inset .8vmin 0 0 #ffd21f;opacity:0;transition:opacity .6s;pointer-events:none}
+#musica{position:fixed;right:max(4vmin,env(safe-area-inset-right));top:4vmin;z-index:7;font:800 3.4vmin Jogo,system-ui;color:#fff;
+  background:#000b;padding:1.4vmin 3vmin;transform:skewX(-12deg);box-shadow:inset .8vmin 0 0 #ffd21f;opacity:0;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:opacity .6s;pointer-events:none}
 #musica.on{opacity:1}
 </style></head><body>
 <canvas id="canvas" oncontextmenu="event.preventDefault()"></canvas>
 <div id="status">Carregando…</div><div id="fps"></div>
 <div id="vire">Vire o celular de lado 🔄
 (toque aqui)</div>
-<div id="carrega"></div>
+<div id="carga"><div class="tit">Carregando…</div><div class="dica"></div><div class="barra"><i></i></div><div class="info"></div></div>
 <div id="musica"></div>
 <div id="forca"><i></i></div>
 <div id="menu">
   <div class="tela" id="t-inicio">
-    <div class="lado"><img src="../webp/owl-confident.webp" alt=""><div><div class="titulo">FUTEBOL</div><div class="sub">ANGATUBA<b>ON</b> · JOGOS DA CORUJA</div></div></div>
+    <div class="logo"><div class="titulo">FUTEBOL</div><span class="sel-coruja">DA CORUJA</span><div class="sub">ANGATUBA<b>ON</b> · JOGOS DA CORUJA</div></div>
     <div class="lista">
       <div class="bt" data-l="0" data-acao="jogar"><span>JOGAR</span></div>
       <div class="bt" data-l="1" data-acao="opcoes"><span>OPÇÕES</span></div>
@@ -119,10 +138,18 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
     <div class="bt" data-l="4" data-acao="opcoesjogo"><span>MAIS OPÇÕES (SOM, TECLAS…)</span></div>
     <div class="bt" data-l="5" data-acao="voltar"><span>VOLTAR</span></div>
   </div>
+  <div class="tela" id="t-creditos">
+    <h2>CRÉDITOS</h2>
+    <p><b>Jogo:</b> AngatubaON — Jogos da Coruja, feito em Angatuba-SP.</p>
+    <p><b>Motor:</b> Gameplay Football, de Bastiaan Konings Schuiling (código aberto, Apache-2.0), adaptado para o navegador.</p>
+    <p><b>Músicas:</b> Ritmo da Coruja · <b>Narração:</b> voz gerada no ElevenLabs · <b>Arte:</b> coruja do AngatubaON.</p>
+    <p><b>Times:</b> nomes, escudos e jogadores fictícios, só inspirados no futebol brasileiro.</p>
+    <div class="bt" data-l="0" data-acao="voltar"><span>VOLTAR</span></div>
+  </div>
   <div class="tela" id="t-intervalo">
     <h2 class="fase">INTERVALO</h2>
     <div class="placar"></div>
-    <div class="botoes"><div class="bt" data-l="0" data-acao="i2"><span>PLANO DE JOGO</span></div><div class="bt" data-l="0" data-acao="i1"><span class="prox">COMEÇAR 2º TEMPO</span></div></div>
+    <div class="botoes"><div class="bt" data-l="0" data-acao="i1"><span class="prox">COMEÇAR 2º TEMPO</span></div></div>
   </div>
   <div class="tela" id="t-fim">
     <h2>FIM DE JOGO</h2>
@@ -134,11 +161,9 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
     <div class="placar"></div>
     <h2>PAUSA</h2>
     <div class="bt" data-l="0" data-acao="continuar"><span>CONTINUAR</span></div>
-    <div class="bt" data-l="1" data-acao="p1"><span>PLANO DE JOGO</span></div>
-    <div class="bt" data-l="2" data-acao="p3"><span>CÂMERA</span></div>
-    <div class="bt" data-l="3" data-acao="p6"><span>REPLAY</span></div>
-    <div class="bt" data-l="4" data-acao="p5"><span>OPÇÕES</span></div>
-    <div class="bt" data-l="5" data-acao="sair"><span>SAIR DA PARTIDA</span></div>
+    <div class="bt" data-l="1" data-acao="p3"><span>CÂMERA</span></div>
+    <div class="bt" data-l="2" data-acao="p5"><span>OPÇÕES</span></div>
+    <div class="bt" data-l="3" data-acao="sair"><span>SAIR DA PARTIDA</span></div>
   </div>
 </div>
 <div class="t" id="zona"></div>
@@ -154,15 +179,28 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
 <button class="menu p" style="right:23vmin;bottom:5vmin" data-k="Escape">VOLTAR</button>
 <script>
 const st=document.getElementById('status');
+// ===== Tela de carregamento (arte da coruja goleira + dicas) =====
+const DICAS=['<b>Passe:</b> ✕ ou S. Segure para um passe mais forte.','<b>Chute:</b> □ ou D. A barra de força mostra a potência.',
+  '<b>Enfiada:</b> △ ou W coloca a bola nas costas da zaga.','<b>Cruzamento:</b> ○ ou A. Sem a bola, ○ dá o carrinho.',
+  '<b>Correr:</b> segure CORRER, mas o jogador cansa.','<b>Trocar:</b> TROCAR passa o controle para quem está mais perto da bola.',
+  'Dá para jogar com <b>controle Bluetooth</b>: Start pausa o jogo.','No celular, o modo <b>leve</b> deixa a partida mais lisa.',
+  'Times da <b>Liga Brasileira</b>: nomes parecidos, escudos da casa.','A narração e as músicas do <b>Ritmo da Coruja</b> podem ser desligadas em Opções.'];
+const cargaEl=document.getElementById('carga');let dicaN=Math.floor(Math.random()*DICAS.length),dicaT=0;
+function carga(tit,frac,info){cargaEl.classList.remove('fora');cargaEl.querySelector('.tit').textContent=tit;
+  if(performance.now()>dicaT){dicaT=performance.now()+4500;dicaN=(dicaN+1)%DICAS.length;cargaEl.querySelector('.dica').innerHTML=DICAS[dicaN]}
+  cargaEl.querySelector('.barra i').style.width=Math.round(Math.min(1,frac)*100)+'%';cargaEl.querySelector('.info').textContent=info}
+function semCarga(){cargaEl.classList.add('fora')}
 const DICA='\nNos menus: direcional + OK';
 var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),printErr:t=>console.log(t),
   setStatus:t=>{const m=t&&t.match(/\((\d+)\/(\d+)\)/);
-    st.textContent=!t?'':(m&&m[2]>1e6?'Baixando o jogo… '+Math.round(m[1]/1048576)+' MB':'Carregando…')+DICA},
+    st.textContent=!t?'':(m&&m[2]>1e6?'Baixando o jogo… '+Math.round(m[1]/1048576)+' MB':'Carregando…')+DICA;
+    if(m&&m[2]>1e6)carga('Baixando o jogo',m[1]/m[2],Math.round(m[1]/1048576)+' de '+Math.round(m[2]/1048576)+' MB');
+    else if(t)carga('Preparando o estádio',1,'')},
   onAbort:e=>falhou(e)};
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=11';
+const VERSAO='?v=12';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -179,14 +217,12 @@ Module.onRuntimeInitialized=()=>{
   try{let c=FS.readFile('/game/football.config',{encoding:'utf8'});
     const padrao={gameplay_agilityfactor:.62,gameplay_accelerationfactor:.6,gameplay_shortpass_autodirection:.7,gameplay_shortpass_autopower:.85,
       gameplay_throughpass_autodirection:.6,gameplay_throughpass_autopower:.85,gameplay_highpass_autodirection:.5,gameplay_highpass_autopower:.7,
-      gameplay_shot_autodirection:.35,camera_zoom:.62,camera_height:.34};
+      gameplay_shot_autodirection:.35,camera_zoom:.36,camera_height:.3};
     for(const k in padrao)if(!c.includes('"'+k+'"'))c+='\n"'+k+'" "'+padrao[k]+'"';
     FS.writeFile('/game/football.config',c)}catch(e){}
   if(!leve)return;
   Module._web_escala3d(2/3); // 3D em 360 linhas; placar e menus continuam em 540
-  muda('media/shaders/ambient.frag',[['i < SSAO_kernelSize; ++i','i < 8; ++i'],['SSAO /= float(SSAO_kernelSize);','SSAO /= 8.0;'],['stdout1.r = GetEdge(texCoord);','stdout1.r = 0.0;']]);
-  muda('media/shaders/postprocess.frag',[['int SSAO_blurSize = 4;','int SSAO_blurSize = 2;']]);
-  muda('media/shaders/lighting.frag',[['i < poisson_size; i++','i < 4; i++'],['(1.0f / float(poisson_size));','0.25;']]);
+  Module._web_simples3d(1); // shaders simples: sem SSAO e sem AA, sombra com 1 amostra
 };
 function falhou(m){st.textContent='Travou: '+m+'\n(tire um print desta tela)'}
 window.onerror=m=>falhou(m);
@@ -279,8 +315,12 @@ let ant=null,parado=0;setInterval(()=>{if(!Module.calledRun||!Module._web_tempo)
   const n=[performance.now(),Module._web_quadros(),Module._web_tempo(0),Module._web_tempo(1),Module._web_tempo(2),Module._web_passos?Module._web_passos():0];
   if(ant){const s=(n[0]-ant[0])/1000,p=i=>Math.round((n[i]-ant[i])/s/10);
     document.getElementById('fps').textContent=Math.round((n[1]-ant[1])/s)+' fps · '+(leve?'leve':'normal')+'\ntela '+p(2)+' · jogo '+p(3)+' · bonecos '+p(4)+(document.body.classList.contains('jogo')?'\nlógica '+Math.round((n[5]-ant[5])/s)+'/s':'')}
-  if(ant){parado=n[1]===ant[1]?parado+1:0;const c=document.getElementById('carrega');
-    c.style.display=parado>1?'block':'none';c.textContent='Carregando a partida… '+parado+' s'}
+  if(M.carregando){const s=Math.round((n[0]-M.carregando)/1000); // do toque em JOGAR até a bola rolar
+    if(Module._web_jogando()&&n[1]-(ant?ant[1]:0)>3){M.carregando=0;semCarga()}
+    else carga(M.timesJogo.join(' × '),Math.min(.95,s/45),'Montando o estádio… '+s+' s')}
+  else if(ant){parado=n[1]===ant[1]?parado+1:0;
+    if(parado>1)carga(M.timesJogo?M.timesJogo.join(' × '):'Carregando a partida',Math.min(.95,parado/40),'Montando o estádio… '+parado+' s');
+    else if(n[1]-ant[1]>5&&Module._web_pagina)semCarga()}
   ant=n},1000);
 
 // ===== Menus em HTML =====
@@ -347,7 +387,7 @@ const limite30=()=>(localStorage.getItem('futebol-quadros')||(matchMedia('(point
 function aplicaQuadros(){if(Module._web_limite_fps)Module._web_limite_fps(limite30()?30:0)}
 function abre(tela){
   if(!M.tela){for(const k of naJogo)envia(k,0);naJogo.clear()} // solta o que estava apertado no jogo
-  M.tela=tela;M.sair=0;menuEl.style.display='block';menuEl.className=tela==='pausa'?'pausa':'';
+  M.tela=tela;M.sair=0;menuEl.style.display='block';menuEl.className=tela;
   document.body.classList.add('menu-on');
   menuEl.querySelectorAll('.tela').forEach(x=>x.classList.toggle('on',x.id==='t-'+tela));
   M.itens=[...menuEl.querySelectorAll('#t-'+tela+' [data-l]')];
@@ -362,11 +402,13 @@ function acao(a){const e=M.esc,D=dados();
   if(a==='opcoes')return abre('opcoes');
   if(a==='opcoesjogo')return Module._web_comando(2,1,0,0,0);
   if(a[0]==='i')return Module._web_comando(5,+a.slice(1),0,0,0);
-  if(a[0]==='f'){NAR.comecou=0;NAR.segundo=0;return Module._web_comando(6,+a.slice(1),0,0,0)}
-  if(a==='creditos')return Module._web_comando(2,2,0,0,0);
+  if(a[0]==='f'){NAR.comecou=0;NAR.segundo=0;if(a==='f1'&&M.timesJogo){M.carregando=performance.now();carga(M.timesJogo.join(' × '),0,'Montando o estádio…')}
+    return Module._web_comando(6,+a.slice(1),0,0,0)}
+  if(a==='creditos')return abre('creditos');
   if(a==='comecar'){if(!D||performance.now()<M.esperando)return;M.esperando=performance.now()+3000;
     const t1=M.porLiga[e.l1][e.t1],t2=M.porLiga[e.l2][e.t2];
     M.timesJogo=[t1.nome,t2.nome];NAR.comecou=0;NAR.segundo=0;narCtx();
+    M.carregando=performance.now();carga(M.timesJogo.join(' × '),0,'Montando o estádio…');
     return Module._web_comando(1,t1.id,t2.id,DIF[e.dif][1],DUR[e.dur][1])}
   if(a==='continuar')return aperta('Escape');
   if(a==='sair'){if(!M.sair){M.sair=1;menuEl.querySelector('#t-pausa [data-acao="sair"] span').textContent='TOQUE DE NOVO PARA SAIR';return}
@@ -380,13 +422,13 @@ function menuTecla(k){const it=M.itens[M.foco];if(!it)return;const l=+it.dataset
     if(it.dataset.troca)return trocaValor(it.dataset.troca,d);
     const j=M.foco+d;if(M.itens[j]&&+M.itens[j].dataset.l===l)foca(j);return}
   if(k==='Enter'){if(it.dataset.troca)trocaValor(it.dataset.troca,1);else acao(it.dataset.acao);return}
-  if(k==='Escape'){if(M.tela==='times'||M.tela==='opcoes')abre('inicio');else if(M.tela==='pausa')acao('continuar');else if(M.tela==='intervalo')acao('i1')}}
+  if(k==='Escape'){if(M.tela==='times'||M.tela==='opcoes'||M.tela==='creditos')abre('inicio');else if(M.tela==='pausa')acao('continuar');else if(M.tela==='intervalo')acao('i1')}}
 menuEl.addEventListener('click',ev=>{const it=ev.target.closest('[data-l]');if(!it||!M.tela)return;
   foca(M.itens.indexOf(it));const s=ev.target.closest('.seta');
   if(it.dataset.troca)trocaValor(it.dataset.troca,s?+s.dataset.d:1);else acao(it.dataset.acao)});
 setInterval(()=>{if(!Module.calledRun||!Module._web_pagina)return;const p=Module._web_pagina();
   if(p===PAG.INTRO&&performance.now()>(M.pulou||0)){M.pulou=performance.now()+2000;Module._web_comando(4,0,0,0,0)} // pula a abertura
-  const quer=p===PAG.MENU||p===PAG.INTRO?(M.tela==='times'||M.tela==='opcoes'?M.tela:'inicio'):
+  const quer=p===PAG.MENU||p===PAG.INTRO?(M.tela==='times'||M.tela==='opcoes'||M.tela==='creditos'?M.tela:'inicio'):
     p===PAG.PAUSA?'pausa':p===PAG.FASE?'intervalo':p===PAG.FIM?'fim':null;
   if(!quer){if(M.tela)fecha();return}
   if(quer!==M.tela)abre(quer);else if(!M.mostrouDados&&dados()){M.mostrouDados=1;mostra()}
@@ -447,7 +489,7 @@ const som=new Audio();som.volume=.45;let faixa=Math.floor(Math.random()*FAIXAS.l
 som.onended=()=>{faixa=(faixa+1)%FAIXAS.length;tocaFaixa()};
 function tocaFaixa(){const [nome,estilo]=FAIXAS[faixa];som.src='../musicas/'+encodeURIComponent(nome+'.mp3');som.play().catch(()=>{});
   const el=document.getElementById('musica');el.textContent='♪ '+nome+' · '+estilo;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),5000)}
-function musica(){const quer=somLiberado&&localStorage.getItem('futebol-musica')!=='nao'&&(M.tela==='inicio'||M.tela==='times'||M.tela==='opcoes');
+function musica(){const quer=somLiberado&&localStorage.getItem('futebol-musica')!=='nao'&&(M.tela==='inicio'||M.tela==='times'||M.tela==='opcoes'||M.tela==='creditos');
   if(quer&&som.paused){if(!som.src)tocaFaixa();else som.play().catch(()=>{})}
   if(!quer&&!som.paused)som.pause()}
 addEventListener('pointerdown',()=>{somLiberado=true;musica()});addEventListener('keydown',()=>{somLiberado=true;musica()});

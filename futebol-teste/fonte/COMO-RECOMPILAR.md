@@ -12,3 +12,4 @@ mesmas opcoes (ver libs.sh); misturar com -fexceptions quebra o link e deixa a p
 
 Arte (pasta arte/): placas.py gera as placas de publicidade; liga.py cria a Liga Brasileira (escudos, uniformes e elencos) no banco.
 Narração: alinhar.py separa a gravação do ElevenLabs (narracao-futebol.mp3) nas 43 falas de narracao/, escolhendo as pausas pelo tamanho de cada texto. Música dos menus: faixas do Ritmo da Coruja em /musicas/.
+Celular (modo leve): a página chama _web_simples3d(1) — shaders sem SSAO/AA, sombra com 1 amostra e mapa de sombra 1024. Artes do menu/carregamento em futebol-teste/arte/ (Gemini).

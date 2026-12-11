@@ -10605,7 +10605,7 @@ z4geciR!*$rZY&Q|_Ye;^mIvsQ^~pM9BON^>dp#plJwsCieJ!$yDVfX?>-7A8f`Fjo
 sKAtB*pR8x7L)OzF>)Dg_P4x{;DJFjloJ(HYue=qzt!!vzmW<ec0dUKyx&QzG
 
 diff --git a/data/media/shaders/ambient.frag b/data/media/shaders/ambient.frag
-index 526e1a9..df5bfa8 100755
+index 526e1a9..e5ef9ac 100755
 --- a/data/media/shaders/ambient.frag
 +++ b/data/media/shaders/ambient.frag
 @@ -1,6 +1,10 @@
@@ -10621,9 +10621,11 @@ index 526e1a9..df5bfa8 100755
  
  // http://www.gamedev.net/community/forums/topic.asp?topic_id=463075&PageSize=25&WhichPage=4
  // by ArKano22
-@@ -26,8 +30,8 @@ const int SSAO_kernelSize = 32; // don't make larger than this: 32 is hardcoded
+@@ -25,9 +29,10 @@ uniform vec2 cameraClip;
+ const int SSAO_kernelSize = 32; // don't make larger than this: 32 is hardcoded in source, so no more sample positions exist
  //uniform int SSAO_kernelSize; // won't work until glsl 4.3 or so.
  uniform vec3 SSAO_kernel[SSAO_kernelSize];
++uniform float simples; // web: 1 = celular leve (sem SSAO e sem AA)
  
 -out vec4 stdout0;
 -out vec4 stdout1;
@@ -10632,7 +10634,7 @@ index 526e1a9..df5bfa8 100755
  
  // For all settings: 1.0 = 100% 0.5=50% 1.5 = 150% etc
  vec3 ContrastSaturationBrightness(vec3 color, float brt, float con, float sat) {
-@@ -103,7 +107,7 @@ float GetEdge(vec2 pos) {
+@@ -103,7 +108,7 @@ float GetEdge(vec2 pos) {
  }
  
  vec3 GetWorldPosition(vec2 texCoord, float depth) {
@@ -10641,7 +10643,7 @@ index 526e1a9..df5bfa8 100755
    vec4 worldPosition = inverseProjectionViewMatrix * projectedPos;
    worldPosition.xyz /= worldPosition.w;
    return worldPosition.xyz;
-@@ -126,7 +130,7 @@ void main(void) {
+@@ -126,7 +131,7 @@ void main(void) {
    float brightness = 0.15f;//0.25f;
  
    // blueish tint + brightness
@@ -10650,8 +10652,13 @@ index 526e1a9..df5bfa8 100755
    base = baseDesaturated * 0.7 + base * 0.3;
    base *= vec3(0.9f, 1.0f, 1.2f) * brightness;
  
-@@ -151,13 +155,13 @@ void main(void) {
-   for (int i = 0; i < SSAO_kernelSize; ++i) {
+@@ -148,16 +153,17 @@ void main(void) {
+   vec3 bitangent = cross(viewNormal, tangent);
+   mat3 tbn = mat3(tangent, bitangent, viewNormal);
+ 
+-  for (int i = 0; i < SSAO_kernelSize; ++i) {
++  int amostras = simples > 0.5 ? 0 : SSAO_kernelSize; // web: modo leve sem SSAO
++  for (int i = 0; i < amostras; ++i) {
  
      // get sample position in viewspace coords
 -    vec3 sample = tbn * SSAO_kernel[i];
@@ -10668,7 +10675,7 @@ index 526e1a9..df5bfa8 100755
      offset.xy /= offset.w;
      offset.xy = offset.xy * 0.5f + 0.5f;
  
-@@ -169,11 +173,11 @@ void main(void) {
+@@ -169,11 +175,11 @@ void main(void) {
      //float rangeCheckFalloff = abs(-viewPosition.z - sampleDepth) < SSAO_radius ? 1.0f : 0.0f;
      float rangeCheckFalloff = clamp((SSAO_radius - abs(-viewPosition.z - sampleDepth) * 0.5f) / SSAO_radius, 0.0f, 1.0f); // gradual falloff version. * 0.4f == don't fall off all too gracefully; pow would be better (but slower!)
      // if actual fragment's depth is behind sample position, do not count
@@ -10682,6 +10689,15 @@ index 526e1a9..df5bfa8 100755
    SSAO = 1.0f - SSAO;
    //SSAO = SSAO * 2.0f - 1.0f; // exaggerate effect
    SSAO = SSAO * 1.5f - 0.5f; // exaggerate effect
+@@ -191,6 +197,7 @@ void main(void) {
+ 
+   //stdout0 = vec4(vec3(depth / 2.0f), 1.0);
+   stdout0 = vec4(fragColor * SSAO, 1.0);
+-  stdout1.r = GetEdge(texCoord); // AA
++  stdout1.r = 0.0;
++  if (simples < 0.5) stdout1.r = GetEdge(texCoord); // AA
+   stdout1.g = SSAO;
+ }
 diff --git a/data/media/shaders/ambient.vert b/data/media/shaders/ambient.vert
 index 08e970f..25649da 100755
 --- a/data/media/shaders/ambient.vert
@@ -10700,7 +10716,7 @@ index 08e970f..25649da 100755
  // for the fullscreen quad
  uniform mat4 orthoViewMatrix;
 diff --git a/data/media/shaders/lighting.frag b/data/media/shaders/lighting.frag
-index 03fb967..c6f45c2 100755
+index 03fb967..eaa4da4 100755
 --- a/data/media/shaders/lighting.frag
 +++ b/data/media/shaders/lighting.frag
 @@ -1,6 +1,10 @@
@@ -10716,7 +10732,14 @@ index 03fb967..c6f45c2 100755
  
  uniform sampler2D map_albedo; // 0
  uniform sampler2D map_normal; // 1
-@@ -27,11 +31,11 @@ uniform vec3 lightPosition;
+@@ -21,17 +25,18 @@ uniform float contextY;
+ //uniform vec2 cameraClip;
+ 
+ uniform bool has_shadow;
++uniform float simples; // web: 1 = celular leve
+ 
+ uniform vec3 cameraPosition;
+ uniform vec3 lightPosition;
  uniform vec3 lightColor;
  uniform float lightRadius;
  
@@ -10731,8 +10754,13 @@ index 03fb967..c6f45c2 100755
    vec4 worldPosition = inverseProjectionViewMatrix * projectedPos;
    worldPosition.xyz /= worldPosition.w;
    return worldPosition.xyz;
-@@ -123,7 +127,7 @@ void main(void) {
+@@ -121,9 +126,12 @@ void main(void) {
+ 
+     float offset = -0.0002f;
      vec4 projectedFrag = lightViewProjectionMatrix * vec4(worldPosition, 1.0f);
++    if (simples > 0.5) { // web: modo leve, 1 amostra só
++      shaded -= 1.0f - textureProj(map_shadow, projectedFrag + vec4(0, 0, offset, 0));
++    } else
      for (int i = 0; i < poisson_size; i++) {
        float lightOccluderDist = textureProj(map_shadow, projectedFrag + (vec4(poisson[i], 0, 0) / 1500.0f) + vec4(0, 0, offset, 0));
 -      shaded -= (1.0f - lightOccluderDist) * (1.0f / poisson_size);//0.25f;
@@ -10808,7 +10836,7 @@ index 71116ac..32c34ed 100644
  in vec4 vertex;
  
 diff --git a/data/media/shaders/postprocess.frag b/data/media/shaders/postprocess.frag
-index bc26b7c..a11691a 100755
+index bc26b7c..8f1b3f0 100755
 --- a/data/media/shaders/postprocess.frag
 +++ b/data/media/shaders/postprocess.frag
 @@ -1,6 +1,10 @@
@@ -10824,18 +10852,23 @@ index bc26b7c..a11691a 100755
  
  uniform sampler2D map_accumulation; // 0
  uniform sampler2D map_modifier;     // 1
-@@ -15,7 +19,7 @@ uniform vec2 cameraClip;
+@@ -14,8 +18,9 @@ uniform float contextY;
+ uniform vec2 cameraClip;
  
  uniform float fogScale;
++uniform float simples; // web: 1 = celular leve
  
 -out vec4 stdout;
 +layout(location = 0) out vec4 fragOut;
  
  // http://mouaif.wordpress.com/2009/01/05/photoshop-math-with-glsl-shaders/
  
-@@ -67,10 +71,10 @@ void main(void) {
+@@ -65,12 +70,12 @@ void main(void) {
+   vec4 modifier = texture(map_modifier, texCoord);
+ 
    // edge blur
-   if (modifier.r > 0.0) {
+-  if (modifier.r > 0.0) {
++  if (simples < 0.5 && modifier.r > 0.0) {
      vec3 smoothPixel = vec3(0);
 -    smoothPixel += texture(map_accumulation, texCoord + vec2(0, 1 / contextHeight)).xyz;
 -    smoothPixel += texture(map_accumulation, texCoord + vec2(1 / contextWidth, 0)).xyz;
@@ -10848,7 +10881,16 @@ index bc26b7c..a11691a 100755
      smoothPixel *= 0.25;
      base = base * (1.0 - modifier.r) + smoothPixel * modifier.r;
      //base = base * (1.0 - modifier.r) + vec3(0, 0, 0) * modifier.r * 0.5 + smoothPixel * modifier.r * 0.5; // cartooney effect
-@@ -130,8 +134,9 @@ void main(void) {
+@@ -80,7 +85,7 @@ void main(void) {
+ 
+   // SSAO blur
+ 
+-  int SSAO_blurSize = 4;
++  int SSAO_blurSize = simples > 0.5 ? 1 : 4; // web: modo leve lê 1 amostra
+ 
+   float SSAO = 0.0f; // texture(map_modifier, texCoord).g;
+ 
+@@ -130,8 +135,9 @@ void main(void) {
    fragColor = ContrastSaturationBrightness(fragColor, brightness, 1.0f, saturation);
    fragColor = AlternateContrast(fragColor, contrastBias);
    fragColor = clamp(fragColor, 0.0, 1.0);
@@ -24403,6 +24445,30 @@ index 78caeee..688451a 100644
      Renderer3D *renderer3D = caller->GetGraphicsScene()->GetGraphicsSystem()->GetRenderer3D();
  
      caller->vertexBuffer->resourceMutex.lock();
+diff --git a/src/systems/graphics/objects/graphics_light.cpp b/src/systems/graphics/objects/graphics_light.cpp
+index b839080..10217f9 100644
+--- a/src/systems/graphics/objects/graphics_light.cpp
++++ b/src/systems/graphics/objects/graphics_light.cpp
+@@ -12,6 +12,8 @@
+ 
+ #include "graphics_geometry.hpp"
+ 
++extern float web_simples; // opengl_renderer3d.cpp
++
+ namespace blunted {
+ 
+   GraphicsLight::GraphicsLight(GraphicsScene *graphicsScene) : GraphicsObject(graphicsScene) {
+@@ -164,7 +166,9 @@ namespace blunted {
+         Renderer3D *renderer3D = caller->GetGraphicsScene()->GetGraphicsSystem()->GetRenderer3D();
+         map.texture->GetResource()->SetRenderer3D(renderer3D);
+         //map.texture->GetResource()->CreateTexture(e_InternalPixelFormat_DepthComponent32, e_PixelFormat_DepthComponent, 1024, 1024, false, false, false, true, true);
+-        map.texture->GetResource()->CreateTexture(e_InternalPixelFormat_DepthComponent16, e_PixelFormat_DepthComponent, 2048, 2048, false, false, false, true, true);
++        // web: no celular (shaders simples) o mapa de sombra cai para 1024, 4x menos pixels
++        int lado = web_simples > 0.5f ? 1024 : 2048;
++        map.texture->GetResource()->CreateTexture(e_InternalPixelFormat_DepthComponent16, e_PixelFormat_DepthComponent, lado, lado, false, false, false, true, true);
+         //map.texture->GetResource()->CreateTexture(e_InternalPixelFormat_DepthComponent16, e_PixelFormat_DepthComponent, 4096, 4096, false, false, false, true, true); // filter on to get hardware shadowmap AA in shader: http://stackoverflow.com/questions/22419682/glsl-sampler2dshadow-and-shadow2d-clarification
+         //map.texture->GetResource()->CreateTexture(e_InternalPixelFormat_DepthComponent32, e_PixelFormat_DepthComponent, 4096, 4096, false, false, false, true, true);
+         //map.texture->GetResource()->CreateTexture(e_InternalPixelFormat_DepthComponent16, e_PixelFormat_DepthComponent, 8192, 8192, false, false, false, true, true);
 diff --git a/src/systems/graphics/rendering/interface_renderer3d.hpp b/src/systems/graphics/rendering/interface_renderer3d.hpp
 index 0597cc9..f4acb70 100644
 --- a/src/systems/graphics/rendering/interface_renderer3d.hpp
@@ -24416,7 +24482,7 @@ index 0597cc9..f4acb70 100644
      int gBufferID;
      int gBuffer_DepthTexID;
 diff --git a/src/systems/graphics/rendering/opengl_renderer3d.cpp b/src/systems/graphics/rendering/opengl_renderer3d.cpp
-index d6d2a44..2583829 100644
+index d6d2a44..684048e 100644
 --- a/src/systems/graphics/rendering/opengl_renderer3d.cpp
 +++ b/src/systems/graphics/rendering/opengl_renderer3d.cpp
 @@ -17,6 +17,10 @@
@@ -24430,7 +24496,7 @@ index d6d2a44..2583829 100644
  #ifdef __APPLE__
  #define GL_SILENCE_DEPRECATION
  #include <OpenGL/gl3.h>
-@@ -47,7 +51,25 @@
+@@ -47,7 +51,28 @@
  #include "../resources/texture.hpp"
  
  
@@ -24446,6 +24512,9 @@ index d6d2a44..2583829 100644
 +static float web_escala = 1.0f;
 +#ifdef __EMSCRIPTEN__
 +extern "C" EMSCRIPTEN_KEEPALIVE void web_escala3d(float e) { web_escala = e; }
++// web: 1 = shaders simples (sem SSAO/AA, sombra com 1 amostra) para celular
++float web_simples = 0.0f;
++extern "C" EMSCRIPTEN_KEEPALIVE void web_simples3d(float s) { web_simples = s; }
 +#endif
 +
  namespace blunted {
@@ -24456,7 +24525,7 @@ index d6d2a44..2583829 100644
  
  struct GLfunctions {
  #define SDL_PROC(ret,func,params) ret (APIENTRYP func) params;
-@@ -73,6 +95,10 @@ struct GLfunctions {
+@@ -73,6 +98,10 @@ struct GLfunctions {
  
    void OpenGLRenderer3D::SwapBuffers() {
      SDL_GL_SwapWindow(window);
@@ -24467,7 +24536,7 @@ index d6d2a44..2583829 100644
    }
  
    void OpenGLRenderer3D::SetMatrix(const std::string &shaderUniformName, const Matrix4 &matrix) {
-@@ -385,6 +411,14 @@ struct GLfunctions {
+@@ -385,6 +414,14 @@ struct GLfunctions {
  
  //#endif
  
@@ -24482,7 +24551,7 @@ index d6d2a44..2583829 100644
      window = SDL_CreateWindow("Gameplay Football", SDL_WINDOWPOS_UNDEFINED,
                                  SDL_WINDOWPOS_UNDEFINED, width, height,
                                  SDL_WINDOW_OPENGL /* | SDL_RESIZABLE*/ |
-@@ -416,6 +450,13 @@ struct GLfunctions {
+@@ -416,6 +453,13 @@ struct GLfunctions {
      //    *reinterpret_cast<void**>(&(mapping.func)) =
      //    SDL_GL_GetProcAddress(#func); *reinterpret_cast<void**>(&(mapping.func))
      //    = (void*) func;
@@ -24496,7 +24565,7 @@ index d6d2a44..2583829 100644
  #define SDL_PROC(ret,func,params)                                        \
    do {                                                                     \
      *reinterpret_cast<void **>(&(mapping.func)) =                          \
-@@ -432,6 +473,7 @@ struct GLfunctions {
+@@ -432,6 +476,7 @@ struct GLfunctions {
        return false;                                                         \
      }                                                                      \
    } while (0);
@@ -24504,7 +24573,7 @@ index d6d2a44..2583829 100644
  #include "sdl_glfuncs.h"
  #undef SDL_PROC
  
-@@ -521,7 +563,9 @@ struct GLfunctions {
+@@ -521,7 +566,9 @@ struct GLfunctions {
      //mapping.glEnable(GL_COLOR_MATERIAL);
      //mapping.glColorMaterial(GL_FRONT, GL_AMBIENT_AND_DIFFUSE);
  
@@ -24514,7 +24583,7 @@ index d6d2a44..2583829 100644
      mapping.glCullFace(GL_BACK);
  
  
-@@ -549,7 +593,9 @@ struct GLfunctions {
+@@ -549,7 +596,9 @@ struct GLfunctions {
      mapping.glClearDepth(1.0);
      mapping.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
  
@@ -24524,7 +24593,7 @@ index d6d2a44..2583829 100644
  
  #ifdef __APPLE__
      // On macOS the window + GL context must be created on the process main
-@@ -600,8 +646,10 @@ struct GLfunctions {
+@@ -600,8 +649,10 @@ struct GLfunctions {
  
      // init FBO
  
@@ -24537,7 +24606,7 @@ index d6d2a44..2583829 100644
  
      view.gBufferID = CreateFrameBuffer();
      BindFrameBuffer(view.gBufferID);
-@@ -643,8 +691,8 @@ struct GLfunctions {
+@@ -643,8 +694,8 @@ struct GLfunctions {
  
      // accumulation buffer
  
@@ -24548,7 +24617,7 @@ index d6d2a44..2583829 100644
  
      view.accumBufferID = CreateFrameBuffer();
      BindFrameBuffer(view.accumBufferID);
-@@ -1037,9 +1085,13 @@ struct GLfunctions {
+@@ -1037,9 +1088,13 @@ struct GLfunctions {
  
          mapping.glBufferData(GL_ARRAY_BUFFER, verticesDataSize * sizeof(float), NULL, GL_DYNAMIC_DRAW);
          //glInvalidateBufferData(vertexBufferID.bufferID);
@@ -24562,7 +24631,7 @@ index d6d2a44..2583829 100644
  
    //      glBufferData(GL_ARRAY_BUFFER, verticesDataSize * sizeof(float), vertices, GL_DYNAMIC_DRAW);
  
-@@ -1535,6 +1587,20 @@ struct GLfunctions {
+@@ -1535,6 +1590,20 @@ struct GLfunctions {
      return format;
    }
  
@@ -24583,7 +24652,7 @@ index d6d2a44..2583829 100644
    int OpenGLRenderer3D::CreateTexture(e_InternalPixelFormat internalPixelFormat, e_PixelFormat pixelFormat, int width, int height, bool alpha, bool repeat, bool mipmaps, bool filter, bool multisample, bool compareDepth) {
  
  /*
-@@ -1584,7 +1650,17 @@ struct GLfunctions {
+@@ -1584,7 +1653,17 @@ struct GLfunctions {
      }
  
      if (!multisample) {
@@ -24601,7 +24670,7 @@ index d6d2a44..2583829 100644
      } else {
        // todo: needs opengl 3.2 libs!
        //glTexImage2DMultiSample(GL_TEXTURE_2D_MULTISAMPLE_ARRAY, 5, GetGLInternalPixelFormat(internalPixelFormat), width, height, GL_TRUE);
-@@ -1608,9 +1684,17 @@ struct GLfunctions {
+@@ -1608,9 +1687,17 @@ struct GLfunctions {
      int width = source->w;
      int height = source->h;
  
@@ -24619,7 +24688,7 @@ index d6d2a44..2583829 100644
  
      if (mipmaps) {
        mapping.glGenerateMipmap(GL_TEXTURE_2D);
-@@ -1665,10 +1749,16 @@ struct GLfunctions {
+@@ -1665,10 +1752,16 @@ struct GLfunctions {
      int w = source->w;
      int h = source->h;
  
@@ -24636,7 +24705,7 @@ index d6d2a44..2583829 100644
  
    if (mipmaps) {
      mapping.glGenerateMipmap(GL_TEXTURE_2D);
-@@ -1736,7 +1826,7 @@ struct GLfunctions {
+@@ -1736,7 +1829,7 @@ struct GLfunctions {
  
        case e_TargetAttachment_None:    target = GL_NONE; break;
        case e_TargetAttachment_Front:   target = GL_FRONT_LEFT; break;
@@ -24645,7 +24714,21 @@ index d6d2a44..2583829 100644
        case e_TargetAttachment_Depth:   target = GL_DEPTH_ATTACHMENT; break;
        case e_TargetAttachment_Stencil: target = GL_STENCIL_ATTACHMENT; break;
        case e_TargetAttachment_Color0:  target = GL_COLOR_ATTACHMENT0; break;
-@@ -2329,6 +2419,60 @@ struct GLfunctions {
+@@ -2122,11 +2215,13 @@ struct GLfunctions {
+   }
+ 
+   void OpenGLRenderer3D::SetFramebufferGammaCorrection(bool onOff) {
++#ifndef __EMSCRIPTEN__ // WebGL não tem GL_FRAMEBUFFER_SRGB: gerava 2 erros por quadro
+     if (onOff) {
+       mapping.glEnable(GL_FRAMEBUFFER_SRGB);
+     } else {
+       mapping.glDisable(GL_FRAMEBUFFER_SRGB);
+     }
++#endif
+   }
+ 
+   void OpenGLRenderer3D::UseShader(const std::string &name) {
+@@ -2329,6 +2424,60 @@ struct GLfunctions {
      }
    }
  
@@ -24723,10 +24806,19 @@ index d2235f0..043a524 100644
        void operator()();
  
 diff --git a/src/systems/graphics/rendering/r3d_messages.cpp b/src/systems/graphics/rendering/r3d_messages.cpp
-index 8485e5f..88b99a5 100644
+index 8485e5f..05317c1 100644
 --- a/src/systems/graphics/rendering/r3d_messages.cpp
 +++ b/src/systems/graphics/rendering/r3d_messages.cpp
-@@ -116,7 +116,7 @@ namespace blunted {
+@@ -6,6 +6,8 @@
+ 
+ #include "../resources/texture.hpp"
+ 
++extern float web_simples; // opengl_renderer3d.cpp: shaders simples no celular
++
+ namespace blunted {
+ 
+   bool R3DM_SortVertexBufferQueueEntries(const VertexBufferQueueEntry &vb1, const VertexBufferQueueEntry &vb2) {
+@@ -116,7 +118,7 @@ namespace blunted {
      renderer->BindFrameBuffer(view.gBufferID);
  
      // framebuffer starts at lower left 0,0
@@ -24735,28 +24827,38 @@ index 8485e5f..88b99a5 100644
  
      renderer->SetMatrix("projectionMatrix", projectionMatrix);
      renderer->SetMatrix("viewMatrix", viewMatrix);
-@@ -173,8 +173,8 @@ namespace blunted {
+@@ -173,8 +175,9 @@ namespace blunted {
      // ambient
      renderer->UseShader("ambient");
  
 -    renderer->SetUniformFloat("ambient", "contextWidth", (float)view.width);
 -    renderer->SetUniformFloat("ambient", "contextHeight", (float)view.height);
++    renderer->SetUniformFloat("ambient", "simples", web_simples);
 +    renderer->SetUniformFloat("ambient", "contextWidth", (float)view.bufWidth);
 +    renderer->SetUniformFloat("ambient", "contextHeight", (float)view.bufHeight);
      renderer->SetUniformFloat("ambient", "contextX", (float)0);
      renderer->SetUniformFloat("ambient", "contextY", (float)0);
      renderer->SetUniformFloat2("ambient", "cameraClip", depthParamNear, depthParamFar);
-@@ -196,8 +196,8 @@ namespace blunted {
+@@ -196,8 +199,9 @@ namespace blunted {
      renderer->SetBlendingMode(e_BlendingMode_On);
      renderer->SetBlendingFunction(e_BlendingFunction_One, e_BlendingFunction_One);
  
 -    renderer->SetUniformFloat("lighting", "contextWidth", (float)view.width);
 -    renderer->SetUniformFloat("lighting", "contextHeight", (float)view.height);
++    renderer->SetUniformFloat("lighting", "simples", web_simples);
 +    renderer->SetUniformFloat("lighting", "contextWidth", (float)view.bufWidth);
 +    renderer->SetUniformFloat("lighting", "contextHeight", (float)view.bufHeight);
      renderer->SetUniformFloat("lighting", "contextX", (float)0);
      renderer->SetUniformFloat("lighting", "contextY", (float)0);
      renderer->SetUniformMatrix4("lighting", "inverseProjectionViewMatrix", inverseProjectionViewMatrix);
+@@ -238,6 +242,7 @@ namespace blunted {
+ 
+     //renderer->SetUniformFloat("postprocess", "brightness", (float)renderer->HDRGetOverallBrightness());
+ 
++    renderer->SetUniformFloat("postprocess", "simples", web_simples);
+     renderer->SetUniformFloat("postprocess", "contextWidth", (float)view.width);
+     renderer->SetUniformFloat("postprocess", "contextHeight", (float)view.height);
+     renderer->SetUniformFloat("postprocess", "contextX", (float)view.x);
 diff --git a/src/utils/gui2/widgets/iconselector.cpp b/src/utils/gui2/widgets/iconselector.cpp
 index 453b69e..4cd499e 100644
 --- a/src/utils/gui2/widgets/iconselector.cpp

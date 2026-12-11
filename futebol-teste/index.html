@@ -52,7 +52,22 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
 #t-times .baixo{display:flex;gap:3vmin;align-items:flex-end}
 #t-times .baixo .sel{width:46vmin;height:9vmin;font-size:4.4vmin}
 #t-times .baixo .bt{height:11vmin}
-#t-pausa{flex-direction:column;justify-content:center;gap:2.2vmin;width:56vmin}
+#t-pausa{flex-direction:column;justify-content:center;gap:2.2vmin;width:60vmin}
+.placar{display:flex;align-items:center;justify-content:center;gap:3vmin;font-size:5vmin}
+.placar .eq{display:flex;align-items:center;gap:2vmin;flex:1;min-width:0}.placar .eq:first-child{justify-content:flex-end}
+.placar .eq span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.placar img{height:12vmin}
+.placar .gols{font-size:11vmin;font-style:italic;color:#ffd21f;padding:0 3vmin;background:#0008;transform:skewX(-12deg);white-space:nowrap}
+#t-pausa .placar{font-size:3.6vmin;justify-content:flex-start;margin-bottom:1vmin}#t-pausa .placar img{height:7vmin}#t-pausa .placar .gols{font-size:6vmin}
+#t-pausa .placar .eq{flex:none}
+#t-intervalo,#t-fim{flex-direction:column;align-items:center;justify-content:center;gap:3.5vmin}
+#t-intervalo h2,#t-fim h2,#t-opcoes h2{margin:0;font-size:9vmin;font-style:italic;color:#ffd21f;text-shadow:.5vmin .5vmin 0 #0b2a14}
+#t-intervalo .placar,#t-fim .placar{width:100%}
+.stats{display:grid;grid-template-columns:12vmin 1fr 12vmin;gap:1.2vmin 3vmin;width:70vmin;font-size:4vmin;align-items:center;text-align:center}
+.stats .barra{height:2vmin;background:#fff3;position:relative}.stats .barra i{position:absolute;left:0;top:0;bottom:0;background:#ffd21f}
+.botoes{display:flex;gap:3vmin}
+#t-opcoes{flex-direction:column;justify-content:center;align-items:center;gap:2.6vmin}
+#t-opcoes .sel,#t-opcoes .bt{width:72vmin}
 #t-pausa h2{margin:0 0 1vmin;font-size:11vmin;font-style:italic;color:#ffd21f;text-shadow:.5vmin .5vmin 0 #0b2a14}
 #t-pausa .bt{justify-content:flex-start;height:9.5vmin;font-size:4.8vmin}
 </style></head><body>
@@ -66,9 +81,8 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
     <div class="lado"><img src="../webp/owl-confident.webp" alt=""><div><div class="titulo">FUTEBOL</div><div class="sub">ANGATUBA<b>ON</b> · JOGOS DA CORUJA</div></div></div>
     <div class="lista">
       <div class="bt" data-l="0" data-acao="jogar"><span>JOGAR</span></div>
-      <div class="sel" data-l="1" data-troca="graficos"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
-      <div class="bt" data-l="2" data-acao="opcoes"><span>OPÇÕES</span></div>
-      <div class="bt" data-l="3" data-acao="creditos"><span>CRÉDITOS</span></div>
+      <div class="bt" data-l="1" data-acao="opcoes"><span>OPÇÕES</span></div>
+      <div class="bt" data-l="2" data-acao="creditos"><span>CRÉDITOS</span></div>
     </div>
   </div>
   <div class="tela" id="t-times">
@@ -89,7 +103,26 @@ button.p{width:14vmin;height:9vmin;border-radius:3vmin}
       <div class="bt" data-l="6" data-acao="comecar"><span>JOGAR ▶</span></div>
     </div>
   </div>
+  <div class="tela" id="t-opcoes">
+    <h2>OPÇÕES</h2>
+    <div class="sel" data-l="0" data-troca="graficos"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
+    <div class="sel" data-l="1" data-troca="quadros"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
+    <div class="bt" data-l="2" data-acao="opcoesjogo"><span>MAIS OPÇÕES (SOM, TECLAS…)</span></div>
+    <div class="bt" data-l="3" data-acao="voltar"><span>VOLTAR</span></div>
+  </div>
+  <div class="tela" id="t-intervalo">
+    <h2 class="fase">INTERVALO</h2>
+    <div class="placar"></div>
+    <div class="botoes"><div class="bt" data-l="0" data-acao="i2"><span>PLANO DE JOGO</span></div><div class="bt" data-l="0" data-acao="i1"><span class="prox">COMEÇAR 2º TEMPO</span></div></div>
+  </div>
+  <div class="tela" id="t-fim">
+    <h2>FIM DE JOGO</h2>
+    <div class="placar"></div>
+    <div class="stats"></div>
+    <div class="botoes"><div class="bt" data-l="0" data-acao="f2"><span>MENU</span></div><div class="bt" data-l="0" data-acao="f1"><span>JOGAR DE NOVO</span></div></div>
+  </div>
   <div class="tela" id="t-pausa">
+    <div class="placar"></div>
     <h2>PAUSA</h2>
     <div class="bt" data-l="0" data-acao="continuar"><span>CONTINUAR</span></div>
     <div class="bt" data-l="1" data-acao="p1"><span>PLANO DE JOGO</span></div>
@@ -120,7 +153,7 @@ var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),pri
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=7';
+const VERSAO='?v=8';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -128,6 +161,7 @@ Module.onRuntimeInitialized=()=>{
     for(const [a,b] of trocas){if(!t.includes(a))console.log('leve: não achei em '+arq+': '+a);t=t.replace(a,b)}
     FS.writeFile('/game/'+arq,t)};
   // Celular é mais largo que 16:9: desenha na proporção da tela para não sobrar barra preta.
+  aplicaQuadros();
   try{const f=new FontFace('Jogo',FS.readFile('/game/media/fonts/alegreya/AlegreyaSansSC-ExtraBold.ttf'));f.load().then(x=>document.fonts.add(x))}catch(e){}
   const prop=Math.min(2.25,Math.max(16/9,Math.max(screen.width,screen.height)/Math.min(screen.width,screen.height)));
   muda('football.config',[['"context_x" "960"','"context_x" "'+Math.round(540*prop/8)*8+'"']]);
@@ -227,9 +261,9 @@ let ant=null,parado=0;setInterval(()=>{if(!Module.calledRun||!Module._web_tempo)
 
 // ===== Menus em HTML =====
 // O jogo diz qual página de menu está aberta (_web_pagina) e a página pede ações por _web_comando.
-const PAG={MENU:0,INTRO:2,PAUSA:12};
+const PAG={MENU:0,INTRO:2,FASE:10,FIM:11,PAUSA:12};
 const DIF=[['FÁCIL',.3],['NORMAL',.6],['DIFÍCIL',.9]],DUR=[['5 MIN',0],['10 MIN',.25],['15 MIN',.5],['25 MIN',1]];
-const M={tela:null,itens:[],foco:0,dados:null,logos:{},esperando:0,sair:0,
+const M={tique:0,tela:null,itens:[],foco:0,dados:null,logos:{},esperando:0,sair:0,
   esc:Object.assign({l1:0,t1:0,l2:0,t2:1,dif:1,dur:1},JSON.parse(localStorage.getItem('futebol-escolha')||'{}'))};
 const menuEl=document.getElementById('menu');
 function texto(p){const h=Module.HEAPU8;let e=p;while(h[e])e++;return new TextDecoder().decode(h.slice(p,e))}
@@ -244,6 +278,7 @@ function logo(arq){if(!arq)return '';
 const ciclo=(v,n,d)=>(v+d+n)%n;
 function trocaValor(qual,d){const e=M.esc,D=dados();
   if(qual==='graficos'){localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload();return}
+  if(qual==='quadros'){localStorage.setItem('futebol-quadros',limite30()?'livre':'30');aplicaQuadros()}
   if(qual==='dif')e.dif=ciclo(e.dif,DIF.length,d);
   if(qual==='dur')e.dur=ciclo(e.dur,DUR.length,d);
   if(D){const n=D.ligas.length;
@@ -254,6 +289,8 @@ function trocaValor(qual,d){const e=M.esc,D=dados();
   localStorage.setItem('futebol-escolha',JSON.stringify(e));mostra()}
 function mostra(){const e=M.esc,D=dados(),q=s=>menuEl.querySelector('[data-troca="'+s+'"] .meio');
   q('graficos').textContent='GRÁFICO '+(leve?'LEVE':'NORMAL');
+  q('quadros').textContent=limite30()?'30 FPS FIXO (MAIS LISO)':'FPS LIVRE (ATÉ 60)';
+  info();
   q('dif').textContent=DIF[e.dif][0];q('dur').textContent=DUR[e.dur][0];
   if(!D){['liga1','liga2','time1','time2'].forEach(s=>q(s).textContent='carregando…');return}
   for(const i of [1,2]){
@@ -263,6 +300,21 @@ function mostra(){const e=M.esc,D=dados(),q=s=>menuEl.querySelector('[data-troca
     q('liga'+i).textContent=L.nome;
     q('time'+i).innerHTML='';const img=new Image();img.src=logo(T.logo);const n=document.createElement('div');n.textContent=T.nome;
     if(img.src)q('time'+i).append(img);q('time'+i).append(n)}}
+// Placar e estatísticas que o jogo manda (pausa, intervalo, fim de jogo).
+function info(){const p=Module._web_info&&Module._web_info();if(!p)return;let d;try{d=JSON.parse(texto(p))}catch(e){return}
+  const eq=x=>'<div class="eq">'+(x.logo&&logo(x.logo)?'<img src="'+logo(x.logo)+'">':'')+'<span></span></div>';
+  menuEl.querySelectorAll('.placar').forEach(el=>{
+    el.innerHTML=eq(d.t1)+'<div class="gols">'+d.t1.gols+' - '+d.t2.gols+'</div>'+eq(d.t2);
+    const s=el.querySelectorAll('.eq span');s[0].textContent=d.t1.nome;s[1].textContent=d.t2.nome;
+    el.lastElementChild.append(el.lastElementChild.querySelector('img')||'')}); // escudo do 2º time depois do nome
+  const st=menuEl.querySelector('#t-fim .stats');
+  st.innerHTML=[['POSSE',d.t1.posse+'%',d.t2.posse+'%',d.t1.posse/100],['FINALIZAÇÕES',d.t1.chutes,d.t2.chutes,(d.t1.chutes+d.t2.chutes)?d.t1.chutes/(d.t1.chutes+d.t2.chutes):.5]]
+    .map(([n,a,b,f])=>'<div>'+a+'</div><div>'+n+'<div class="barra"><i style="width:'+Math.round(f*100)+'%"></i></div></div><div>'+b+'</div>').join('');
+  // o jogo já avançou a fase quando mostra o intervalo: d.fase é a próxima
+  const fases={2:['INTERVALO','COMEÇAR 2º TEMPO'],3:['FIM DO TEMPO NORMAL','COMEÇAR PRORROGAÇÃO'],4:['FIM DO 1º TEMPO DA PRORROGAÇÃO','COMEÇAR 2º TEMPO'],5:['FIM DA PRORROGAÇÃO','COMEÇAR PÊNALTIS']};
+  const f=fases[d.fase]||fases[2];menuEl.querySelector('#t-intervalo .fase').textContent=f[0];menuEl.querySelector('#t-intervalo .prox').textContent=f[1]}
+const limite30=()=>(localStorage.getItem('futebol-quadros')||(matchMedia('(pointer:coarse)').matches?'30':'livre'))==='30';
+function aplicaQuadros(){if(Module._web_limite_fps)Module._web_limite_fps(limite30()?30:0)}
 function abre(tela){
   if(!M.tela){for(const k of naJogo)envia(k,0);naJogo.clear()} // solta o que estava apertado no jogo
   M.tela=tela;M.sair=0;menuEl.style.display='block';menuEl.className=tela==='pausa'?'pausa':'';
@@ -270,14 +322,17 @@ function abre(tela){
   menuEl.querySelectorAll('.tela').forEach(x=>x.classList.toggle('on',x.id==='t-'+tela));
   M.itens=[...menuEl.querySelectorAll('#t-'+tela+' [data-l]')];
   menuEl.querySelector('#t-pausa [data-acao="sair"] span').textContent='SAIR DA PARTIDA';
-  M.foco=tela==='times'?M.itens.length-1:0;mostra();foca(M.foco)}
+  M.foco=tela==='times'||tela==='intervalo'||tela==='fim'?M.itens.length-1:0;mostra();foca(M.foco)}
 function fecha(){M.tela=null;menuEl.style.display='none';document.body.classList.remove('menu-on')}
 function foca(i){M.foco=i;M.itens.forEach((x,j)=>x.classList.toggle('foco',j===i))}
 function aperta(k){envia(k,1);setTimeout(()=>envia(k,0),90)}
 function acao(a){const e=M.esc,D=dados();
   if(a==='jogar')return abre('times');
   if(a==='voltar')return abre('inicio');
-  if(a==='opcoes')return Module._web_comando(2,1,0,0,0);
+  if(a==='opcoes')return abre('opcoes');
+  if(a==='opcoesjogo')return Module._web_comando(2,1,0,0,0);
+  if(a[0]==='i')return Module._web_comando(5,+a.slice(1),0,0,0);
+  if(a[0]==='f')return Module._web_comando(6,+a.slice(1),0,0,0);
   if(a==='creditos')return Module._web_comando(2,2,0,0,0);
   if(a==='comecar'){if(!D||performance.now()<M.esperando)return;M.esperando=performance.now()+3000;
     const t1=M.porLiga[e.l1][e.t1],t2=M.porLiga[e.l2][e.t2];
@@ -294,15 +349,17 @@ function menuTecla(k){const it=M.itens[M.foco];if(!it)return;const l=+it.dataset
     if(it.dataset.troca)return trocaValor(it.dataset.troca,d);
     const j=M.foco+d;if(M.itens[j]&&+M.itens[j].dataset.l===l)foca(j);return}
   if(k==='Enter'){if(it.dataset.troca)trocaValor(it.dataset.troca,1);else acao(it.dataset.acao);return}
-  if(k==='Escape'){if(M.tela==='times')abre('inicio');else if(M.tela==='pausa')acao('continuar')}}
+  if(k==='Escape'){if(M.tela==='times'||M.tela==='opcoes')abre('inicio');else if(M.tela==='pausa')acao('continuar');else if(M.tela==='intervalo')acao('i1')}}
 menuEl.addEventListener('click',ev=>{const it=ev.target.closest('[data-l]');if(!it||!M.tela)return;
   foca(M.itens.indexOf(it));const s=ev.target.closest('.seta');
   if(it.dataset.troca)trocaValor(it.dataset.troca,s?+s.dataset.d:1);else acao(it.dataset.acao)});
 setInterval(()=>{if(!Module.calledRun||!Module._web_pagina)return;const p=Module._web_pagina();
   if(p===PAG.INTRO&&performance.now()>(M.pulou||0)){M.pulou=performance.now()+2000;Module._web_comando(4,0,0,0,0)} // pula a abertura
-  const quer=p===PAG.MENU||p===PAG.INTRO?(M.tela==='times'?'times':'inicio'):p===PAG.PAUSA?'pausa':null;
+  const quer=p===PAG.MENU||p===PAG.INTRO?(M.tela==='times'||M.tela==='opcoes'?M.tela:'inicio'):
+    p===PAG.PAUSA?'pausa':p===PAG.FASE?'intervalo':p===PAG.FIM?'fim':null;
   if(!quer){if(M.tela)fecha();return}
-  if(quer!==M.tela)abre(quer);else if(!M.mostrouDados&&dados()){M.mostrouDados=1;mostra()}},150);
+  if(quer!==M.tela)abre(quer);else if(!M.mostrouDados&&dados()){M.mostrouDados=1;mostra()}
+  if(++M.tique%7===0&&(quer==='pausa'||quer==='intervalo'||quer==='fim'))info()},150);
 
 document.getElementById('fps').onclick=()=>{localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload()};
 </script>

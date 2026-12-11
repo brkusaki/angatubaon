@@ -9809,7 +9809,7 @@ index f3d30e5..131f537 100755
      slider.widget->sig_OnChange.connect(boost::bind(&GamePlanPage::TacticsMenuOnChange, this, _1, slider.id));
      if (i == 0) slider.widget->SetFocus();
 diff --git a/src/menu/ingame/gameover.cpp b/src/menu/ingame/gameover.cpp
-index 9dd8c34..70c8c78 100755
+index 9dd8c34..923f10a 100755
 --- a/src/menu/ingame/gameover.cpp
 +++ b/src/menu/ingame/gameover.cpp
 @@ -26,7 +26,7 @@ GameOverPage::GameOverPage(Gui2WindowManager *windowManager, const Gui2PageData
@@ -9835,6 +9835,16 @@ index 9dd8c34..70c8c78 100755
    grid->AddView(new Gui2Caption(windowManager, "caption_shots_t2", 0, 0, 10, 3, int_to_str(shots2)), 1, 2);
  
    grid->UpdateLayout(0.5);
+@@ -54,7 +54,9 @@ GameOverPage::GameOverPage(Gui2WindowManager *windowManager, const Gui2PageData
+ 
+   buttonOkay->SetFocus();
+ 
++#ifndef __EMSCRIPTEN__ // na web o fim de jogo e desenhado em HTML
+   this->Show();
++#endif
+ }
+ 
+ GameOverPage::~GameOverPage() {
 diff --git a/src/menu/ingame/gamepage.cpp b/src/menu/ingame/gamepage.cpp
 index 4b98350..0b490d0 100755
 --- a/src/menu/ingame/gamepage.cpp
@@ -9896,7 +9906,7 @@ index 60f7453..e880ec4 100755
    cancelButton->sig_OnClick.connect(boost::bind(&PreQuitPage::GoBack, this));
  
 diff --git a/src/menu/ingame/phasemenu.cpp b/src/menu/ingame/phasemenu.cpp
-index 466ab5b..ab6dddd 100755
+index 466ab5b..6edb3b7 100755
 --- a/src/menu/ingame/phasemenu.cpp
 +++ b/src/menu/ingame/phasemenu.cpp
 @@ -18,13 +18,13 @@ MatchPhasePage::MatchPhasePage(Gui2WindowManager *windowManager, const Gui2PageD
@@ -9919,6 +9929,16 @@ index 466ab5b..ab6dddd 100755
  
    buttonNext->sig_OnClick.connect(boost::bind(&MatchPhasePage::ContinueGame, this));
    button1->sig_OnClick.connect(boost::bind(&MatchPhasePage::GoGamePlan, this));
+@@ -37,7 +37,9 @@ MatchPhasePage::MatchPhasePage(Gui2WindowManager *windowManager, const Gui2PageD
+   grid->UpdateLayout(0.5);
+ 
+   this->AddView(grid);
++#ifndef __EMSCRIPTEN__ // na web o intervalo e desenhado em HTML
+   grid->Show();
++#endif
+ 
+   buttonNext->SetFocus();
+ 
 diff --git a/src/menu/ingame/scoreboard.cpp b/src/menu/ingame/scoreboard.cpp
 index 50135e1..8c1be8f 100755
 --- a/src/menu/ingame/scoreboard.cpp
@@ -9971,10 +9991,10 @@ index 5ecc9ed..6d1f833 100755
    buttons.at(pageData.properties->GetInt("selectedButtonID"))->SetFocus();
  
 diff --git a/src/menu/menutask.cpp b/src/menu/menutask.cpp
-index 2598526..98c1c3c 100755
+index 2598526..e200ff6 100755
 --- a/src/menu/menutask.cpp
 +++ b/src/menu/menutask.cpp
-@@ -24,6 +24,105 @@
+@@ -24,6 +24,136 @@
  
  using namespace blunted;
  
@@ -9997,6 +10017,11 @@ index 2598526..98c1c3c 100755
 +}
 +// Ligas e times em JSON (pronto depois do primeiro passo do menu).
 +extern "C" EMSCRIPTEN_KEEPALIVE const char *web_times() { return web_times_pronto ? web_times_json.c_str() : 0; }
++// Placar e estatisticas da partida em JSON, para pausa, intervalo e fim de jogo. Dois buffers: a pagina
++// le o que ficou pronto enquanto o menu escreve no outro.
++static std::string web_info_json[2];
++static volatile int web_info_pronto = -1;
++extern "C" EMSCRIPTEN_KEEPALIVE const char *web_info() { int i = web_info_pronto; return i < 0 ? 0 : web_info_json[i].c_str(); }
 +
 +static std::string WebJson(const std::string &s) {
 +  std::string r = "\"";
@@ -10032,10 +10057,28 @@ index 2598526..98c1c3c 100755
 +    web_times_pronto = 1;
 +  }
 +
++  int pagina = web_pagina();
++  Match *match = GetGameTask()->GetMatch();
++  static int conta = 0;
++  if (match && (pagina == e_PageID_Ingame || pagina == e_PageID_MatchPhase || pagina == e_PageID_GameOver) && (conta++ % 20) == 0) {
++    MatchData *data = match->GetMatchData();
++    std::string json = "{";
++    float posse0 = data->GetPossessionTime_ms(0), posse1 = data->GetPossessionTime_ms(1);
++    for (int i = 0; i < 2; i++) {
++      TeamData *team = data->GetTeamData(i);
++      float posse = (posse0 + posse1) > 0 ? (i == 0 ? posse0 : posse1) / (posse0 + posse1) * 100.0f : 50.0f;
++      json += std::string(i ? "," : "") + "\"t" + int_to_str(i + 1) + "\":{\"nome\":" + WebJson(team->GetName()) + ",\"logo\":" + WebJson(boost::filesystem::exists(team->GetLogoUrl()) ? team->GetLogoUrl() : std::string("")) +
++              ",\"gols\":" + int_to_str(data->GetGoalCount(i)) + ",\"posse\":" + int_to_str((int)round(posse)) + ",\"chutes\":" + int_to_str(data->GetShots(i)) + "}";
++    }
++    json += ",\"fase\":" + int_to_str((int)match->GetMatchPhase()) + ",\"tempo\":" + int_to_str((int)(match->GetMatchTime_ms() / 1000)) + "}";
++    int livre = web_info_pronto == 0 ? 1 : 0;
++    web_info_json[livre] = json;
++    web_info_pronto = livre;
++  }
++
 +  int cmd = __atomic_exchange_n(&web_cmd, 0, __ATOMIC_SEQ_CST);
 +  if (!cmd) return;
 +  Gui2Page *page = windowManager->GetPageFactory()->GetMostRecentlyCreatedPage();
-+  int pagina = web_pagina();
 +  if (!page) return;
 +
 +  if (cmd == 1 && (pagina == e_PageID_MainMenu || pagina == e_PageID_Intro)) { // comecar partida
@@ -10073,6 +10116,14 @@ index 2598526..98c1c3c 100755
 +    }
 +  } else if (cmd == 4 && pagina == e_PageID_Intro) { // abertura: vai para o menu principal
 +    page->CreatePage((int)e_PageID_MainMenu);
++  } else if (cmd == 5 && pagina == e_PageID_MatchPhase) { // intervalo: 1 continuar, 2 plano de jogo
++    MatchPhasePage *fase = static_cast<MatchPhasePage*>(page);
++    if (web_cmd_a == 1) fase->ContinueGame();
++    if (web_cmd_a == 2) fase->GoGamePlan();
++  } else if (cmd == 6 && pagina == e_PageID_GameOver) { // fim de jogo: 1 jogar de novo, 2 menu
++    GameOverPage *fim = static_cast<GameOverPage*>(page);
++    if (web_cmd_a == 1) fim->GoRematch();
++    if (web_cmd_a == 2) fim->GoMainMenu();
 +  }
 +}
 +#endif
@@ -10080,7 +10131,7 @@ index 2598526..98c1c3c 100755
  void SetActiveController(int side, bool keyboard) {
    bool keyboardActive = true;
    const std::vector<SideSelection> sides = GetMenuTask()->GetControllerSetup();
-@@ -136,6 +235,10 @@ MenuTask::~MenuTask() {
+@@ -136,6 +266,10 @@ MenuTask::~MenuTask() {
  
  void MenuTask::ProcessPhase() {
  
@@ -10824,6 +10875,194 @@ index e891d9b..df00d5e 100755
    fetchedbuf_cameraFOV = buf_cameraFOV.GetValue(putTime_ms);
    fetchedbuf_cameraNearCap = buf_cameraNearCap;
    fetchedbuf_cameraFarCap = buf_cameraFarCap;
+diff --git a/src/onthepitch/player/humanoid/animcollection.cpp b/src/onthepitch/player/humanoid/animcollection.cpp
+index 556dce1..dc2ee2c 100755
+--- a/src/onthepitch/player/humanoid/animcollection.cpp
++++ b/src/onthepitch/player/humanoid/animcollection.cpp
+@@ -498,6 +498,34 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+ 
+   int animSize = animations.size();
+ 
++  // Valores fixos de cada animacao, convertidos uma vez (antes: texto comparado e convertido para
++  // numero em cada animacao, para cada jogador, 100 vezes por segundo). Sempre chamado na thread da logica.
++  if ((int)webCache.size() != animSize) {
++    webCache.resize(animSize);
++    for (int i = 0; i < animSize; i++) {
++      WebAnimCache &c = webCache[i];
++      c.functionTypes = 0;
++      for (int q = 0; q <= (int)e_FunctionType_Special; q++) {
++        if (_CheckFunctionType(animations.at(i)->GetAnimType(), (e_FunctionType)q)) c.functionTypes |= 1u << q;
++      }
++      c.specialvar1 = atof(animations.at(i)->GetVariable("specialvar1").c_str());
++      c.specialvar2 = atof(animations.at(i)->GetVariable("specialvar2").c_str());
++      c.tripType = int(round(atof(animations.at(i)->GetVariable("triptype").c_str())));
++      c.incomingVelocity = animations.at(i)->GetIncomingVelocity();
++      c.outgoingVelocity = animations.at(i)->GetOutgoingVelocity();
++      c.incomingSpecialState = &animations.at(i)->GetVariable("incoming_special_state");
++      c.incomingRetainState = &animations.at(i)->GetVariable("incoming_retain_state");
++      c.outgoingRetainEmpty = animations.at(i)->GetVariable("outgoing_retain_state") == "";
++      c.lastDitch = animations.at(i)->GetVariable("lastditch") == "true";
++    }
++  }
++  // O mesmo para a consulta, que nao muda dentro do laco.
++  const std::string querySpecialState = query.properties.Get("incoming_special_state");
++  const std::string queryRetainState = query.properties.Get("incoming_retain_state");
++  const bool queryHasRetainState = queryRetainState.compare("") != 0;
++  const float querySpecialvar1 = atof(query.properties.Get("specialvar1").c_str());
++  const float querySpecialvar2 = atof(query.properties.Get("specialvar2").c_str());
++
+   for (int i = 0; i < animSize; i++) {
+ 
+     const std::string &animType = animations.at(i)->GetAnimType();
+@@ -509,7 +537,7 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+ 
+     if (selectAnim) {
+       if (query.byFunctionType == true) {
+-        if (_CheckFunctionType(animType, query.functionType) == false) selectAnim = false;
++        if (!(webCache[i].functionTypes & (1u << (int)query.functionType))) selectAnim = false;
+       }
+     }
+ 
+@@ -518,7 +546,7 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+ 
+     if (selectAnim) {
+       if (query.byFoot == true) {
+-        if (animations.at(i)->GetCurrentFoot() != query.foot && FloatToEnumVelocity(animations.at(i)->GetIncomingVelocity()) != e_Velocity_Idle) selectAnim = false;
++        if (animations.at(i)->GetCurrentFoot() != query.foot && FloatToEnumVelocity(webCache[i].incomingVelocity) != e_Velocity_Idle) selectAnim = false;
+       }
+     }
+ */
+@@ -529,7 +557,7 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+     if (selectAnim) {
+       if (query.byIncomingVelocity == true) {
+ 
+-        e_Velocity animIncomingVelocity = FloatToEnumVelocity(animations.at(i)->GetIncomingVelocity());
++        e_Velocity animIncomingVelocity = FloatToEnumVelocity(webCache[i].incomingVelocity);
+ 
+         if (query.incomingVelocity_Strict == false) {
+ 
+@@ -549,8 +577,8 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+ 
+           if (query.incomingVelocity_ForceLinearity) {
+             // disallow going from current -> slower/faster -> current; the complete section needs to be linear
+-            float animIncomingVelocityFloat = RangeVelocity(animations.at(i)->GetIncomingVelocity());
+-            float animOutgoingVelocityFloat = RangeVelocity(animations.at(i)->GetOutgoingVelocity());
++            float animIncomingVelocityFloat = RangeVelocity(webCache[i].incomingVelocity);
++            float animOutgoingVelocityFloat = RangeVelocity(webCache[i].outgoingVelocity);
+             float queryVelocityFloat = EnumToFloatVelocity(query.incomingVelocity);
+ 
+             // treat dribble and walk the same
+@@ -568,15 +596,15 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+         }
+ 
+         // test: disallow idle -> moving and other way around
+-        //e_Velocity animOutgoingVelocity = FloatToEnumVelocity(animations.at(i)->GetOutgoingVelocity());
++        //e_Velocity animOutgoingVelocity = FloatToEnumVelocity(webCache[i].outgoingVelocity);
+         //if (animIncomingVelocity == e_Velocity_Idle && animOutgoingVelocity != e_Velocity_Idle) selectAnim = false;
+         //if (animOutgoingVelocity == e_Velocity_Idle && animIncomingVelocity != e_Velocity_Idle) selectAnim = false;
+       }
+     }
+ 
+     // test: disable all sprint anims
+-    // e_Velocity animIncomingVelocity = FloatToEnumVelocity(animations.at(i)->GetIncomingVelocity());
+-    // e_Velocity animOutgoingVelocity = FloatToEnumVelocity(animations.at(i)->GetOutgoingVelocity());
++    // e_Velocity animIncomingVelocity = FloatToEnumVelocity(webCache[i].incomingVelocity);
++    // e_Velocity animOutgoingVelocity = FloatToEnumVelocity(webCache[i].outgoingVelocity);
+     // if (animIncomingVelocity == e_Velocity_Sprint || animOutgoingVelocity == e_Velocity_Sprint) selectAnim = false;
+ 
+ 
+@@ -584,7 +612,7 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+ 
+     if (selectAnim) {
+       if (query.byOutgoingVelocity == true) {
+-        if (FloatToEnumVelocity(animations.at(i)->GetOutgoingVelocity()) != query.outgoingVelocity) selectAnim = false;
++        if (FloatToEnumVelocity(webCache[i].outgoingVelocity) != query.outgoingVelocity) selectAnim = false;
+       }
+     }
+ 
+@@ -639,8 +667,8 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+ 
+     if (selectAnim) {
+       if (query.byPickupBall == true) {
+-        if ((animations.at(i)->GetVariable("outgoing_retain_state") == "" && query.pickupBall == true) ||
+-            (animations.at(i)->GetVariable("outgoing_retain_state") != "" && query.pickupBall == false)) {
++        if ((webCache[i].outgoingRetainEmpty && query.pickupBall == true) ||
++            (!webCache[i].outgoingRetainEmpty && query.pickupBall == false)) {
+           selectAnim = false;
+         }
+       }
+@@ -651,7 +679,7 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+ 
+     if (selectAnim) {
+       if (query.allowLastDitchAnims == false) {
+-        if (animations.at(i)->GetVariable("lastditch") == "true") {
++        if (webCache[i].lastDitch) {
+           selectAnim = false;
+         }
+       }
+@@ -666,7 +694,7 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+ 
+         radian marginRadians = 0.06f * pi; // anims can deviate a few degrees from the desired (quantized) directions
+ 
+-        if (FloatToEnumVelocity(animations.at(i)->GetIncomingVelocity()) != e_Velocity_Idle) {
++        if (FloatToEnumVelocity(webCache[i].incomingVelocity) != e_Velocity_Idle) {
+ 
+           Vector3 incomingBodyDir = animations.at(i)->GetIncomingBodyDirection();
+ 
+@@ -734,7 +762,7 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+           }
+         }
+ 
+-        else if (FloatToEnumVelocity(animations.at(i)->GetIncomingVelocity()) == e_Velocity_Idle) {
++        else if (FloatToEnumVelocity(webCache[i].incomingVelocity) == e_Velocity_Idle) {
+ 
+           // allow only same angle (which is moving anims with 0 outgoing body angle. since @ idle, that will become their only angle)
+           //if (fabs(animations.at(i)->GetIncomingBodyDirection().GetAngle2D(query.incomingBodyDirection)) > marginRadians) selectAnim = false;
+@@ -810,12 +838,12 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+     // select by PROPERTIES
+ 
+     if (selectAnim) {
+-      if (query.properties.Get("incoming_special_state").compare(animations.at(i)->GetVariable("incoming_special_state")) != 0) selectAnim = false;
++      if (querySpecialState.compare(*webCache[i].incomingSpecialState) != 0) selectAnim = false;
+       // hax: allow switching of hands (except for deflect anims) (in future, maybe make special case for 'both hands at the same time')
+-      if ((query.functionType == e_FunctionType_Deflect || ((query.properties.Get("incoming_retain_state").compare("") != 0) != (animations.at(i)->GetVariable("incoming_retain_state").compare("") != 0))) &&
+-          query.properties.Get("incoming_retain_state").compare(animations.at(i)->GetVariable("incoming_retain_state")) != 0) selectAnim = false;
+-      if (atof(query.properties.Get("specialvar1").c_str()) != atof(animations.at(i)->GetVariable("specialvar1").c_str())) selectAnim = false;
+-      if (atof(query.properties.Get("specialvar2").c_str()) != atof(animations.at(i)->GetVariable("specialvar2").c_str())) selectAnim = false;
++      if ((query.functionType == e_FunctionType_Deflect || (queryHasRetainState != (webCache[i].incomingRetainState->compare("") != 0))) &&
++          queryRetainState.compare(*webCache[i].incomingRetainState) != 0) selectAnim = false;
++      if (querySpecialvar1 != webCache[i].specialvar1) selectAnim = false;
++      if (querySpecialvar2 != webCache[i].specialvar2) selectAnim = false;
+     }
+ 
+ 
+@@ -823,7 +851,7 @@ void AnimCollection::CrudeSelection(DataSet &dataSet, const CrudeSelectionQuery
+ 
+     if (selectAnim) {
+       if (query.byTripType == true) {
+-        if (int(round(atof(animations.at(i)->GetVariable("triptype").c_str()))) != query.tripType) selectAnim = false;
++        if (webCache[i].tripType != query.tripType) selectAnim = false;
+       }
+     }
+ 
+diff --git a/src/onthepitch/player/humanoid/animcollection.hpp b/src/onthepitch/player/humanoid/animcollection.hpp
+index b503f4d..fbdcaf5 100755
+--- a/src/onthepitch/player/humanoid/animcollection.hpp
++++ b/src/onthepitch/player/humanoid/animcollection.hpp
+@@ -205,6 +205,13 @@ class AnimCollection {
+     boost::shared_ptr<Scene3D> scene3D;
+ 
+     std::vector<Animation*> animations;
++    struct WebAnimCache {
++      unsigned int functionTypes; float specialvar1, specialvar2; int tripType;
++      float incomingVelocity, outgoingVelocity;
++      const std::string *incomingSpecialState, *incomingRetainState; // apontam para as variaveis da propria animacao
++      bool outgoingRetainEmpty, lastDitch;
++    };
++    std::vector<WebAnimCache> webCache; // ver CrudeSelection
+     std::vector<Quadrant> quadrants;
+ 
+     std::string defString[e_DefString_Size];
 diff --git a/src/onthepitch/player/humanoid/humanoidbase.cpp b/src/onthepitch/player/humanoid/humanoidbase.cpp
 index b7760ee..4e358ca 100755
 --- a/src/onthepitch/player/humanoid/humanoidbase.cpp
@@ -11155,7 +11394,7 @@ index 0597cc9..f4acb70 100644
      int gBufferID;
      int gBuffer_DepthTexID;
 diff --git a/src/systems/graphics/rendering/opengl_renderer3d.cpp b/src/systems/graphics/rendering/opengl_renderer3d.cpp
-index d6d2a44..9bd441c 100644
+index d6d2a44..2583829 100644
 --- a/src/systems/graphics/rendering/opengl_renderer3d.cpp
 +++ b/src/systems/graphics/rendering/opengl_renderer3d.cpp
 @@ -17,6 +17,10 @@
@@ -11384,7 +11623,7 @@ index d6d2a44..9bd441c 100644
        case e_TargetAttachment_Depth:   target = GL_DEPTH_ATTACHMENT; break;
        case e_TargetAttachment_Stencil: target = GL_STENCIL_ATTACHMENT; break;
        case e_TargetAttachment_Color0:  target = GL_COLOR_ATTACHMENT0; break;
-@@ -2329,6 +2419,53 @@ struct GLfunctions {
+@@ -2329,6 +2419,60 @@ struct GLfunctions {
      }
    }
  
@@ -11415,7 +11654,14 @@ index d6d2a44..9bd441c 100644
 +    }
 +  }
 +
++  static double web_intervalo_ms = 0, web_ultimo_quadro = 0;
++  extern "C" EMSCRIPTEN_KEEPALIVE void web_limite_fps(int fps) { web_intervalo_ms = fps > 0 ? 1000.0 / fps : 0; }
++
 +  void OpenGLRenderer3D::WebTick() {
++    // Com limite (ex.: 30 fps), pula as chamadas do navegador que chegam cedo demais. A margem de 4 ms
++    // absorve a variacao do horario em que o navegador chama.
++    if (web_intervalo_ms > 0 && emscripten_get_now() - web_ultimo_quadro < web_intervalo_ms - 4.0) { WebEnvios(); return; }
++    web_ultimo_quadro = emscripten_get_now();
 +    static bool bomba = false;
 +    if (!bomba) { // tambem atende os envios entre um quadro e outro (a cada ~4 ms)
 +      bomba = true;

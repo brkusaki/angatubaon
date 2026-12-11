@@ -6,5 +6,8 @@ Emscripten 3.1.6 do apt do Ubuntu 24.04 com LLVM 15 (nao deixar misturar com o c
 Bibliotecas: libs.sh (SDL 2.26.5, SDL_image 2.6.3, SDL_ttf 2.20.2, freetype 2.12.1, boost 1.83 filesystem/thread,
 sqlite 3.44.2 do pacote npm sqlite3@5.1.7; boost headers e nlohmann via apt).
 ../index.html e a pagina com os controles de toque.
+Dados (data/): depois de mudar arquivos, apague bw/gameplayfootball.js antes do build para reempacotar.
 Excecoes em WebAssembly nativo (-fwasm-exceptions), SIMD e LTO: bibliotecas e jogo precisam usar as
 mesmas opcoes (ver libs.sh); misturar com -fexceptions quebra o link e deixa a partida 2x mais pesada.
+
+Arte (pasta arte/): placas.py gera as placas de publicidade; liga.py cria a Liga Brasileira (escudos, uniformes e elencos) no banco.

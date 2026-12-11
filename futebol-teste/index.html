@@ -153,7 +153,7 @@ var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),pri
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=8';
+const VERSAO='?v=9';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -269,8 +269,10 @@ const menuEl=document.getElementById('menu');
 function texto(p){const h=Module.HEAPU8;let e=p;while(h[e])e++;return new TextDecoder().decode(h.slice(p,e))}
 function dados(){
   if(!M.dados&&Module._web_times){const p=Module._web_times();
-    if(p){M.dados=JSON.parse(texto(p));M.porLiga=M.dados.ligas.map(l=>M.dados.times.filter(t=>t.liga===l.id)).filter(l=>l.length);
-      M.dados.ligas=M.dados.ligas.filter(l=>M.dados.times.some(t=>t.liga===l.id))}}
+    if(p){M.dados=JSON.parse(texto(p));
+      // ligas com times, a brasileira primeiro
+      M.dados.ligas=M.dados.ligas.filter(l=>M.dados.times.some(t=>t.liga===l.id)).sort((a,b)=>(b.nome==='liga brasileira')-(a.nome==='liga brasileira'));
+      M.porLiga=M.dados.ligas.map(l=>M.dados.times.filter(t=>t.liga===l.id))}}
   return M.dados}
 function logo(arq){if(!arq)return '';
   if(M.logos[arq]===undefined){try{M.logos[arq]=URL.createObjectURL(new Blob([FS.readFile('/game/'+arq)],{type:/\.jpe?g$/i.test(arq)?'image/jpeg':'image/png'}))}catch(e){M.logos[arq]=''}}

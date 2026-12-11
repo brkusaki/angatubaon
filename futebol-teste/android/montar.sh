@@ -43,8 +43,23 @@ cp -r "$RAIZ/futebol-teste/arte" "$RAIZ/futebol-teste/narracao" "$PROJ/app/src/m
 cp "$OUT/data/media/fonts/alegreya/AlegreyaSansSC-ExtraBold.ttf" "$PROJ/app/src/main/assets/futebol/"
 echo "::endgroup::"
 
-export ENGINE_DIR="$ENGINE" DEPS_DIR="$DEPS" VERSAO_APK="${GITHUB_RUN_NUMBER:-1}"
+echo "::group::Compilar o motor (NDK)"
+NDK="$ANDROID_HOME/ndk/27.3.13750724"
+export PATH="$ANDROID_HOME/cmake/3.31.5/bin:$PATH"
+cmake -S "$ENGINE" -B "$OUT/cmk" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_shared -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_FLAGS_RELEASE="-O3" -DCMAKE_CXX_FLAGS_RELEASE="-O3" -DDEPS="$DEPS"
+# -k 0: segue compilando depois de um erro, para listar todos de uma vez
+ninja -C "$OUT/cmk" -k 0 -j"$(nproc)" 2>&1 | tee "$OUT/ninja.log" | grep -E "error:|FAILED:|undefined|ninja:" || true
+test -f "$OUT/cmk/libmain.so"
+JNI="$PROJ/app/src/main/jniLibs/arm64-v8a"; mkdir -p "$JNI"
+cp "$OUT/cmk/libmain.so" "$OUT/cmk/SDL/libSDL2.so" "$JNI/"
+cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$JNI/"
+ls -la "$JNI"
+echo "::endgroup::"
+
+export VERSAO_APK="${GITHUB_RUN_NUMBER:-1}"
 cd "$PROJ"
-gradle assembleRelease --no-daemon --console=plain 2>&1 | tee "$OUT/gradle.log"
+gradle assembleRelease --no-daemon --console=plain 2>&1 | tee "$OUT/gradle.log" | tail -30
 cp app/build/outputs/apk/release/app-release.apk "$OUT/futebol-coruja.apk"
 ls -la "$OUT/futebol-coruja.apk"

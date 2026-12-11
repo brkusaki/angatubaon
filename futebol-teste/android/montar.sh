@@ -23,11 +23,13 @@ git clone -q --depth 1 -b release-2.20.2 https://github.com/libsdl-org/SDL_ttf "
 git -C "$DEPS/SDL_ttf" config submodule.external/freetype.url https://github.com/freetype/freetype.git
 git -C "$DEPS/SDL_ttf" submodule update -q --init --depth 1 external/freetype
 git clone -q --depth 1 -b 1.23.1 https://github.com/kcat/openal-soft "$DEPS/openal-soft"
-curl -fSL --retry 5 --retry-all-errors -o sqlite.zip https://www.sqlite.org/2023/sqlite-autoconf-3440200.zip && unzip -q sqlite.zip && mv sqlite-autoconf-3440200 "$DEPS/sqlite"
-curl -fSL --retry 5 --retry-all-errors -o boost.tar.xz https://github.com/boostorg/boost/releases/download/boost-1.83.0/boost-1.83.0.tar.xz
-ls -la boost.tar.xz
-TOPO="$(tar -tf boost.tar.xz 2>/dev/null | head -1 | cut -d/ -f1 || true)"; echo "pasta raiz do boost: $TOPO"
-mkdir "$DEPS/boost" && tar -xJf boost.tar.xz --strip-components=1 -C "$DEPS/boost" "$TOPO/boost" "$TOPO/libs/filesystem" "$TOPO/libs/thread"
+curl -fSL --retry 5 --retry-all-errors -o sqlite.zip https://www.sqlite.org/2023/sqlite-amalgamation-3440200.zip
+unzip -q sqlite.zip
+mv sqlite-amalgamation-3440200 "$DEPS/sqlite"
+curl -fSL --retry 5 --retry-all-errors -o boost.tar.gz https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.gz
+mkdir "$DEPS/boost"
+tar -xzf boost.tar.gz --strip-components=1 -C "$DEPS/boost" boost_1_83_0/boost boost_1_83_0/libs/filesystem boost_1_83_0/libs/thread
+ls "$DEPS/boost" "$DEPS/sqlite"
 ln -s /usr/include/nlohmann "$DEPS/inc/nlohmann"
 echo "::endgroup::"
 

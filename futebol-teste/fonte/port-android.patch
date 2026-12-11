@@ -379,7 +379,7 @@ index 83053bb..f9259de 100644
  #endif
    }
 diff --git a/src/systems/graphics/rendering/opengl_renderer3d.cpp b/src/systems/graphics/rendering/opengl_renderer3d.cpp
-index 684048e..f22b4d2 100644
+index 684048e..af87fc2 100644
 --- a/src/systems/graphics/rendering/opengl_renderer3d.cpp
 +++ b/src/systems/graphics/rendering/opengl_renderer3d.cpp
 @@ -15,6 +15,7 @@
@@ -390,7 +390,7 @@ index 684048e..f22b4d2 100644
  #include "opengl_renderer3d.hpp"
  
  #ifdef __EMSCRIPTEN__
-@@ -25,6 +26,10 @@
+@@ -25,6 +26,13 @@
  #define GL_SILENCE_DEPRECATION
  #include <OpenGL/gl3.h>
  #include <OpenGL/gl3ext.h>
@@ -398,10 +398,13 @@ index 684048e..f22b4d2 100644
 +#include <GLES3/gl3.h>
 +#include <GLES3/gl3ext.h>
 +#include "webport_gl.hpp"
++#include <SDL2/SDL_syswm.h>
++#include <android/native_window.h>
++static int context_width_android = 0, context_height_android = 0;
  #else
  #include <GL/gl.h>
  //#include <GL/glcorearb.h>  // can be used to check for core profile only
-@@ -51,7 +56,7 @@
+@@ -51,7 +59,7 @@
  #include "../resources/texture.hpp"
  
  
@@ -410,7 +413,7 @@ index 684048e..f22b4d2 100644
  static volatile int web_total_quadros = 0;
  extern "C" EMSCRIPTEN_KEEPALIVE int web_quadros() { return web_total_quadros; }
  // Milissegundos acumulados: 0 = desenho (thread principal), 1 = logica da partida, 2 = modelos dos jogadores.
-@@ -61,7 +66,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE double web_tempo(int i) { return web_ms[i]; }
+@@ -61,7 +69,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE double web_tempo(int i) { return web_ms[i]; }
  
  // Escala so do 3D; placar e menus continuam na resolucao da tela.
  static float web_escala = 1.0f;
@@ -419,7 +422,7 @@ index 684048e..f22b4d2 100644
  extern "C" EMSCRIPTEN_KEEPALIVE void web_escala3d(float e) { web_escala = e; }
  // web: 1 = shaders simples (sem SSAO/AA, sombra com 1 amostra) para celular
  float web_simples = 0.0f;
-@@ -69,7 +74,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void web_simples3d(float s) { web_simples = s; }
+@@ -69,7 +77,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE void web_simples3d(float s) { web_simples = s; }
  #endif
  
  namespace blunted {
@@ -428,7 +431,29 @@ index 684048e..f22b4d2 100644
    template <class R, class... A> static void SetStub(R (*&fp)(A...)) { fp = [](A...) -> R { return R(); }; }
  #endif
  
-@@ -100,6 +105,8 @@ struct GLfunctions {
+@@ -96,10 +104,30 @@ struct GLfunctions {
+   OpenGLRenderer3D::~OpenGLRenderer3D() {
+   };
+ 
++#ifdef ANDROID_PORT
++  // O SDL (EGL) volta o buffer da janela para o tamanho da tela; aqui ele e fixado no tamanho do 3D
++  // e o hardware amplia para a tela toda (como o canvas esticado da versao web).
++  static void AndroidTamanhoBuffer(SDL_Window *janela) {
++    SDL_SysWMinfo info; SDL_VERSION(&info.version);
++    if (!SDL_GetWindowWMInfo(janela, &info) || !info.info.android.window) return;
++    ANativeWindow *nw = info.info.android.window;
++    static ANativeWindow *ajustada = 0; // so quando a superficie muda (abertura, volta do segundo plano)
++    if (nw == ajustada) return;
++    ANativeWindow_setBuffersGeometry(nw, context_width_android, context_height_android, ANativeWindow_getFormat(nw));
++    ajustada = nw;
++    printf("buffer da janela fixado em %dx%d\n", context_width_android, context_height_android);
++  }
++#endif
++
+   void OpenGLRenderer3D::SwapBuffers() {
++#ifdef ANDROID_PORT
++    AndroidTamanhoBuffer(window);
++#endif
      SDL_GL_SwapWindow(window);
  #ifdef __EMSCRIPTEN__
      webSwapped = true;
@@ -437,7 +462,7 @@ index 684048e..f22b4d2 100644
      web_total_quadros++;
  #endif
    }
-@@ -414,11 +421,13 @@ struct GLfunctions {
+@@ -414,18 +442,26 @@ struct GLfunctions {
  
  //#endif
  
@@ -452,7 +477,20 @@ index 684048e..f22b4d2 100644
      SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);
      SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
  #endif
-@@ -453,7 +462,7 @@ struct GLfunctions {
+     window = SDL_CreateWindow("Gameplay Football", SDL_WINDOWPOS_UNDEFINED,
+                                 SDL_WINDOWPOS_UNDEFINED, width, height,
+                                 SDL_WINDOW_OPENGL /* | SDL_RESIZABLE*/ |
++#ifdef ANDROID_PORT
++                                SDL_WINDOW_FULLSCREEN | // sem janela no Android: assim o SDL mantem as barras do sistema escondidas
++#endif
+                                 (fullscreen ? SDL_WINDOW_FULLSCREEN : 0));
++#ifdef ANDROID_PORT
++    context_width_android = width; context_height_android = height;
++#endif
+     if (!window) {
+       Log(e_Error, "OpenGLRenderer3D", "CreateContext", "SDL window creation failed: " + std::string(SDL_GetError()));
+       return false;
+@@ -453,7 +489,7 @@ struct GLfunctions {
      //    *reinterpret_cast<void**>(&(mapping.func)) =
      //    SDL_GL_GetProcAddress(#func); *reinterpret_cast<void**>(&(mapping.func))
      //    = (void*) func;
@@ -461,7 +499,7 @@ index 684048e..f22b4d2 100644
  #define SDL_PROC(ret,func,params) \
    do { \
      *reinterpret_cast<void **>(&(mapping.func)) = SDL_GL_GetProcAddress(#func); \
-@@ -566,7 +575,7 @@ struct GLfunctions {
+@@ -566,7 +602,7 @@ struct GLfunctions {
      //mapping.glEnable(GL_COLOR_MATERIAL);
      //mapping.glColorMaterial(GL_FRONT, GL_AMBIENT_AND_DIFFUSE);
  
@@ -470,7 +508,7 @@ index 684048e..f22b4d2 100644
      mapping.glDisable(GL_MULTISAMPLE);
  #endif
      mapping.glCullFace(GL_BACK);
-@@ -596,11 +605,11 @@ struct GLfunctions {
+@@ -596,11 +632,11 @@ struct GLfunctions {
      mapping.glClearDepth(1.0);
      mapping.glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
  
@@ -484,7 +522,7 @@ index 684048e..f22b4d2 100644
      // On macOS the window + GL context must be created on the process main
      // thread (Cocoa requirement), which is where we are now.  The renderer,
      // however, runs on its own thread (see operator()()), so release the
-@@ -1088,7 +1097,7 @@ struct GLfunctions {
+@@ -1088,7 +1124,7 @@ struct GLfunctions {
  
          mapping.glBufferData(GL_ARRAY_BUFFER, verticesDataSize * sizeof(float), NULL, GL_DYNAMIC_DRAW);
          //glInvalidateBufferData(vertexBufferID.bufferID);
@@ -493,7 +531,7 @@ index 684048e..f22b4d2 100644
          mapping.glBufferSubData(GL_ARRAY_BUFFER, 0, verticesDataSize * sizeof(float), vertices);
  #else
          float *ptr = (float*)mapping.glMapBufferRange(GL_ARRAY_BUFFER, 0, verticesDataSize * sizeof(float), GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT); // GL_MAP_INVALIDATE_BUFFER_BIT | GL_MAP_INVALIDATE_RANGE_BIT |
-@@ -1590,7 +1599,7 @@ struct GLfunctions {
+@@ -1590,7 +1626,7 @@ struct GLfunctions {
      return format;
    }
  
@@ -502,7 +540,7 @@ index 684048e..f22b4d2 100644
    static void WebTexFormat(GLenum &internal, GLenum &format, GLenum &type) {
      type = GL_UNSIGNED_BYTE;
      switch (internal) {
-@@ -1653,7 +1662,7 @@ struct GLfunctions {
+@@ -1653,7 +1689,7 @@ struct GLfunctions {
      }
  
      if (!multisample) {
@@ -511,7 +549,7 @@ index 684048e..f22b4d2 100644
        GLenum wi = GetGLInternalPixelFormat(internalPixelFormat), wf, wt;
        WebTexFormat(wi, wf, wt);
        if (wf == GL_DEPTH_COMPONENT && !compareDepth) {
-@@ -1687,7 +1696,7 @@ struct GLfunctions {
+@@ -1687,7 +1723,7 @@ struct GLfunctions {
      int width = source->w;
      int height = source->h;
  
@@ -520,7 +558,7 @@ index 684048e..f22b4d2 100644
      SDL_Surface *conv = SDL_ConvertSurfaceFormat(source, SDL_PIXELFORMAT_RGBA32, 0);
      GLenum wi = GetGLInternalPixelFormat(internalPixelFormat), wf, wt;
      WebTexFormat(wi, wf, wt);
-@@ -1752,7 +1761,7 @@ struct GLfunctions {
+@@ -1752,7 +1788,7 @@ struct GLfunctions {
      int w = source->w;
      int h = source->h;
  
@@ -529,7 +567,7 @@ index 684048e..f22b4d2 100644
    SDL_Surface *conv = SDL_ConvertSurfaceFormat(source, SDL_PIXELFORMAT_RGBA32, 0);
    mapping.glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, conv->pixels);
    SDL_FreeSurface(conv);
-@@ -2215,7 +2224,7 @@ struct GLfunctions {
+@@ -2215,7 +2251,7 @@ struct GLfunctions {
    }
  
    void OpenGLRenderer3D::SetFramebufferGammaCorrection(bool onOff) {
@@ -538,7 +576,7 @@ index 684048e..f22b4d2 100644
      if (onOff) {
        mapping.glEnable(GL_FRAMEBUFFER_SRGB);
      } else {
-@@ -2478,12 +2487,18 @@ struct GLfunctions {
+@@ -2478,12 +2514,18 @@ struct GLfunctions {
    }
  #endif
  
@@ -558,7 +596,7 @@ index 684048e..f22b4d2 100644
      // The window + GL context were created on the main thread and released
      // there (see CreateContext).  Claim the context on this, the renderer
      // thread, so all subsequent GL work happens here.  SDL/Cocoa window events
-@@ -2499,7 +2514,7 @@ struct GLfunctions {
+@@ -2499,7 +2541,7 @@ struct GLfunctions {
  
        // process messages
  
@@ -567,7 +605,7 @@ index 684048e..f22b4d2 100644
        // On macOS SDL/Cocoa events must be pumped on the process main thread, so
        // they are handled in RunLoop() instead of here.
        while (SDL_PollEvent(&event)) {
-@@ -2552,7 +2567,7 @@ struct GLfunctions {
+@@ -2552,7 +2594,7 @@ struct GLfunctions {
  
      Exit();
  

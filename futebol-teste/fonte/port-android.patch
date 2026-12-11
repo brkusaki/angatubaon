@@ -379,7 +379,7 @@ index 83053bb..f9259de 100644
  #endif
    }
 diff --git a/src/systems/graphics/rendering/opengl_renderer3d.cpp b/src/systems/graphics/rendering/opengl_renderer3d.cpp
-index 684048e..6064728 100644
+index 684048e..f22b4d2 100644
 --- a/src/systems/graphics/rendering/opengl_renderer3d.cpp
 +++ b/src/systems/graphics/rendering/opengl_renderer3d.cpp
 @@ -15,6 +15,7 @@
@@ -538,7 +538,18 @@ index 684048e..6064728 100644
      if (onOff) {
        mapping.glEnable(GL_FRAMEBUFFER_SRGB);
      } else {
-@@ -2483,7 +2492,7 @@ struct GLfunctions {
+@@ -2478,12 +2487,18 @@ struct GLfunctions {
+   }
+ #endif
+ 
++#ifndef __EMSCRIPTEN__
++  // So o navegador desenha pela thread principal; nas outras plataformas o desenho roda em operator()().
++  void OpenGLRenderer3D::WebTick() {}
++  void OpenGLRenderer3D::WebEnvios() {}
++#endif
++
+   void OpenGLRenderer3D::operator()() {
+     Log(e_Notice, "OpenGLRenderer3D", "operator()()", "Starting OpenGLRenderer3D thread");
  
      if (!sdlInitialized) InitSDL();
  
@@ -547,7 +558,7 @@ index 684048e..6064728 100644
      // The window + GL context were created on the main thread and released
      // there (see CreateContext).  Claim the context on this, the renderer
      // thread, so all subsequent GL work happens here.  SDL/Cocoa window events
-@@ -2499,7 +2508,7 @@ struct GLfunctions {
+@@ -2499,7 +2514,7 @@ struct GLfunctions {
  
        // process messages
  
@@ -556,7 +567,7 @@ index 684048e..6064728 100644
        // On macOS SDL/Cocoa events must be pumped on the process main thread, so
        // they are handled in RunLoop() instead of here.
        while (SDL_PollEvent(&event)) {
-@@ -2552,7 +2561,7 @@ struct GLfunctions {
+@@ -2552,7 +2567,7 @@ struct GLfunctions {
  
      Exit();
  

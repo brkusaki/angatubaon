@@ -33,3 +33,60 @@ PONTE(jdouble, tempo)(JNIEnv *, jclass, jint i) { return web_tempo(i); }
 PONTE(void, escala3d)(JNIEnv *, jclass, jfloat e) { web_escala3d(e); }
 PONTE(void, simples3d)(JNIEnv *, jclass, jfloat s) { web_simples3d(s); }
 PONTE(void, tecla)(JNIEnv *, jclass, jint c, jint v) { web_tecla(c, v); }
+
+// ---- Diagnostico: se o jogo cair, grava o motivo em crash.txt e a saida do motor em log.txt (a Activity mostra na proxima abertura) ----
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <string.h>
+#include <unistd.h>
+#include <unwind.h>
+
+static char caminhoCrash[600];
+
+struct Pilha { void *pcs[48]; int n; };
+static _Unwind_Reason_Code coletaPilha(struct _Unwind_Context *c, void *a) {
+  Pilha *p = (Pilha *)a;
+  uintptr_t pc = _Unwind_GetIP(c);
+  if (pc && p->n < 48) p->pcs[p->n++] = (void *)pc;
+  return _URC_NO_REASON;
+}
+
+static void tratadorSinal(int sig, siginfo_t *si, void *) {
+  int fd = open(caminhoCrash, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+  if (fd >= 0) {
+    dprintf(fd, "sinal %d codigo %d endereco %p\n", sig, si->si_code, si->si_addr);
+    Pilha p; p.n = 0;
+    _Unwind_Backtrace(coletaPilha, &p);
+    for (int i = 0; i < p.n; i++) {
+      Dl_info d;
+      if (dladdr(p.pcs[i], &d) && d.dli_fname)
+        dprintf(fd, "#%d %s+0x%lx %s\n", i, strrchr(d.dli_fname, '/') ? strrchr(d.dli_fname, '/') + 1 : d.dli_fname,
+                (unsigned long)((uintptr_t)p.pcs[i] - (uintptr_t)d.dli_fbase), d.dli_sname ? d.dli_sname : "");
+      else dprintf(fd, "#%d %p\n", i, p.pcs[i]);
+    }
+    close(fd);
+  }
+  signal(sig, SIG_DFL);
+  raise(sig);
+}
+
+PONTE(void, iniciaLog)(JNIEnv *env, jclass, jstring dir) {
+  const char *d = env->GetStringUTFChars(dir, nullptr);
+  char ant[600], atual[600];
+  snprintf(caminhoCrash, sizeof caminhoCrash, "%s/crash.txt", d);
+  snprintf(ant, sizeof ant, "%s/log_anterior.txt", d);
+  snprintf(atual, sizeof atual, "%s/log.txt", d);
+  rename(atual, ant);
+  freopen(atual, "w", stdout);
+  dup2(fileno(stdout), 2);
+  setvbuf(stdout, nullptr, _IOLBF, 0);
+  env->ReleaseStringUTFChars(dir, d);
+  struct sigaction sa; memset(&sa, 0, sizeof sa);
+  sa.sa_sigaction = tratadorSinal; sa.sa_flags = SA_SIGINFO;
+  int sinais[] = {SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL};
+  for (int s : sinais) sigaction(s, &sa, nullptr);
+  printf("log iniciado\n");
+}

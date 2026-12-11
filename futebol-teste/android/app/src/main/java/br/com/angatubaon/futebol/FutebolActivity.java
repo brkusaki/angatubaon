@@ -36,9 +36,14 @@ public class FutebolActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle b) {
+        System.loadLibrary("SDL2");
+        System.loadLibrary("main");
+        String relatorio = leRelatorio();
+        Ponte.iniciaLog(getFilesDir().getAbsolutePath());
         try { preparaDados(); } catch (Exception e) { android.util.Log.e("Futebol", "dados", e); }
         super.onCreate(b);
         criaWebView();
+        if (relatorio != null) mostraRelatorio(relatorio);
     }
 
     // Copia os dados do jogo do APK para a pasta interna (so na primeira vez de cada versao) e ajusta o football.config.
@@ -115,6 +120,34 @@ public class FutebolActivity extends SDLActivity {
         mLayout.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         web.loadUrl(ORIGEM + "index.html");
         modoImersivo();
+    }
+
+    // Se a abertura anterior caiu, mostra o motivo (para tirar print e mandar) por cima do jogo.
+    private String leRelatorio() {
+        try {
+            File crash = new File(getFilesDir(), "crash.txt");
+            if (!crash.exists()) return null;
+            String r = "QUEDA NA ABERTURA ANTERIOR\n" + new String(java.nio.file.Files.readAllBytes(crash.toPath()), StandardCharsets.UTF_8);
+            crash.delete();
+            File log = new File(getFilesDir(), "log_anterior.txt");
+            if (log.exists()) {
+                String[] l = new String(java.nio.file.Files.readAllBytes(log.toPath()), StandardCharsets.UTF_8).split("\n");
+                StringBuilder sb = new StringBuilder("\n--- fim do log ---\n");
+                for (int i = Math.max(0, l.length - 30); i < l.length; i++) sb.append(l[i], 0, Math.min(l[i].length(), 160)).append('\n');
+                r += sb;
+            }
+            return r;
+        } catch (Exception e) { return null; }
+    }
+
+    private void mostraRelatorio(String texto) {
+        final android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.setBackgroundColor(0xEE000000);
+        android.widget.TextView t = new android.widget.TextView(this);
+        t.setTextColor(Color.WHITE); t.setTextSize(9); t.setPadding(24, 24, 24, 24); t.setText(texto + "\n(toque para fechar)");
+        sv.addView(t);
+        sv.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { sv.setVisibility(View.GONE); } });
+        mLayout.addView(sv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     private void modoImersivo() {

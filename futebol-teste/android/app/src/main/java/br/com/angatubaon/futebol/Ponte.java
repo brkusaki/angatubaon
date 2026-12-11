@@ -4,6 +4,7 @@ import android.webkit.JavascriptInterface;
 
 /** Liga a pagina (WebView) ao jogo nativo: cada metodo corresponde a uma funcao web_* do motor. */
 public class Ponte {
+    static native void iniciaLog(String dir);
     static native int pagina();
     static native void comando(int c, int a, int b, float x, float y);
     static native String times();

@@ -53,7 +53,9 @@ cmake -S "$ENGINE" -B "$OUT/cmk" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cma
 ninja -C "$OUT/cmk" -k 0 -j"$(nproc)" 2>&1 | tee "$OUT/ninja.log" | grep -E "error:|FAILED:|undefined|ninja:" || true
 test -f "$OUT/cmk/libmain.so"
 JNI="$PROJ/app/src/main/jniLibs/arm64-v8a"; mkdir -p "$JNI"
+cp "$OUT/cmk/libmain.so" "$OUT/libmain-simbolos.so"
 cp "$OUT/cmk/libmain.so" "$OUT/cmk/SDL/libSDL2.so" "$JNI/"
+"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$JNI/libmain.so"
 cp "$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$JNI/"
 ls -la "$JNI"
 echo "::endgroup::"

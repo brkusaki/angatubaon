@@ -21,6 +21,8 @@ file(GLOB SDL_HDRS ${DEPS}/SDL/include/*.h)
 file(COPY ${SDL_HDRS} ${DEPS}/SDL_image/SDL_image.h ${DEPS}/SDL_ttf/SDL_ttf.h DESTINATION ${CMAKE_BINARY_DIR}/inc/SDL2)
 
 # --- SDL_image (so decodificadores stb) e SDL_ttf (freetype junto, sem harfbuzz) ---
+# SDL_image e SDL_ttf estaticos procuram o alvo SDL2::SDL2-static: apontamos para o SDL2 compartilhado
+add_library(SDL2::SDL2-static ALIAS SDL2)
 set(BUILD_SHARED_LIBS OFF)
 set(SDL2IMAGE_SAMPLES OFF CACHE BOOL "" FORCE)
 set(SDL2IMAGE_VENDORED OFF CACHE BOOL "" FORCE)

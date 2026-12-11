@@ -12,7 +12,7 @@ index a3101fe..213244d 100644
          CPU_ZERO(&cpus);
          CPU_SET(affinity, &cpus);
 diff --git a/src/gamedefines.hpp b/src/gamedefines.hpp
-index 3ad4f67..5fc77d8 100755
+index 3ad4f67..fa04a4d 100755
 --- a/src/gamedefines.hpp
 +++ b/src/gamedefines.hpp
 @@ -151,8 +151,11 @@ struct TouchInfo {
@@ -22,7 +22,7 @@ index 3ad4f67..5fc77d8 100755
 +    tipoChute = 0;
    }
  
-+  int             tipoChute; // 0 normal, 1 colocado, 2 cavadinha
++  int             tipoChute; // 0 normal, 1 colocado, 2 cavadinha, 3 enfiada por cima
 +
    Vector3         inputDirection;
    float           inputPower;
@@ -89,15 +89,48 @@ index 03a6c27..a63e35a 100755
  #endif
  
    if (match) {
+diff --git a/src/hid/keyboard.cpp b/src/hid/keyboard.cpp
+index f27bdd8..ffafc83 100755
+--- a/src/hid/keyboard.cpp
++++ b/src/hid/keyboard.cpp
+@@ -7,6 +7,13 @@
+ #include "managers/usereventmanager.hpp"
+ 
+ #include "../main.hpp"
++#include "../webport.hpp"
++#ifdef WEB_PORT
++bool WebAnalogico();
++float WebEixo(float &x, float &y);
++#else
++static inline bool WebAnalogico() { return false; }
++#endif
+ 
+ HIDKeyboard::HIDKeyboard() {
+ 
+@@ -67,6 +74,13 @@ bool HIDKeyboard::GetPreviousButtonState(e_ButtonFunction buttonFunction) {
+ 
+ Vector3 HIDKeyboard::GetDirection() {
+   Vector3 inputDirection;
++  if (WebAnalogico()) {
++    float x, y;
++    if (WebEixo(x, y) < 0.2f) return inputDirection;
++    inputDirection = Vector3(x, y, 0);
++    inputDirection.Normalize(0);
++    return inputDirection;
++  }
+   if (GetButton(e_ButtonFunction_Left))  inputDirection.coords[0] -= 1;
+   if (GetButton(e_ButtonFunction_Right)) inputDirection.coords[0] += 1;
+   if (GetButton(e_ButtonFunction_Up))    inputDirection.coords[1] += 1;
 diff --git a/src/main.cpp b/src/main.cpp
-index 041a23f..ab5f165 100755
+index 041a23f..953708f 100755
 --- a/src/main.cpp
 +++ b/src/main.cpp
-@@ -16,7 +16,12 @@
+@@ -16,7 +16,13 @@
  #undef NOMINMAX
  #endif
  
 +#include "webport.hpp"
++#include <cmath>
  #include "main.hpp"
 +#ifdef ANDROID_PORT
 +#include <unistd.h>
@@ -106,7 +139,7 @@ index 041a23f..ab5f165 100755
  
  #include "base/utils.hpp"
  #include "base/math/bluntmath.hpp"
-@@ -289,6 +294,12 @@ static int game_main(int argc, char** argv) {
+@@ -289,6 +295,12 @@ static int game_main(int argc, char** argv) {
    chdir("/game");
    printf("main: iniciou\n");
  #endif
@@ -119,7 +152,7 @@ index 041a23f..ab5f165 100755
  
    // --- Config ------------------------------------------------------------------
    config = new Properties();
-@@ -464,7 +475,7 @@ static int game_main(int argc, char** argv) {
+@@ -464,7 +476,7 @@ static int game_main(int argc, char** argv) {
  
  
    // --- Run --------------------------------------------------------------------
@@ -128,7 +161,7 @@ index 041a23f..ab5f165 100755
    // macOS creates the window and pumps Cocoa events on the main thread.
    // The scheduler moves to a background thread; OpenGL rendering stays on
    // the renderer thread while RunMainLoop() pumps events until the game exits.
-@@ -543,8 +554,7 @@ int main(int argc, char** argv) { return game_main(argc, argv); }
+@@ -543,10 +555,15 @@ int main(int argc, char** argv) { return game_main(argc, argv); }
  extern "C" int pthread_setname_np(pthread_t, const char*) { return 0; }
  #endif
  
@@ -137,7 +170,15 @@ index 041a23f..ab5f165 100755
 +#ifdef WEB_PORT
  #include "managers/usereventmanager.hpp"
  // Entrada vinda da pagina (teclado e botoes de toque).
++static volatile float web_ex = 0, web_ey = 0;
++static volatile bool web_usou_eixo = false;
++// x para a direita, y para cima, comprimento de 0 a 1
++extern "C" EMSCRIPTEN_KEEPALIVE void web_eixo(float x, float y) { web_ex = x; web_ey = y; web_usou_eixo = true; }
++bool WebAnalogico() { return web_usou_eixo; }
++float WebEixo(float &x, float &y) { x = web_ex; y = web_ey; return std::sqrt(x * x + y * y); }
  extern "C" EMSCRIPTEN_KEEPALIVE void web_tecla(int codigo, int apertada) {
+   SDL_Event e; SDL_zero(e);
+   e.type = apertada ? SDL_KEYDOWN : SDL_KEYUP;
 diff --git a/src/managers/taskmanager.cpp b/src/managers/taskmanager.cpp
 index 15f4431..50644f8 100644
 --- a/src/managers/taskmanager.cpp
@@ -322,6 +363,63 @@ index 309d484..8abb89f 100755
    return page;
  
  }
+diff --git a/src/onthepitch/AIsupport/AIfunctions.cpp b/src/onthepitch/AIsupport/AIfunctions.cpp
+index 0a583f9..41b218c 100755
+--- a/src/onthepitch/AIsupport/AIfunctions.cpp
++++ b/src/onthepitch/AIsupport/AIfunctions.cpp
+@@ -29,6 +29,13 @@
+ #include "../player/humanoid/humanoid_utils.hpp"
+ 
+ #include "../../main.hpp"
++#include "webport.hpp"
++#ifdef WEB_PORT
++bool WebAnalogico();
++float WebEixo(float &x, float &y);
++#else
++static inline bool WebAnalogico() { return false; }
++#endif
+ 
+ // todo: do we need "match" stuff into MentalImage? especially GetPlayer, at the moment of writing that's the only method used here, so we could
+ // get rid of the match pointers.
+@@ -1106,14 +1113,14 @@ void AI_GetAutoPass(e_FunctionType passType, const Vector3 &vector, Vector3 &res
+       powerFactor;
+ }
+ 
+-void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDirection, float inputPower, float autoDirectionBias, float autoPowerBias, Vector3 &resultingDirection, float &resultingPower, Player *&targetPlayer, Player *forcedTargetPlayer) {
++void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDirection, float inputPower, float autoDirectionBias, float autoPowerBias, Vector3 &resultingDirection, float &resultingPower, Player *&targetPlayer, Player *forcedTargetPlayer, bool porCima) {
+ 
+   // cheat for digital input
+ 
+   bool fullAutoDirection = false;
+   bool fullAutoPower = false;
+   if (player->GetExternalController()) {
+-    if (static_cast<HumanController*>(player->GetExternalController())->GetHIDevice()->GetDeviceType() == e_HIDeviceType_Keyboard) {
++    if (static_cast<HumanController*>(player->GetExternalController())->GetHIDevice()->GetDeviceType() == e_HIDeviceType_Keyboard && !WebAnalogico()) {
+       fullAutoDirection = true;
+     }
+   }
+@@ -1251,7 +1258,7 @@ void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDir
+   //if (player->GetDebug()) SetRedDebugPilon(playerPos + resultingTargetRel);
+   //SetGreenDebugPilon(playerPos);
+ 
+-  AI_GetAutoPass(passType, resultingTargetRel, resultingDirection, resultingPower);
++  AI_GetAutoPass(porCima ? e_FunctionType_HighPass : passType, resultingTargetRel, resultingDirection, resultingPower);
+ }
+ 
+ Vector3 AI_GetShotDirection(Player *player, const Vector3 &inputDirection, float autoDirectionBias) {
+diff --git a/src/onthepitch/AIsupport/AIfunctions.hpp b/src/onthepitch/AIsupport/AIfunctions.hpp
+index cb876d7..549fc08 100755
+--- a/src/onthepitch/AIsupport/AIfunctions.hpp
++++ b/src/onthepitch/AIsupport/AIfunctions.hpp
+@@ -45,7 +45,7 @@ Player *AI_GetClosestPlayer(Team *team, const Vector3 &position, bool onlyAICont
+ void AI_GetClosestPlayers(Team *team, const Vector3 &position, bool onlyAIControlled, std::vector<Player*> &result, unsigned int playerCount = 3);
+ Player *AI_GetBestSwitchTargetPlayer(Match *match, Team *team, const Vector3 &desiredMovement);
+ void AI_GetAutoPass(e_FunctionType passType, const Vector3 &vector, Vector3 &resultingDirection, float &resultingPower);
+-void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDirection, float inputPower, float autoDirectionBias, float autoPowerBias, Vector3 &resultingDirection, float &resultingPower, Player *&targetPlayer, Player *forcedTargetPlayer = 0);
++void AI_GetPass(Player *player, e_FunctionType passType, const Vector3 &inputDirection, float inputPower, float autoDirectionBias, float autoPowerBias, Vector3 &resultingDirection, float &resultingPower, Player *&targetPlayer, Player *forcedTargetPlayer = 0, bool porCima = false);
+ Vector3 AI_GetShotDirection(Player *player, const Vector3 &inputDirection, float autoDirectionBias = 1.0f); // this is to get a 'rough' idea of where to shoot, so we can pick the proper animation. exact direction will be tweaked later on.
+ 
+ float AI_GetMindSet(e_PlayerRole role);
 diff --git a/src/onthepitch/ball.cpp b/src/onthepitch/ball.cpp
 index 3ece957..ba9f594 100755
 --- a/src/onthepitch/ball.cpp
@@ -435,11 +533,49 @@ index 1bfc7b0..92e1457 100755
              //printf("HIT: %s hits %s\n", (*objIter)->GetName().c_str(), (*victimIter)->GetName().c_str());
  
 diff --git a/src/onthepitch/player/controller/humancontroller.cpp b/src/onthepitch/player/controller/humancontroller.cpp
-index 15207f9..662e14c 100755
+index 15207f9..c4478cf 100755
 --- a/src/onthepitch/player/controller/humancontroller.cpp
 +++ b/src/onthepitch/player/controller/humancontroller.cpp
-@@ -188,6 +188,8 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
-         if (GetHIDevice()->GetDeviceType() == e_HIDeviceType_Keyboard) command.touchInfo.autoDirectionBias = 1.0f;
+@@ -7,6 +7,13 @@
+ #include "../../AIsupport/AIfunctions.hpp"
+ 
+ #include "../../../main.hpp"
++#include "webport.hpp"
++#ifdef WEB_PORT
++bool WebAnalogico();
++float WebEixo(float &x, float &y);
++#else
++static inline bool WebAnalogico() { return false; }
++#endif
+ 
+ HumanController::HumanController(Match *match, IHIDevice *hid) : PlayerController(match), hid(hid) {
+   Reset();
+@@ -145,7 +152,9 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+       } else if (actionButton == e_ButtonFunction_LongPass) {
+ 
+         PlayerCommand command;
+-        command.desiredFunctionType = e_FunctionType_LongPass;
++        bool porCima = hid->GetButton(e_ButtonFunction_Switch) && !match->IsInSetPiece(); // enfiada por cima
++        command.desiredFunctionType = porCima ? e_FunctionType_HighPass : e_FunctionType_LongPass;
++        if (porCima) command.touchInfo.tipoChute = 3;
+         command.useDesiredMovement = false;
+         command.useDesiredLookAt = false;
+ 
+@@ -154,7 +163,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+         command.touchInfo.inputPower = inputPower;
+         command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_throughpass_autodirection", _default_ThroughPass_AutoDirection);
+         command.touchInfo.autoPowerBias = GetConfiguration()->GetReal("gameplay_throughpass_autopower", _default_ThroughPass_AutoPower);
+-        AI_GetPass(CastPlayer(), command.desiredFunctionType, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, command.touchInfo.desiredDirection, command.touchInfo.desiredPower, command.touchInfo.targetPlayer);
++        AI_GetPass(CastPlayer(), e_FunctionType_LongPass, command.touchInfo.inputDirection, command.touchInfo.inputPower, command.touchInfo.autoDirectionBias, command.touchInfo.autoPowerBias, command.touchInfo.desiredDirection, command.touchInfo.desiredPower, command.touchInfo.targetPlayer, 0, porCima);
+ 
+         commandQueue.push_back(command);
+ 
+@@ -185,9 +194,11 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+         command.desiredVelocityFloat = inputVelocityFloat; // this is so we can use sprint/dribble buttons as shot modifiers
+         command.touchInfo.inputDirection = inputDirection;
+         command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_shot_autodirection", _default_Shot_AutoDirection);
+-        if (GetHIDevice()->GetDeviceType() == e_HIDeviceType_Keyboard) command.touchInfo.autoDirectionBias = 1.0f;
++        if (GetHIDevice()->GetDeviceType() == e_HIDeviceType_Keyboard && !WebAnalogico()) command.touchInfo.autoDirectionBias = 1.0f;
          command.touchInfo.desiredDirection = AI_GetShotDirection(CastPlayer(), command.touchInfo.inputDirection, command.touchInfo.autoDirectionBias);
          command.touchInfo.desiredPower = clamp(pow(gaugeFactor, 0.6f), 0.01f, 1.0f);
 +        if (hid->GetButton(e_ButtonFunction_Special)) command.touchInfo.tipoChute = 1;
@@ -447,7 +583,7 @@ index 15207f9..662e14c 100755
  
          commandQueue.push_back(command);
  
-@@ -200,7 +202,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+@@ -200,7 +211,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
  
      if (hid->GetButton(actionButton)) {
  
@@ -456,7 +592,7 @@ index 15207f9..662e14c 100755
  
          PlayerCommand command;
          command.desiredFunctionType = e_FunctionType_Sliding;
-@@ -213,12 +215,6 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+@@ -213,12 +224,6 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
  
        }
  
@@ -469,7 +605,7 @@ index 15207f9..662e14c 100755
        if (actionButton == e_ButtonFunction_KeeperRush) {
  
          team->GetController()->ApplyKeeperRush();
-@@ -286,7 +282,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+@@ -286,7 +291,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
  
      // interfere?
      bool byAnyMeans = false;
@@ -478,7 +614,7 @@ index 15207f9..662e14c 100755
      _InterfereCommand(commandQueue, byAnyMeans);
    }
  
-@@ -460,6 +456,7 @@ void HumanController::Process() {
+@@ -460,6 +465,7 @@ void HumanController::Process() {
    }
  
    if (hid->GetButton(e_ButtonFunction_Switch) && hasPossession) team->GetController()->ApplyAttackingRun();
@@ -486,6 +622,32 @@ index 15207f9..662e14c 100755
  
  }
  
+@@ -504,8 +510,10 @@ void HumanController::_GetHidInput(Vector3 &rawInputDirection, float &rawInputVe
+   } else {
+     if (hid->GetButton(e_ButtonFunction_Sprint)) rawInputVelocityFloat = sprintVelocity;
+     else if (hid->GetButton(e_ButtonFunction_Dribble)) rawInputVelocityFloat = dribbleVelocity;
+-    else if (hid->GetButton(e_ButtonFunction_Switch) && match->GetDesignatedPossessionPlayer() == CastPlayer()) rawInputVelocityFloat = idleVelocity;
++    else if (!WebAnalogico() && hid->GetButton(e_ButtonFunction_Switch) && match->GetDesignatedPossessionPlayer() == CastPlayer()) rawInputVelocityFloat = idleVelocity;
+     else rawInputVelocityFloat = walkVelocity;
++    float ex, ey;
++    if (WebAnalogico() && rawInputVelocityFloat == walkVelocity && WebEixo(ex, ey) < 0.6f) rawInputVelocityFloat = dribbleVelocity;
+     assert(rawInputDirection.GetLength() > 0.001f);
+     rawInputDirection.Normalize(); // hid should do this, but still
+   }
+diff --git a/src/onthepitch/player/humanoid/humanoid.cpp b/src/onthepitch/player/humanoid/humanoid.cpp
+index 3849682..40be381 100755
+--- a/src/onthepitch/player/humanoid/humanoid.cpp
++++ b/src/onthepitch/player/humanoid/humanoid.cpp
+@@ -478,7 +478,8 @@ void Humanoid::Process() {
+         float tmpBallPower = ballPower;
+         Player *tmpTargetPlayer = 0;
+         Player *forcedTargetPlayer = 0;
+-        AI_GetPass(CastPlayer(), currentAnim->originatingCommand.desiredFunctionType, inputDirection, currentAnim->originatingCommand.touchInfo.inputPower, currentAnim->originatingCommand.touchInfo.autoDirectionBias, currentAnim->originatingCommand.touchInfo.autoPowerBias, tmpBallDirection, tmpBallPower, tmpTargetPlayer, currentAnim->originatingCommand.touchInfo.forcedTargetPlayer);
++        bool porCima = currentAnim->originatingCommand.touchInfo.tipoChute == 3; // enfiada por cima: alvo de enfiada, bola alta
++        AI_GetPass(CastPlayer(), porCima ? e_FunctionType_LongPass : currentAnim->originatingCommand.desiredFunctionType, inputDirection, currentAnim->originatingCommand.touchInfo.inputPower, currentAnim->originatingCommand.touchInfo.autoDirectionBias, currentAnim->originatingCommand.touchInfo.autoPowerBias, tmpBallDirection, tmpBallPower, tmpTargetPlayer, currentAnim->originatingCommand.touchInfo.forcedTargetPlayer, porCima);
+         float maxDeviationAngle = 0.15f * pi;
+         radian angleDiff = tmpBallDirection.Get2D().GetAngle2D(ballDirection.Get2D());
+         if (fabs(angleDiff) <= maxDeviationAngle) {
 diff --git a/src/onthepitch/player/humanoid/humanoid_utils.cpp b/src/onthepitch/player/humanoid/humanoid_utils.cpp
 index 3598791..cf9bd24 100755
 --- a/src/onthepitch/player/humanoid/humanoid_utils.cpp

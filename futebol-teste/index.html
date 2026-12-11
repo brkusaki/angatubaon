@@ -187,7 +187,7 @@ const st=document.getElementById('status');
 const ANDROID=!!window.Ponte;
 // ===== Tela de carregamento (arte da coruja goleira + dicas) =====
 const DICAS=['<b>Passe:</b> ✕ ou S. Segure para um passe mais forte.','<b>Chute:</b> □ ou D. A barra de força mostra a potência.',
-  '<b>Enfiada:</b> △ ou W coloca a bola nas costas da zaga.','<b>Cruzamento:</b> ○ ou A.','<b>Chute colocado:</b> segure COLOCADO (RB) e chute. <b>Cavadinha:</b> segure TROCAR (LB) e chute.',
+  '<b>Enfiada:</b> △ ou W coloca a bola nas costas da zaga.','<b>Cruzamento:</b> ○ ou A.','<b>Chute colocado:</b> segure COLOCADO (RB) e chute. <b>Cavadinha:</b> segure TROCAR (LB) e chute.','<b>Enfiada por cima:</b> segure TROCAR (LB) e aperte △.','<b>Condução curta:</b> empurre o direcional só um pouco.',
   '<b>Sem a bola:</b> ✕ marca, ○ desarma em pé, □ dá o carrinho, △ chama o goleiro.','<b>Correr:</b> segure CORRER (RT), mas o jogador cansa.','<b>Trocar:</b> TROCAR passa o controle para quem está mais perto da bola.',
   'Dá para jogar com <b>controle Bluetooth</b>: Start pausa o jogo.','No celular, o modo <b>leve</b> deixa a partida mais lisa.',
   'Times da <b>Liga Brasileira</b>: nomes parecidos, escudos da casa.','A narração e as músicas do <b>Ritmo da Coruja</b> podem ser desligadas em Opções.'];
@@ -206,7 +206,7 @@ var Module={canvas:document.getElementById('canvas'),print:t=>console.log(t),pri
 if(ANDROID){const P=window.Ponte;
   Module.calledRun=true;
   Object.assign(Module,{_web_pagina:()=>P.pagina_(),_web_jogando:()=>P.jogando_(),_web_defesa:()=>P.defesa_(),_web_quadros:()=>P.quadros_(),_web_passos:()=>P.passos_(),_web_evento:()=>P.evento_(),
-    _web_tempo:i=>P.tempo_(i),_web_comando:(c,a,b,x,y)=>P.comando_(c,a,b,x||0,y||0),_web_tecla:(c,v)=>P.tecla_(c,v),
+    _web_tempo:i=>P.tempo_(i),_web_comando:(c,a,b,x,y)=>P.comando_(c,a,b,x||0,y||0),_web_tecla:(c,v)=>P.tecla_(c,v),_web_eixo:(x,y)=>P.eixo_(x,y),
     _web_times:()=>P.times_()||0,_web_info:()=>P.info_()||0,_web_escala3d:e=>P.escala3d_(e),_web_simples3d:s=>P.simples3d_(s)});
   document.documentElement.style.background=document.body.style.background='transparent'; // o jogo aparece por tras da pagina
   document.getElementById('canvas').remove();
@@ -306,14 +306,18 @@ const MAPA={0:['s','Enter'],1:['a'],2:['d'],3:['w'],4:['q'],5:['z'],6:['c'],7:['
 let antes=new Set();const repete={};
 // No Android o app le o controle e entrega aqui no mesmo formato do Gamepad API.
 function padAndroid(){const [m,x,y]=window.Ponte.controle_().split(',');return{buttons:Array.from({length:16},(_,i)=>({pressed:!!(+m&(1<<i))})),axes:[+x,+y]}}
+let eixoPad=[0,0],eixoPadAnt='0,0';
 (function controle(){requestAnimationFrame(controle);
-  const agora=new Set();
+  const agora=new Set();eixoPad=[0,0];
   for(const p of ANDROID?[padAndroid()]:navigator.getGamepads?navigator.getGamepads():[]){if(!p)continue;
     p.buttons.forEach((b,i)=>{if(b.pressed&&MAPA[i])MAPA[i].forEach(k=>agora.add(k))});
     const [x,y]=p.axes;
+    eixoPad=Math.hypot(x,y)>.15?[x,y]:[0,0];
     if(x>.38)agora.add('ArrowRight');if(x<-.38)agora.add('ArrowLeft');
     if(y>.38)agora.add('ArrowDown');if(y<-.38)agora.add('ArrowUp');
   }
+  if(String(eixoPad)!==eixoPadAnt&&Module._web_eixo&&!M.tela){ // a comparação vem antes: no 1º quadro o M ainda não existe
+    eixoPadAnt=String(eixoPad);Module._web_eixo(eixoPad[0],-eixoPad[1])}
   if(agora.size)document.body.classList.remove('toque');
   const t=performance.now();
   for(const k of agora)if(!antes.has(k)){tecla(k,1);repete[k]=t+380}
@@ -329,6 +333,7 @@ document.querySelectorAll('button').forEach(b=>{let t0=0,timer;const teclas=b.da
 const zona=document.getElementById('zona'),stick=document.getElementById('stick'),bola=document.getElementById('bola');let ativo=null,dir={},centro;
 function aponta(x,y){const n={ArrowRight:x>.38,ArrowLeft:x<-.38,ArrowDown:y>.38,ArrowUp:y<-.38};
   for(const k in n)if(n[k]!==!!dir[k])tecla(k,n[k]?1:0);dir=n;
+  if(Module._web_eixo&&!M.tela)Module._web_eixo(x,-y); // y do jogo é para cima
   bola.style.transform=`translate(${x*60}%,${y*60}%)`}
 function move(e){const r=stick.offsetWidth/2;let x=(e.clientX-centro.x)/r,y=(e.clientY-centro.y)/r;
   const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}aponta(x,y)}
@@ -362,7 +367,7 @@ let ant=null,parado=0;setInterval(()=>{if(!Module.calledRun||!Module._web_tempo)
 // ===== Menus em HTML =====
 // O jogo diz qual página de menu está aberta (_web_pagina) e a página pede ações por _web_comando.
 const PAG={MENU:0,INTRO:2,FASE:10,FIM:11,PAUSA:12};
-const DIF=[['FÁCIL',.3],['NORMAL',.6],['DIFÍCIL',.9]],DUR=[['5 MIN',0],['10 MIN',.25],['15 MIN',.5],['25 MIN',1]];
+const DIF=[['AMADOR',.35],['PROFISSIONAL',.6],['CLASSE MUNDIAL',.8],['LENDA',1]],DUR=[['5 MIN',0],['10 MIN',.25],['15 MIN',.5],['25 MIN',1]];
 const M={tique:0,tela:null,itens:[],foco:0,dados:null,logos:{},esperando:0,sair:0,
   esc:Object.assign({l1:0,t1:0,l2:0,t2:1,dif:1,dur:1},JSON.parse(localStorage.getItem('futebol-escolha')||'{}'))};
 const menuEl=document.getElementById('menu');

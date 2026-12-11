@@ -16,6 +16,7 @@ double web_tempo(int i);
 void web_escala3d(float e);
 void web_simples3d(float s);
 void web_tecla(int codigo, int apertada);
+void web_eixo(float x, float y);
 }
 
 #define PONTE(tipo, nome) extern "C" JNIEXPORT tipo JNICALL Java_br_com_angatubaon_futebol_Ponte_##nome
@@ -35,6 +36,7 @@ PONTE(jdouble, tempo)(JNIEnv *, jclass, jint i) { return web_tempo(i); }
 PONTE(void, escala3d)(JNIEnv *, jclass, jfloat e) { web_escala3d(e); }
 PONTE(void, simples3d)(JNIEnv *, jclass, jfloat s) { web_simples3d(s); }
 PONTE(void, tecla)(JNIEnv *, jclass, jint c, jint v) { web_tecla(c, v); }
+PONTE(void, eixo)(JNIEnv *, jclass, jfloat x, jfloat y) { web_eixo(x, y); }
 
 // ---- Diagnostico: se o jogo cair, grava o motivo em crash.txt e a saida do motor em log.txt (a Activity mostra na proxima abertura) ----
 #include <dlfcn.h>

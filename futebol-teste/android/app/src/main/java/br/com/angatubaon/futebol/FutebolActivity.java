@@ -127,7 +127,7 @@ public class FutebolActivity extends SDLActivity {
         String c = new String(java.nio.file.Files.readAllBytes(arq.toPath()), StandardCharsets.UTF_8);
         int[] r = resolucao();
         c = c.replaceAll("\"context_x\" \"[0-9]+\"", "\"context_x\" \"" + r[0] + "\"").replaceAll("\"context_y\" \"[0-9]+\"", "\"context_y\" \"" + r[1] + "\"");
-        String[][] padrao = {{"gameplay_agilityfactor", ".62"}, {"gameplay_accelerationfactor", ".6"}, {"gameplay_shortpass_autodirection", ".7"},
+        String[][] padrao = {{"gameplay_agilityfactor", ".72"}, {"gameplay_accelerationfactor", ".72"}, {"gameplay_shortpass_autodirection", ".7"},
             {"gameplay_shortpass_autopower", ".85"}, {"gameplay_throughpass_autodirection", ".6"}, {"gameplay_throughpass_autopower", ".85"},
             {"gameplay_highpass_autodirection", ".5"}, {"gameplay_highpass_autopower", ".7"}, {"gameplay_shot_autodirection", ".35"},
             {"camera_zoom", ".36"}, {"camera_height", ".3"}};

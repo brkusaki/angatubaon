@@ -18,6 +18,7 @@ public class Ponte {
     static native void escala3d(float e);
     static native void simples3d(float s);
     static native void tecla(int c, int v);
+    static native void eixo(float x, float y);
 
     // Estado do controle Bluetooth (lido pela Activity): botoes no layout padrao, eixos do direcional/analogico.
     static volatile int botoes = 0;
@@ -46,6 +47,7 @@ public class Ponte {
     @JavascriptInterface public void escala3d_(float e) { escala3d(e); }
     @JavascriptInterface public void simples3d_(float s) { simples3d(s); }
     @JavascriptInterface public void tecla_(int c, int v) { tecla(c, v); }
+    @JavascriptInterface public void eixo_(float x, float y) { eixo(x, y); }
     /** "botoes,x,y": botoes e uma mascara (bit i = botao i do layout padrao do Gamepad API). */
     @JavascriptInterface public String controle_() { return botoes + "," + eixoX + "," + eixoY; }
 }

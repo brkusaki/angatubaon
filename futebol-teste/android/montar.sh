@@ -17,7 +17,7 @@ cp "$RAIZ/futebol-teste/android/ponte.cpp" "$ENGINE/src/android_ponte.cpp"
 echo "::endgroup::"
 
 echo "::group::Bibliotecas"
-git clone -q --depth 1 -b release-2.26.5 https://github.com/libsdl-org/SDL "$DEPS/SDL"
+git clone -q --depth 1 -b release-2.30.9 https://github.com/libsdl-org/SDL "$DEPS/SDL"
 git clone -q --depth 1 -b release-2.6.3 https://github.com/libsdl-org/SDL_image "$DEPS/SDL_image"
 git clone -q --depth 1 -b release-2.20.2 https://github.com/libsdl-org/SDL_ttf "$DEPS/SDL_ttf"
 git -C "$DEPS/SDL_ttf" config submodule.external/freetype.url https://github.com/freetype/freetype.git

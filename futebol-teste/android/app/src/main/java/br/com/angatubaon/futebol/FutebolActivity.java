@@ -48,12 +48,17 @@ public class FutebolActivity extends SDLActivity {
 
     // Copia os dados do jogo do APK para a pasta interna (so na primeira vez de cada versao) e ajusta o football.config.
     private void preparaDados() throws Exception {
-        File dir = new File(getFilesDir(), "game");
+        File dir = getFilesDir(); // o SDL abre arquivos relativos a esta pasta, entao os dados ficam direto nela
         SharedPreferences sp = getSharedPreferences("futebol", MODE_PRIVATE);
         int versao = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         if (sp.getInt("dados", -1) != versao || !new File(dir, "football.config").exists()) {
-            apaga(dir);
-            dir.mkdirs();
+            // apaga so o que veio do zip (pastas e arquivos de nivel superior), preservando logs
+            try (ZipInputStream zip = new ZipInputStream(getAssets().open("game.zip"))) {
+                for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+                    String topo = e.getName().split("/")[0];
+                    apaga(new File(dir, topo));
+                }
+            }
             try (ZipInputStream zip = new ZipInputStream(getAssets().open("game.zip"))) {
                 byte[] buf = new byte[1 << 16];
                 for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {

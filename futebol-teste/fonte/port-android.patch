@@ -66,7 +66,7 @@ index 03a6c27..70d15ac 100755
  #endif
  
 diff --git a/src/main.cpp b/src/main.cpp
-index 041a23f..2a42e6e 100755
+index 041a23f..ab5f165 100755
 --- a/src/main.cpp
 +++ b/src/main.cpp
 @@ -16,7 +16,12 @@
@@ -87,8 +87,8 @@ index 041a23f..2a42e6e 100755
    printf("main: iniciou\n");
  #endif
 +#ifdef ANDROID_PORT
-+  { // os dados do jogo sao copiados do APK para a pasta interna do app na primeira abertura
-+    std::string pasta = std::string(SDL_AndroidGetInternalStoragePath()) + "/game";
++  { // os dados do jogo ficam direto na pasta interna do app (o SDL abre arquivos relativos a ela)
++    std::string pasta = SDL_AndroidGetInternalStoragePath(); // o SDL resolve caminhos relativos a partir daqui
 +    if (chdir(pasta.c_str()) != 0) printf("main: sem pasta de dados %s\n", pasta.c_str());
 +  }
 +#endif

@@ -36,12 +36,19 @@ public class FutebolActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle b) {
+        if (android.os.Build.VERSION.SDK_INT >= 28) { // ocupa tambem a area da camera frontal
+            android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
         System.loadLibrary("SDL2");
         System.loadLibrary("main");
         String relatorio = leRelatorio();
         Ponte.iniciaLog(getFilesDir().getAbsolutePath());
         try { preparaDados(); } catch (Exception e) { android.util.Log.e("Futebol", "dados", e); }
         super.onCreate(b);
+        int[] r = resolucao();
+        if (mSurface != null) mSurface.getHolder().setFixedSize(r[0], r[1]);
         criaWebView();
         if (relatorio != null) mostraRelatorio(relatorio);
     }
@@ -81,13 +88,19 @@ public class FutebolActivity extends SDLActivity {
         f.delete();
     }
 
+    // Resolucao do 3D: 540 de altura e largura na proporcao da tela real (o hardware amplia para a tela toda).
+    private int[] resolucao() {
+        DisplayMetrics m = new DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(m);
+        double prop = (double) Math.max(m.widthPixels, m.heightPixels) / Math.min(m.widthPixels, m.heightPixels);
+        return new int[]{(int) (Math.round(540 * prop / 8) * 8), 540};
+    }
+
     // Mesmos ajustes que a versao web faz: tela na proporcao do celular e jogabilidade estilo FIFA 15.
     private void ajustaConfig(File arq) throws Exception {
         String c = new String(java.nio.file.Files.readAllBytes(arq.toPath()), StandardCharsets.UTF_8);
-        DisplayMetrics m = getResources().getDisplayMetrics();
-        double prop = Math.min(2.25, Math.max(16.0 / 9, (double) Math.max(m.widthPixels, m.heightPixels) / Math.min(m.widthPixels, m.heightPixels)));
-        long x = Math.round(540 * prop / 8) * 8;
-        c = c.replace("\"context_x\" \"960\"", "\"context_x\" \"" + x + "\"");
+        int[] r = resolucao();
+        c = c.replaceAll("\"context_x\" \"[0-9]+\"", "\"context_x\" \"" + r[0] + "\"").replaceAll("\"context_y\" \"[0-9]+\"", "\"context_y\" \"" + r[1] + "\"");
         String[][] padrao = {{"gameplay_agilityfactor", ".62"}, {"gameplay_accelerationfactor", ".6"}, {"gameplay_shortpass_autodirection", ".7"},
             {"gameplay_shortpass_autopower", ".85"}, {"gameplay_throughpass_autodirection", ".6"}, {"gameplay_throughpass_autopower", ".85"},
             {"gameplay_highpass_autodirection", ".5"}, {"gameplay_highpass_autopower", ".7"}, {"gameplay_shot_autodirection", ".35"},

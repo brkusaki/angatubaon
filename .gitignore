@@ -3,3 +3,4 @@ test-results/
 playwright-report/
 ferramentas/gas/
 ferramentas/blender-mcp-addon.py
+__pycache__/

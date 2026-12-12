@@ -250,7 +250,7 @@ const MUSICAS=ANDROID?'musicas/':'../musicas/'; // no app as faixas vão dentro 
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=17';
+const VERSAO='?v=18';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -289,6 +289,7 @@ function iniciaAndroid(){
   menuEl.querySelector('[data-troca="quadros"]').remove();
   menuEl.querySelectorAll('#t-opcoes [data-l]').forEach(x=>{if(+x.dataset.l>1)x.dataset.l-=1});
   document.getElementById('fps').style.display='none'; // versão final do app: sem contador
+  document.querySelector('#t-opcoes').insertAdjacentHTML('beforeend','<small class="medidas" style="font:600 2vmin system-ui;opacity:.55;text-transform:none"></small>'); // medidas da tela, para ajustar bordas
   // recua os botões da direita quando o app avisa que tem barra ou câmera ali
   setInterval(()=>{const m=window.Ponte.margem_();document.documentElement.style.setProperty('--md',m?m+'px':'env(safe-area-inset-right,0px)')},1000);
 }
@@ -392,8 +393,7 @@ function hudTick(){if(!Module.calledRun||!Module._web_hud)return;let h;try{h=JSO
       txt(tm.querySelector('b'),(t.sigla||t.nome.slice(0,3)).toUpperCase());tm.querySelector('img').src=esc;hudEl('plq'+i).querySelector('.esc').src=esc})}
   const s=Math.floor(h.t/1000);txt(document.querySelector('#placar .rel'),String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'));
   txt(document.querySelector('#placar .gol'),h.g[0]+' - '+h.g[1]);
-  // o 2D do motor é 16:9 no meio da tela: converte o x para a tela inteira
-  const A=innerWidth/innerHeight,px=x=>(A>16/9?50+(x-50)*(16/9)/A:x)+'%';
+  const px=x=>x+'%'; // o motor já manda em % da imagem 3D inteira (que ocupa a tela toda)
   h.j.forEach((j,i)=>{const vivo=h.q-j.q<4&&j.n,p=hudEl('plq'+i);p.classList.toggle('on',!!vivo);if(!vivo)return;
     txt(p.querySelector('.nm'),j.n);const e=Math.max(0,Math.min(1,j.e));p.querySelector('.en i').style.width=(e*100)+'%'});
   // triângulo em cima do jogador controlado e barra de força nos pés dele (time da pessoa = 0)
@@ -465,6 +465,7 @@ function trocaValor(qual,d){const e=M.esc,D=dados();
 function mostra(){const e=M.esc,D=dados(),q=s=>menuEl.querySelector('[data-troca="'+s+'"] .meio');
   q('graficos').textContent=ANDROID?'IMAGEM '+NITIDEZ[nitNova]+(nitNova!==nitAtual?' (REABRE)':''):'GRÁFICO '+(leve?'LEVE':'NORMAL');
   q('camera').textContent='CÂMERA '+(camAberta()?'ABERTA':'DE TV');
+  if(ANDROID){const md=menuEl.querySelector('.medidas');if(md)md.textContent=window.Ponte.medidas_()}
   q('musica').textContent='MÚSICA '+(localStorage.getItem('futebol-musica')==='nao'?'DESLIGADA':'LIGADA');
   q('narracao').textContent='NARRAÇÃO '+(localStorage.getItem('futebol-narracao')==='nao'?'DESLIGADA':'LIGADA');
   if(!ANDROID)q('quadros').textContent=limite30()?'30 FPS FIXO (MAIS LISO)':'FPS LIVRE (ATÉ 60)';

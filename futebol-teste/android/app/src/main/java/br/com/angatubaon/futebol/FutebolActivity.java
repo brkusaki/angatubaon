@@ -204,9 +204,16 @@ public class FutebolActivity extends SDLActivity {
         int[] pos = new int[2];
         web.getLocationOnScreen(pos);
         int fora = Math.max(0, pos[0] + web.getWidth() - m.widthPixels); // pagina passando da tela
-        Ponte.margemDireita = Math.round((Math.max(barra, camera) + fora) / m.density);
+        // parte da direita coberta pelo sistema (barra de navegacao escondida que ainda pinta preto, etc.)
+        android.graphics.Rect vis = new android.graphics.Rect();
+        web.getWindowVisibleDisplayFrame(vis);
+        int coberta = Math.max(0, pos[0] + web.getWidth() - vis.right);
+        int escondida = 0;
+        if (android.os.Build.VERSION.SDK_INT >= 30) escondida = in.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars()).right;
+        Ponte.margemDireita = Math.round(Math.max(Math.max(barra, camera) + fora, Math.max(coberta, escondida)) / m.density);
         Ponte.medidas = "tela " + m.widthPixels + "x" + m.heightPixels + " · pagina " + web.getWidth() + "x" + web.getHeight()
-            + " em " + pos[0] + "," + pos[1] + " · barra " + barra + " · camera " + camera;
+            + " em " + pos[0] + "," + pos[1] + " · barra " + barra + " · camera " + camera
+            + " · visivel " + vis.left + "-" + vis.right + " · escondida " + escondida + " · margem " + Ponte.margemDireita + "dp";
     }
 
     // Se a abertura anterior caiu, mostra o motivo (para tirar print e mandar) por cima do jogo.

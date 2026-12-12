@@ -240,7 +240,7 @@ const MUSICAS=ANDROID?'musicas/':'../musicas/'; // no app as faixas vão dentro 
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=15';
+const VERSAO='?v=16';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -389,7 +389,9 @@ function hudTick(){if(!Module.calledRun||!Module._web_hud)return;let h;try{h=JSO
     b.style.width=(e*100)+'%';b.style.background=e>.6?'#2ecc71':e>.35?'#ffd21f':'#ff5a4a';
     txt(nj,j.n);const A=innerWidth/innerHeight;nj.style.left=(A>16/9?50+(j.x-50)*(16/9)/A:j.x)+'%'; // o 2D do motor é 16:9 no meio da tela
     nj.style.top=j.y+'%'})}
-(function hudQuadro(){requestAnimationFrame(hudQuadro);hudTick()})(); // a cada quadro, para o nome acompanhar o jogador
+// a cada quadro, para o nome acompanhar o jogador. O try é necessário: no app o Module já existe antes de a página
+// terminar de carregar, e o 1º quadro acessaria o M antes de ele existir (isso travava a tela de carregamento).
+(function hudQuadro(){requestAnimationFrame(hudQuadro);try{hudTick()}catch(e){}})();
 setInterval(()=>{if(!Module.calledRun||!Module._web_jogando)return;
   document.body.classList.toggle('jogo',!!Module._web_jogando());
   const d=!!(Module._web_defesa&&Module._web_defesa());

@@ -138,8 +138,9 @@ body:not(.app) button.so-app{display:none!important}
     <div class="sel" data-l="1" data-troca="quadros"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
     <div class="sel" data-l="2" data-troca="narracao"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
     <div class="sel" data-l="3" data-troca="musica"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
-    <div class="bt" data-l="4" data-acao="opcoesjogo"><span>MAIS OPÇÕES (SOM, TECLAS…)</span></div>
-    <div class="bt" data-l="5" data-acao="voltar"><span>VOLTAR</span></div>
+    <div class="sel" data-l="4" data-troca="camera"><i class="seta" data-d="-1">◀</i><span class="meio"></span><i class="seta" data-d="1">▶</i></div>
+    <div class="bt" data-l="5" data-acao="opcoesjogo"><span>MAIS OPÇÕES (SOM, TECLAS…)</span></div>
+    <div class="bt" data-l="6" data-acao="voltar"><span>VOLTAR</span></div>
   </div>
   <div class="tela" id="t-creditos">
     <h2>CRÉDITOS</h2>
@@ -176,7 +177,7 @@ body:not(.app) button.so-app{display:none!important}
 <button class="jogo" style="right:calc(2vmin + 28vmin);bottom:17vmin" data-def="CARRINHO" data-k="d"><b style="color:#f49ac1">□</b><i>CHUTE</i></button>
 <button class="jogo" style="right:calc(2vmin + 14vmin);bottom:31vmin" data-def="GOLEIRO" data-k="w"><b style="color:#7fe0b0">△</b><i>ENFIADA</i></button>
 <button class="jogo p" style="right:2vmin;bottom:43vmin" data-k="e">CORRER</button>
-<button class="jogo p so-app" style="right:calc(2vmin + 31vmin);bottom:42vmin" data-k="z" data-def="2º HOMEM">COLOCADO</button>
+<button class="jogo p" style="right:calc(2vmin + 31vmin);bottom:42vmin" data-k="z" data-def="2º HOMEM">COLOCADO</button>
 <button class="jogo p" style="left:3vmin;bottom:calc(34vmin + 28px)" data-k="q">TROCAR</button>
 <button class="jogo p" style="left:2vmin;top:2vmin" data-k="Escape">❚❚</button>
 <button class="menu" style="right:5vmin;bottom:5vmin" data-k="Enter">OK</button>
@@ -187,7 +188,7 @@ const st=document.getElementById('status');
 const ANDROID=!!window.Ponte;
 // ===== Tela de carregamento (arte da coruja goleira + dicas) =====
 const DICAS=['<b>Passe:</b> ✕ ou S. Segure para um passe mais forte.','<b>Chute:</b> □ ou D. A barra de força mostra a potência.',
-  '<b>Enfiada:</b> △ ou W coloca a bola nas costas da zaga.','<b>Cruzamento:</b> ○ ou A.','<b>Chute colocado:</b> segure COLOCADO (RB) e chute. <b>Cavadinha:</b> segure TROCAR (LB) e chute.','<b>Enfiada por cima:</b> segure TROCAR (LB) e aperte △.','<b>Condução curta:</b> empurre o direcional só um pouco.',
+  '<b>Enfiada:</b> △ ou W coloca a bola nas costas da zaga.','<b>Cruzamento:</b> ○ ou A.','<b>Passe forte:</b> segure COLOCADO (RB) e passe.','<b>Chute colocado:</b> segure COLOCADO (RB) e chute. <b>Cavadinha:</b> segure TROCAR (LB) e chute.','<b>Enfiada por cima:</b> segure TROCAR (LB) e aperte △.','<b>Condução curta:</b> empurre o direcional só um pouco.',
   '<b>Sem a bola:</b> ✕ marca, ○ desarma em pé, □ dá o carrinho, △ chama o goleiro.','<b>Correr:</b> segure CORRER (RT), mas o jogador cansa.','<b>Trocar:</b> TROCAR passa o controle para quem está mais perto da bola.',
   'Dá para jogar com <b>controle Bluetooth</b>: Start pausa o jogo.','No celular, o modo <b>leve</b> deixa a partida mais lisa.',
   'Times da <b>Liga Brasileira</b>: nomes parecidos, escudos da casa.','A narração e as músicas do <b>Ritmo da Coruja</b> podem ser desligadas em Opções.'];
@@ -211,11 +212,11 @@ if(ANDROID){const P=window.Ponte;
   document.documentElement.style.background=document.body.style.background='transparent'; // o jogo aparece por tras da pagina
   document.getElementById('canvas').remove();
 }
-const MUSICAS=ANDROID?'https://angatubaon.com.br/musicas/':'../musicas/';
+const MUSICAS=ANDROID?'musicas/':'../musicas/'; // no app as faixas vão dentro do APK
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=12';
+const VERSAO='?v=13';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -230,7 +231,7 @@ Module.onRuntimeInitialized=()=>{
   // Jogabilidade estilo FIFA 15: mais rápido e ágil, passe e lançamento assistidos, câmera mais perto.
   // Só entra se a pessoa ainda não mexeu nesses ajustes nas opções do jogo.
   try{let c=FS.readFile('/game/football.config',{encoding:'utf8'});
-    const padrao={gameplay_agilityfactor:.62,gameplay_accelerationfactor:.6,gameplay_shortpass_autodirection:.7,gameplay_shortpass_autopower:.85,
+    const padrao={gameplay_agilityfactor:.72,gameplay_accelerationfactor:.72,gameplay_shortpass_autodirection:.7,gameplay_shortpass_autopower:.85,
       gameplay_throughpass_autodirection:.6,gameplay_throughpass_autopower:.85,gameplay_highpass_autodirection:.5,gameplay_highpass_autopower:.7,
       gameplay_shot_autodirection:.35,camera_zoom:.36,camera_height:.3};
     for(const k in padrao)if(!c.includes('"'+k+'"'))c+='\n"'+k+'" "'+padrao[k]+'"';
@@ -384,10 +385,16 @@ function logo(arq){if(!arq)return '';
   if(M.logos[arq]===undefined){try{M.logos[arq]=URL.createObjectURL(new Blob([FS.readFile('/game/'+arq)],{type:/\.jpe?g$/i.test(arq)?'image/jpeg':'image/png'}))}catch(e){M.logos[arq]=''}}
   return M.logos[arq]}
 const ciclo=(v,n,d)=>(v+d+n)%n;
+// câmera de TV (padrão, estilo transmissão) ou a aberta original; o motor troca na hora (comando 7)
+const camAberta=()=>localStorage.getItem('futebol-camera')==='aberta';
+function enviaCamera(){if(Module.calledRun&&Module._web_comando)Module._web_comando(7,camAberta()?1:4,0,0,0)}
+let camEnviada=false;
+setInterval(()=>{if(!camEnviada&&Module.calledRun&&Module._web_pagina&&Module._web_pagina()===PAG.MENU){camEnviada=true;enviaCamera()}},500);
 function trocaValor(qual,d){const e=M.esc,D=dados();
   if(qual==='graficos'&&ANDROID){nitNova=ciclo(nitNova,3,d);mostra();return}
   if(qual==='graficos'){localStorage.setItem('futebol-graficos',leve?'normal':'leve');location.reload();return}
   if(qual==='musica'){localStorage.setItem('futebol-musica',localStorage.getItem('futebol-musica')==='nao'?'sim':'nao');musica()}
+  if(qual==='camera'){localStorage.setItem('futebol-camera',camAberta()?'tv':'aberta');enviaCamera()}
   if(qual==='narracao')localStorage.setItem('futebol-narracao',localStorage.getItem('futebol-narracao')==='nao'?'sim':'nao');
   if(qual==='quadros'){localStorage.setItem('futebol-quadros',limite30()?'livre':'30');aplicaQuadros()}
   if(qual==='dif')e.dif=ciclo(e.dif,DIF.length,d);
@@ -401,6 +408,7 @@ function trocaValor(qual,d){const e=M.esc,D=dados();
 function mostra(){const e=M.esc,D=dados(),q=s=>menuEl.querySelector('[data-troca="'+s+'"] .meio');
   q('graficos').textContent=ANDROID?'IMAGEM '+NITIDEZ[nitNova]+(nitNova!==nitAtual?' (REABRE)':''):'GRÁFICO '+(leve?'LEVE':'NORMAL');
   if(ANDROID){const md=menuEl.querySelector('.medidas');if(md)md.textContent=window.Ponte.medidas_()}
+  q('camera').textContent='CÂMERA '+(camAberta()?'ABERTA':'DE TV');
   q('musica').textContent='MÚSICA '+(localStorage.getItem('futebol-musica')==='nao'?'DESLIGADA':'LIGADA');
   q('narracao').textContent='NARRAÇÃO '+(localStorage.getItem('futebol-narracao')==='nao'?'DESLIGADA':'LIGADA');
   if(!ANDROID)q('quadros').textContent=limite30()?'30 FPS FIXO (MAIS LISO)':'FPS LIVRE (ATÉ 60)';

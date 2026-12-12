@@ -12,7 +12,7 @@ index a3101fe..213244d 100644
          CPU_ZERO(&cpus);
          CPU_SET(affinity, &cpus);
 diff --git a/src/gamedefines.hpp b/src/gamedefines.hpp
-index 3ad4f67..fa04a4d 100755
+index 3ad4f67..7627277 100755
 --- a/src/gamedefines.hpp
 +++ b/src/gamedefines.hpp
 @@ -151,8 +151,11 @@ struct TouchInfo {
@@ -22,7 +22,7 @@ index 3ad4f67..fa04a4d 100755
 +    tipoChute = 0;
    }
  
-+  int             tipoChute; // 0 normal, 1 colocado, 2 cavadinha, 3 enfiada por cima
++  int             tipoChute; // 0 normal, 1 colocado, 2 cavadinha, 3 enfiada por cima, 4 passe forte
 +
    Vector3         inputDirection;
    float           inputPower;
@@ -294,7 +294,7 @@ index 6d1f833..42390ab 100755
  #endif
  
 diff --git a/src/menu/menutask.cpp b/src/menu/menutask.cpp
-index e200ff6..cb64751 100755
+index e200ff6..62976a0 100755
 --- a/src/menu/menutask.cpp
 +++ b/src/menu/menutask.cpp
 @@ -2,6 +2,7 @@
@@ -316,7 +316,28 @@ index e200ff6..cb64751 100755
  #include "utils/database.hpp"
  #include <boost/filesystem.hpp>
  
-@@ -266,7 +267,7 @@ MenuTask::~MenuTask() {
+@@ -114,7 +115,7 @@ static void WebMenu(Gui2WindowManager *windowManager) {
+       SideSelection side;
+       side.controllerID = i;
+       side.controllerImage = 0;
+-      side.side = (i == 0) ? -1 : 0;
++      side.side = (i == 0 && !GetConfiguration()->GetBool("web_ia_contra_ia", false)) ? -1 : 0; // teste: IA contra IA
+       sides.push_back(side);
+     }
+     GetMenuTask()->SetControllerSetup(sides);
+@@ -146,6 +147,11 @@ static void WebMenu(Gui2WindowManager *windowManager) {
+     MatchPhasePage *fase = static_cast<MatchPhasePage*>(page);
+     if (web_cmd_a == 1) fase->ContinueGame();
+     if (web_cmd_a == 2) fase->GoGamePlan();
++  } else if (cmd == 7) { // camera: 1 aberta, 4 TV (vale na hora, ate no meio da partida)
++    extern int webCamModo;
++    webCamModo = web_cmd_a == 1 ? 1 : 4;
++    GetConfiguration()->Set("camera_modo", (real)webCamModo);
++    GetConfiguration()->SaveFile(GetConfigFilename());
+   } else if (cmd == 6 && pagina == e_PageID_GameOver) { // fim de jogo: 1 jogar de novo, 2 menu
+     GameOverPage *fim = static_cast<GameOverPage*>(page);
+     if (web_cmd_a == 1) fim->GoRematch();
+@@ -266,7 +272,7 @@ MenuTask::~MenuTask() {
  
  void MenuTask::ProcessPhase() {
  
@@ -442,7 +463,7 @@ index 3ece957..ba9f594 100755
  #endif
        }
 diff --git a/src/onthepitch/match.cpp b/src/onthepitch/match.cpp
-index 1bfc7b0..92e1457 100755
+index 1bfc7b0..1fff8c7 100755
 --- a/src/onthepitch/match.cpp
 +++ b/src/onthepitch/match.cpp
 @@ -2,6 +2,7 @@
@@ -453,7 +474,23 @@ index 1bfc7b0..92e1457 100755
  #include "match.hpp"
  
  // Modified: optional PASS reporting adapted from Tijmen Krijnen; see FORK_BRANCH_INVENTORY.md (R030).
-@@ -225,7 +226,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
+@@ -17,6 +18,7 @@
+ #include "scene/objects/light.hpp"
+ 
+ #include "managers/resourcemanagerpool.hpp"
++extern int webCamModo;
+ #include "scene/resources/soundbuffer.hpp"
+ 
+ #include "base/geometry/triangle.hpp"
+@@ -174,6 +176,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
+   cameraUserHeight = GetConfiguration()->GetReal("camera_height", _default_CameraHeight);
+   cameraUserFOV = GetConfiguration()->GetReal("camera_fov", _default_CameraFOV);
+   cameraUserAngleFactor = GetConfiguration()->GetReal("camera_anglefactor", _default_CameraAngleFactor);
++  webCamModo = GetConfiguration()->GetInt("camera_modo", 4);
+ 
+   autoUpdateIngameCamera = true;
+ 
+@@ -225,7 +228,7 @@ Match::Match(MatchData *matchData, const std::vector<IHIDevice*> &controllers) :
  
    Log(e_Notice, "Match", "Match", "Generating pitch");
  
@@ -462,7 +499,7 @@ index 1bfc7b0..92e1457 100755
    // Web: um quarto dos pontos. Carrega bem mais rapido e a tela do celular nao mostra a diferenca.
    GeneratePitch(1024, 512, 512, 256, 1024, 512);
  #else
-@@ -453,8 +454,8 @@ void Match::CaptureReportLineup() {
+@@ -453,8 +456,8 @@ void Match::CaptureReportLineup() {
    }
  }
  
@@ -473,7 +510,7 @@ index 1bfc7b0..92e1457 100755
  // Fila de lances para a pagina narrar (um produtor: a logica; um consumidor: a pagina).
  // Codigo = lance * 100 + time * 10 + fase. Lances 0..13 = match_report::Action; 20 trave, 21 fim de jogo, 22 troca de fase.
  static volatile int web_fila[64];
-@@ -476,7 +477,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int web_evento() {
+@@ -476,7 +479,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int web_evento() {
  
  void Match::StoreMatchAction(match_report::Action action, Player *actor,
                              int actorTeamID, int beneficiaryTeamID) {
@@ -482,7 +519,52 @@ index 1bfc7b0..92e1457 100755
    {
      Team *t = actor ? actor->GetTeam() : actorTeamID >= 0 && actorTeamID < 2 ? teams[actorTeamID] : nullptr;
      WebEvento((int)action, t ? t->GetID() : -1, (int)GetMatchPhase());
-@@ -978,7 +979,7 @@ void Match::Process() {
+@@ -836,6 +839,9 @@ void Match::SetCameraParams(float zoom, float height, float fov, float angleFact
+   cameraUserAngleFactor = angleFactor;
+ }
+ 
++// 1 = camera aberta original, 4 = camera de TV (estilo transmissao do FIFA); a pagina troca pelo comando 7
++int webCamModo = 4;
++
+ void Match::UpdateIngameCamera() {
+   // camera
+ 
+@@ -886,7 +892,7 @@ void Match::UpdateIngameCamera() {
+ 
+   // normal cam
+ 
+-  int camMethod = 1; // 1 == wide, 2 == birds-eye, 3 == tele
++  int camMethod = webCamModo; // 1 == wide, 2 == birds-eye, 3 == tele, 4 == tv
+ 
+   if (!IsGoalScored() || (IsGoalScored() && goalScoredTimer < 1000)) {
+ 
+@@ -906,6 +912,25 @@ void Match::UpdateIngameCamera() {
+       cameraNearCap = cameraNodePosition.coords[2];
+       cameraFarCap = 200;
+ 
++    } else if (camMethod == 4) {
++
++      // camera de TV: fica na arquibancada principal (lado de baixo da tela), anda pouco e gira para seguir o lance,
++      // fechando o zoom quando a jogada vai para longe
++      float dist = 50.0f + cameraUserZoom * 22.0f;          // da linha do meio ate a camera
++      float alt = 16.0f + cameraUserHeight * 16.0f;
++      Vector3 alvo = average * Vector3(1.0f, 0.85f, 0.0f);
++      Vector3 pos(clamp(average.coords[0] * 0.45f, -pitchHalfW * 0.6f, pitchHalfW * 0.6f), -dist, alt);
++      Vector3 d = alvo - pos;
++      float horiz = std::sqrt(d.coords[0] * d.coords[0] + d.coords[1] * d.coords[1]);
++      cameraNodeOrientation.SetAngleAxis(std::atan2(-d.coords[0], d.coords[1]), Vector3(0, 0, 1));
++      cameraOrientation.SetAngleAxis(std::atan2(horiz, alt), Vector3(1, 0, 0));
++      cameraNodePosition = pos;
++      // ~25 m de campo na vertical da tela, seja qual for a distancia
++      float alcance = std::sqrt(horiz * horiz + alt * alt);
++      cameraFOV = 2.0f * std::atan(9.5f / alcance) * 180.0f / pi * (0.8f + cameraUserFOV * 0.5f);
++      cameraNearCap = 10;
++      cameraFarCap = 260;
++
+     } else if (camMethod == 2) {
+ 
+       // birds-eye cam
+@@ -978,7 +1003,7 @@ void Match::Process() {
    if (gameOver) {
      // todonow: just once ^
      sig_OnGameOver(this);
@@ -491,7 +573,7 @@ index 1bfc7b0..92e1457 100755
      WebEvento(21, -1, 0); // fim de jogo (narracao)
  #endif
    }
-@@ -1294,8 +1295,8 @@ void Match::PreparePutBuffers() {
+@@ -1294,8 +1319,8 @@ void Match::PreparePutBuffers() {
    buf_actualTime_ms = actualTime_ms;
  }
  
@@ -502,7 +584,7 @@ index 1bfc7b0..92e1457 100755
  static volatile double web_atraso_ms = 0;
  extern "C" EMSCRIPTEN_KEEPALIVE double web_atraso() { return web_atraso_ms; } // quanto a logica esta atras do relogio
  // Para testes: relogio original (1) ou novo (0), e posicao da camera mostrada.
-@@ -1315,7 +1316,7 @@ void Match::FetchPutBuffers() {
+@@ -1315,7 +1340,7 @@ void Match::FetchPutBuffers() {
    timeSincePreviousPut_ms = time_ms - GetPreviousPutTime_ms();
    previousPutTime_ms = time_ms;
    unsigned long putTime_ms = time_ms;// - gameSequenceInfo.startTime_ms; // test: + PredictFrameTimeToGo_ms(7) - 15;
@@ -511,7 +593,7 @@ index 1bfc7b0..92e1457 100755
    {
      // Web: no celular a logica (100 passos/s) atrasa e depois recupera em rajadas. O original mostrava
      // "agora - 20 ms": quando o atraso passava de 20 ms os jogadores congelavam e depois pulavam.
-@@ -1364,7 +1365,7 @@ void Match::FetchPutBuffers() {
+@@ -1364,7 +1389,7 @@ void Match::FetchPutBuffers() {
    fetchedbuf_cameraOrientation = buf_cameraOrientation.GetValue(putTime_ms);
    fetchedbuf_cameraNodeOrientation = buf_cameraNodeOrientation.GetValue(putTime_ms);
    fetchedbuf_cameraNodePosition = buf_cameraNodePosition.GetValue(putTime_ms);
@@ -520,7 +602,7 @@ index 1bfc7b0..92e1457 100755
    web_cam_x = fetchedbuf_cameraNodePosition.coords[0]; web_cam_y = fetchedbuf_cameraNodePosition.coords[1];
  #endif
    fetchedbuf_cameraFOV = buf_cameraFOV.GetValue(putTime_ms);
-@@ -2064,8 +2065,9 @@ void Match::CheckHumanoidCollision(Player *p1, Player *p2, std::vector<PlayerBou
+@@ -2064,8 +2089,9 @@ void Match::CheckHumanoidCollision(Player *p1, Player *p2, std::vector<PlayerBou
  
          std::string bodyPartName = (*victimIter)->GetName();
          if (bodyPartName.compare("left_foot") == 0 || bodyPartName.compare("right_foot") == 0 ||
@@ -533,7 +615,7 @@ index 1bfc7b0..92e1457 100755
              //printf("HIT: %s hits %s\n", (*objIter)->GetName().c_str(), (*victimIter)->GetName().c_str());
  
 diff --git a/src/onthepitch/player/controller/humancontroller.cpp b/src/onthepitch/player/controller/humancontroller.cpp
-index 15207f9..c4478cf 100755
+index 15207f9..51066c0 100755
 --- a/src/onthepitch/player/controller/humancontroller.cpp
 +++ b/src/onthepitch/player/controller/humancontroller.cpp
 @@ -7,6 +7,13 @@
@@ -550,7 +632,15 @@ index 15207f9..c4478cf 100755
  
  HumanController::HumanController(Match *match, IHIDevice *hid) : PlayerController(match), hid(hid) {
    Reset();
-@@ -145,7 +152,9 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+@@ -131,6 +138,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+         command.desiredFunctionType = e_FunctionType_ShortPass;
+         command.useDesiredMovement = false;
+         command.useDesiredLookAt = false;
++        if (hid->GetButton(e_ButtonFunction_Special) && !match->IsInSetPiece()) command.touchInfo.tipoChute = 4; // passe forte (RB + passe)
+ 
+         float inputPower = clamp(pow(gaugeFactor, 0.7f), 0.01f, 1.0f);
+         command.touchInfo.inputDirection = inputDirection;
+@@ -145,7 +153,9 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
        } else if (actionButton == e_ButtonFunction_LongPass) {
  
          PlayerCommand command;
@@ -561,7 +651,7 @@ index 15207f9..c4478cf 100755
          command.useDesiredMovement = false;
          command.useDesiredLookAt = false;
  
-@@ -154,7 +163,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+@@ -154,7 +164,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
          command.touchInfo.inputPower = inputPower;
          command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_throughpass_autodirection", _default_ThroughPass_AutoDirection);
          command.touchInfo.autoPowerBias = GetConfiguration()->GetReal("gameplay_throughpass_autopower", _default_ThroughPass_AutoPower);
@@ -570,7 +660,7 @@ index 15207f9..c4478cf 100755
  
          commandQueue.push_back(command);
  
-@@ -185,9 +194,11 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+@@ -185,9 +195,11 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
          command.desiredVelocityFloat = inputVelocityFloat; // this is so we can use sprint/dribble buttons as shot modifiers
          command.touchInfo.inputDirection = inputDirection;
          command.touchInfo.autoDirectionBias = GetConfiguration()->GetReal("gameplay_shot_autodirection", _default_Shot_AutoDirection);
@@ -583,7 +673,7 @@ index 15207f9..c4478cf 100755
  
          commandQueue.push_back(command);
  
-@@ -200,7 +211,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+@@ -200,7 +212,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
  
      if (hid->GetButton(actionButton)) {
  
@@ -592,7 +682,7 @@ index 15207f9..c4478cf 100755
  
          PlayerCommand command;
          command.desiredFunctionType = e_FunctionType_Sliding;
-@@ -213,12 +224,6 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+@@ -213,12 +225,6 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
  
        }
  
@@ -605,7 +695,7 @@ index 15207f9..c4478cf 100755
        if (actionButton == e_ButtonFunction_KeeperRush) {
  
          team->GetController()->ApplyKeeperRush();
-@@ -286,7 +291,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+@@ -286,7 +292,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
  
      // interfere?
      bool byAnyMeans = false;
@@ -614,7 +704,7 @@ index 15207f9..c4478cf 100755
      _InterfereCommand(commandQueue, byAnyMeans);
    }
  
-@@ -460,6 +465,7 @@ void HumanController::Process() {
+@@ -460,6 +466,7 @@ void HumanController::Process() {
    }
  
    if (hid->GetButton(e_ButtonFunction_Switch) && hasPossession) team->GetController()->ApplyAttackingRun();
@@ -622,7 +712,7 @@ index 15207f9..c4478cf 100755
  
  }
  
-@@ -504,8 +510,10 @@ void HumanController::_GetHidInput(Vector3 &rawInputDirection, float &rawInputVe
+@@ -504,8 +511,10 @@ void HumanController::_GetHidInput(Vector3 &rawInputDirection, float &rawInputVe
    } else {
      if (hid->GetButton(e_ButtonFunction_Sprint)) rawInputVelocityFloat = sprintVelocity;
      else if (hid->GetButton(e_ButtonFunction_Dribble)) rawInputVelocityFloat = dribbleVelocity;
@@ -635,7 +725,7 @@ index 15207f9..c4478cf 100755
      rawInputDirection.Normalize(); // hid should do this, but still
    }
 diff --git a/src/onthepitch/player/humanoid/humanoid.cpp b/src/onthepitch/player/humanoid/humanoid.cpp
-index 3849682..40be381 100755
+index 3849682..ddfe9a7 100755
 --- a/src/onthepitch/player/humanoid/humanoid.cpp
 +++ b/src/onthepitch/player/humanoid/humanoid.cpp
 @@ -478,7 +478,8 @@ void Humanoid::Process() {
@@ -648,6 +738,17 @@ index 3849682..40be381 100755
          float maxDeviationAngle = 0.15f * pi;
          radian angleDiff = tmpBallDirection.Get2D().GetAngle2D(ballDirection.Get2D());
          if (fabs(angleDiff) <= maxDeviationAngle) {
+@@ -509,6 +510,10 @@ void Humanoid::Process() {
+ 
+         float zcurve = 0.0f;
+         Vector3 touchVec = ballDirection * 36 * (ballPower + 0.3f);
++        if (currentAnim->originatingCommand.touchInfo.tipoChute == 4 && currentAnim->functionType == e_FunctionType_ShortPass) {
++          touchVec *= 1.35f; // passe forte: rasteiro e rapido
++          touchVec.coords[2] *= 0.3f;
++        }
+ 
+         if (_PassFiddlingEnabled()) {
+           //SetGreenDebugPilon(match->GetBall()->Predict(0).Get2D() + touchVec.Get2D() * 0.4f);
 diff --git a/src/onthepitch/player/humanoid/humanoid_utils.cpp b/src/onthepitch/player/humanoid/humanoid_utils.cpp
 index 3598791..cf9bd24 100755
 --- a/src/onthepitch/player/humanoid/humanoid_utils.cpp

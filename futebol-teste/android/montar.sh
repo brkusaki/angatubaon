@@ -40,6 +40,15 @@ cp "$DEPS/SDL/android-project/app/src/main/java/org/libsdl/app/"*.java "$PROJ/ap
 python3 "$RAIZ/futebol-teste/android/extrair_data.py" "$RAIZ/futebol-teste" "$OUT/data" "$PROJ/app/src/main/assets/game.zip"
 cp "$RAIZ/futebol-teste/index.html" "$PROJ/app/src/main/assets/futebol/"
 cp -r "$RAIZ/futebol-teste/arte" "$RAIZ/futebol-teste/narracao" "$PROJ/app/src/main/assets/futebol/"
+# músicas dos menus dentro do app (tocam sem internet): só as faixas da lista FAIXAS da página
+python3 - "$RAIZ" "$PROJ/app/src/main/assets/futebol/musicas" <<'PY'
+import re, sys, os, shutil
+raiz, dest = sys.argv[1], sys.argv[2]
+t = open(raiz + '/futebol-teste/index.html', encoding='utf-8').read()
+i = t.index('const FAIXAS='); os.makedirs(dest, exist_ok=True)
+for n in re.findall(r"\['([^']+)','", t[i:t.index(';', i)]): shutil.copy(raiz + '/musicas/' + n + '.mp3', dest)
+print('musicas:', len(os.listdir(dest)))
+PY
 cp "$OUT/data/media/fonts/alegreya/AlegreyaSansSC-ExtraBold.ttf" "$PROJ/app/src/main/assets/futebol/"
 echo "::endgroup::"
 

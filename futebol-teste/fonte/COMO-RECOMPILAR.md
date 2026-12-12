@@ -13,3 +13,11 @@ mesmas opcoes (ver libs.sh); misturar com -fexceptions quebra o link e deixa a p
 Arte (pasta arte/): placas.py gera as placas de publicidade; liga.py cria a Liga Brasileira (escudos, uniformes e elencos) no banco.
 Narração: alinhar.py separa a gravação do ElevenLabs (narracao-futebol.mp3) nas 43 falas de narracao/, escolhendo as pausas pelo tamanho de cada texto. Música dos menus: faixas do Ritmo da Coruja em /musicas/.
 Celular (modo leve): a página chama _web_simples3d(1) — shaders sem SSAO/AA, sombra com 1 amostra e mapa de sombra 1024. Artes do menu/carregamento em futebol-teste/arte/ (Gemini).
+
+Dez/2026: o motor do site e o do app sao o MESMO codigo: aplicar port-web.patch e depois port-android.patch (o que e
+so do Android fica em #ifdef ANDROID_PORT). No ambiente do Claude: emscripten/llvm-15 do apt, links llvm/X e llvm/X-15,
+dependencias via git clone (os .tar.gz de "archive" do GitHub sao bloqueados), e prefix/include com links para
+/usr/include/boost e /usr/include/nlohmann + sqlite3.h.
+Torcida: arte/torcida.py gera media/textures/stadium/crowd01*.png e arte/ase_torcida.py reescala as UVs das fileiras
+(material "seats") do media/objects/stadiums/test/test.ase.
+Teste IA x IA: "web_ia_contra_ia" "true" no football.config deixa os dois times com o computador.

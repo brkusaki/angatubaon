@@ -28,9 +28,14 @@ jobs:
       - name: Publicar APK
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         run: |
-          gh release delete futebol-android --yes --cleanup-tag 2>/dev/null || true
-          gh release create futebol-android _build/futebol-coruja.apk _build/libmain-simbolos.so --title "Futebol da Coruja (Android) build ${{ github.run_number }}" \
-            --notes "APK de teste (assinatura de depuração). Instale no celular Android: baixe o arquivo e abra. Commit ${GITHUB_SHA::7}."
+          # troca os arquivos sem apagar a release, para o link de download nunca ficar fora do ar
+          NOTAS="APK de teste (assinatura de depuração). Instale no celular Android: baixe o arquivo e abra. Commit ${GITHUB_SHA::7}."
+          if gh release view futebol-android >/dev/null 2>&1; then
+            gh release upload futebol-android _build/futebol-coruja.apk _build/libmain-simbolos.so --clobber
+            gh release edit futebol-android --title "Futebol da Coruja (Android) build ${{ github.run_number }}" --notes "$NOTAS"
+          else
+            gh release create futebol-android _build/futebol-coruja.apk _build/libmain-simbolos.so --title "Futebol da Coruja (Android) build ${{ github.run_number }}" --notes "$NOTAS"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: logs, path: _build/*.log, if-no-files-found: ignore }

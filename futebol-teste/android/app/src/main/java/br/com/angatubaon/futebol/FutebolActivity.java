@@ -157,7 +157,7 @@ public class FutebolActivity extends SDLActivity {
                     // "game/..." = arquivos do jogo ja extraidos (escudos dos times)
                     InputStream in = caminho.startsWith("game/") && !caminho.contains("..")
                         ? new java.io.FileInputStream(new File(getFilesDir(), android.net.Uri.decode(caminho.substring(5))))
-                        : getAssets().open("futebol/" + caminho, AssetManager.ACCESS_STREAMING);
+                        : getAssets().open("futebol/" + android.net.Uri.decode(caminho), AssetManager.ACCESS_STREAMING);
                     String ext = MimeTypeMap.getFileExtensionFromUrl(caminho);
                     String mime = ext.equals("js") ? "text/javascript" : ext.equals("ttf") ? "font/ttf" : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
                     return new WebResourceResponse(mime == null ? "application/octet-stream" : mime, "utf-8", in);

@@ -122,7 +122,7 @@ body.hud #hud{display:block}
 #forca{position:absolute;width:11vmin;height:1.2vmin;transform:translateX(-50%);background:#000a;box-shadow:0 0 0 .25vmin #fff8;display:none}
 #forca i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffe14d,#ff9d00 60%,#ff3b2f)}
 /* com o HUD na tela, os botões de toque sobem um pouco para não cobrir as plaquinhas */
-body.hud .toque button.jogo:not([data-k="Escape"]),body.hud #stick{transform:translateY(-8vmin)}
+body.hud.toque button.jogo:not([data-k="Escape"]),body.hud #stick{transform:translateY(-8vmin)}
 #musica{position:fixed;right:max(4vmin,env(safe-area-inset-right));top:4vmin;z-index:7;font:800 3.4vmin Jogo,system-ui;color:#fff;
   background:#000b;padding:1.4vmin 3vmin;transform:skewX(-12deg);box-shadow:inset .8vmin 0 0 #ffd21f;opacity:0;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:opacity .6s;pointer-events:none}
 #musica.on{opacity:1}

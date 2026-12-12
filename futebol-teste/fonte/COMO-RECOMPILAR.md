@@ -21,3 +21,5 @@ dependencias via git clone (os .tar.gz de "archive" do GitHub sao bloqueados), e
 Torcida: arte/torcida.py gera media/textures/stadium/crowd01*.png e arte/ase_torcida.py reescala as UVs das fileiras
 (material "seats") do media/objects/stadiums/test/test.ase.
 Teste IA x IA: "web_ia_contra_ia" "true" no football.config deixa os dois times com o computador.
+Elencos: arte/elencos.py (Série A 2026 conferida em dez/2026) -> `python3 liga.py` dentro de fonte/arte (usa as fontes
+/home/claude/futebol/arte/saira-condensed-800-latin.ttf e syne-800-latin.ttf: converter de /fonts/*.woff2 com fontTools).

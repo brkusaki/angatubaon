@@ -67,6 +67,9 @@ public class FutebolActivity extends SDLActivity {
         SharedPreferences sp = getSharedPreferences("futebol", MODE_PRIVATE);
         int versao = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
         if (sp.getInt("dados", -1) != versao || !new File(dir, "football.config").exists()) {
+            // ajustes da pessoa (câmera, som, botões...) sobrevivem à atualização
+            File cfg = new File(dir, "football.config");
+            String velho = cfg.exists() ? new String(java.nio.file.Files.readAllBytes(cfg.toPath()), StandardCharsets.UTF_8) : null;
             // apaga so o que veio do zip (pastas e arquivos de nivel superior), preservando logs
             try (ZipInputStream zip = new ZipInputStream(getAssets().open("game.zip"))) {
                 for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
@@ -85,8 +88,27 @@ public class FutebolActivity extends SDLActivity {
                     }
                 }
             }
+            if (velho != null) mantemAjustes(velho, cfg);
             sp.edit().putInt("dados", versao).apply();
         }
+    }
+
+    // Copia para o config novo o que a pessoa mudou no antigo. Ficam de fora os valores que o app define
+    // (gameplay_*, resolução), para cada versão poder trocar os padrões.
+    private static void mantemAjustes(String velho, File cfg) throws Exception {
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("^\"([^\"]+)\" \"([^\"]*)\"\\s*$", java.util.regex.Pattern.MULTILINE);
+        java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
+        java.util.regex.Matcher a = p.matcher(new String(java.nio.file.Files.readAllBytes(cfg.toPath()), StandardCharsets.UTF_8));
+        while (a.find()) m.put(a.group(1), a.group(2));
+        java.util.regex.Matcher v = p.matcher(velho);
+        while (v.find()) {
+            String k = v.group(1);
+            if (k.startsWith("gameplay_") || k.startsWith("context_") || k.startsWith("web_")) continue;
+            m.put(k, v.group(2));
+        }
+        StringBuilder sb = new StringBuilder();
+        for (java.util.Map.Entry<String, String> e : m.entrySet()) sb.append('"').append(e.getKey()).append("\" \"").append(e.getValue()).append("\"\n");
+        java.nio.file.Files.write(cfg.toPath(), sb.toString().getBytes(StandardCharsets.UTF_8));
     }
 
     private static void apaga(File f) {
@@ -257,6 +279,12 @@ public class FutebolActivity extends SDLActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int s = e.getSource();
+        // botão voltar do celular: a página decide (volta no menu, pausa na partida); no menu inicial sai do app
+        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && (s & (InputDevice.SOURCE_GAMEPAD | InputDevice.SOURCE_JOYSTICK)) == 0) {
+            if (e.getAction() == KeyEvent.ACTION_UP && web != null)
+                web.evaluateJavascript("typeof voltarAndroid=='function'?voltarAndroid():1", v -> { if ("1".equals(v)) moveTaskToBack(true); });
+            return true;
+        }
         if ((s & (InputDevice.SOURCE_GAMEPAD | InputDevice.SOURCE_JOYSTICK | InputDevice.SOURCE_DPAD)) != 0) {
             int b = bit(e.getKeyCode());
             if (b >= 0) {

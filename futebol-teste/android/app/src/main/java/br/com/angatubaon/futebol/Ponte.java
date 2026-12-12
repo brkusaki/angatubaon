@@ -9,6 +9,7 @@ public class Ponte {
     static native void comando(int c, int a, int b, float x, float y);
     static native String times();
     static native String info();
+    static native String hud();
     static native int evento();
     static native int jogando();
     static native int quadros();
@@ -38,6 +39,7 @@ public class Ponte {
     @JavascriptInterface public void comando_(int c, int a, int b, float x, float y) { comando(c, a, b, x, y); }
     @JavascriptInterface public String times_() { return times(); }
     @JavascriptInterface public String info_() { return info(); }
+    @JavascriptInterface public String hud_() { return hud(); }
     @JavascriptInterface public int evento_() { return evento(); }
     @JavascriptInterface public int jogando_() { return jogando(); }
     @JavascriptInterface public int defesa_() { return defesa(); }

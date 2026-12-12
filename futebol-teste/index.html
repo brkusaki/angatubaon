@@ -92,8 +92,27 @@ body:not(.app) button.so-app{display:none!important}
 #t-opcoes .sel,#t-opcoes .bt{width:72vmin}
 #t-pausa h2{margin:0 0 1vmin;font-size:11vmin;font-style:italic;color:#ffd21f;text-shadow:.5vmin .5vmin 0 #0b2a14}
 #t-pausa .bt{justify-content:flex-start;height:9.5vmin;font-size:4.8vmin}
-#forca{position:fixed;left:50%;bottom:27vmin;width:34vmin;height:2.6vmin;transform:translateX(-50%) skewX(-12deg);background:#000a;box-shadow:0 0 0 .4vmin #fff6;display:none;z-index:4}
+/* HUD de transmissão: placar, plaquinhas com nome/energia/força e nome em cima do jogador (dados do motor: web_hud) */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:3;display:none;font-family:system-ui,sans-serif;color:#fff;text-transform:uppercase}
+body.hud #hud{display:block}
+#placar{position:absolute;left:3vmin;top:2.2vmin;display:flex;height:5.4vmin;line-height:5.4vmin;font-weight:800;font-size:3.3vmin;letter-spacing:.05em;filter:drop-shadow(0 .5vmin .8vmin #0009)}
+#placar>*{display:flex;align-items:center;padding:0 1.5vmin}
+#placar .rel{background:#0b1a2b;color:#ffd21f;font-variant-numeric:tabular-nums;border-radius:.8vmin 0 0 .8vmin}
+#placar .tm{background:#f4f4f4;color:#111;gap:1.1vmin}
+#placar .tm i{width:.9vmin;height:3.6vmin;border-radius:.3vmin}
+#placar .gol{background:#0b1a2b;min-width:9vmin;justify-content:center;font-variant-numeric:tabular-nums}
+#placar .tm:last-child{border-radius:0 .8vmin .8vmin 0}
+.plq{position:absolute;bottom:2.2vmin;width:22vw;max-width:46vmin;background:linear-gradient(90deg,#0b1a2bee,#0b1a2bbb);border-radius:.8vmin;padding:.9vmin 1.4vmin 1.1vmin;display:none;box-shadow:0 .4vmin 1vmin #0008}
+.plq.on{display:block}
+#plq0{right:calc(50% + 13vmin);border-left:1.1vmin solid var(--c,#fff)}
+#plq1{left:calc(50% + 13vmin);border-right:1.1vmin solid var(--c,#fff);text-align:right}
+.plq .nm{font-weight:800;font-size:3.4vmin;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plq .en{height:.8vmin;background:#fff3;margin-top:.7vmin;border-radius:.4vmin;overflow:hidden}
+.plq .en i{display:block;height:100%;width:100%;background:#2ecc71;transition:width .3s}
+#forca{height:1.6vmin;background:#0008;margin-top:.7vmin;border-radius:.4vmin;overflow:hidden;display:none;box-shadow:0 0 0 .3vmin #fff5}
 #forca i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2ecc71,#ffd21f 60%,#ff4444)}
+.nj{position:absolute;transform:translate(-50%,-100%);font-weight:800;font-size:2.6vmin;padding:.2vmin 1vmin;border-radius:.6vmin;background:#0b1a2bcc;border-bottom:.5vmin solid var(--c,#fff);white-space:nowrap;display:none}
+.nj.on{display:block}
 #musica{position:fixed;right:max(4vmin,env(safe-area-inset-right));top:4vmin;z-index:7;font:800 3.4vmin Jogo,system-ui;color:#fff;
   background:#000b;padding:1.4vmin 3vmin;transform:skewX(-12deg);box-shadow:inset .8vmin 0 0 #ffd21f;opacity:0;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:opacity .6s;pointer-events:none}
 #musica.on{opacity:1}
@@ -104,7 +123,12 @@ body:not(.app) button.so-app{display:none!important}
 (toque aqui)</div>
 <div id="carga"><div class="tit">Carregando…</div><div class="dica"></div><div class="barra"><i></i></div><div class="info"></div></div>
 <div id="musica"></div>
-<div id="forca"><i></i></div>
+<div id="hud">
+  <div id="placar"><span class="rel">00:00</span><span class="tm"><i></i><b>CAS</b></span><span class="gol">0 - 0</span><span class="tm"><b>VIS</b><i></i></span></div>
+  <div class="nj" id="nj0"></div><div class="nj" id="nj1"></div>
+  <div class="plq" id="plq0"><div class="nm"></div><div class="en"><i></i></div><div id="forca"><i></i></div></div>
+  <div class="plq" id="plq1"><div class="nm"></div><div class="en"><i></i></div></div>
+</div>
 <div id="menu">
   <div class="tela" id="t-inicio">
     <div class="logo"><div class="titulo">FUTEBOL</div><span class="sel-coruja">DA CORUJA</span><div class="sub">ANGATUBA<b>ON</b> · JOGOS DA CORUJA</div></div>
@@ -208,7 +232,7 @@ if(ANDROID){const P=window.Ponte;
   Module.calledRun=true;
   Object.assign(Module,{_web_pagina:()=>P.pagina_(),_web_jogando:()=>P.jogando_(),_web_defesa:()=>P.defesa_(),_web_quadros:()=>P.quadros_(),_web_passos:()=>P.passos_(),_web_evento:()=>P.evento_(),
     _web_tempo:i=>P.tempo_(i),_web_comando:(c,a,b,x,y)=>P.comando_(c,a,b,x||0,y||0),_web_tecla:(c,v)=>P.tecla_(c,v),_web_eixo:(x,y)=>P.eixo_(x,y),
-    _web_times:()=>P.times_()||0,_web_info:()=>P.info_()||0,_web_escala3d:e=>P.escala3d_(e),_web_simples3d:s=>P.simples3d_(s)});
+    _web_times:()=>P.times_()||0,_web_info:()=>P.info_()||0,_web_hud:()=>P.hud_()||0,_web_escala3d:e=>P.escala3d_(e),_web_simples3d:s=>P.simples3d_(s)});
   document.documentElement.style.background=document.body.style.background='transparent'; // o jogo aparece por tras da pagina
   document.getElementById('canvas').remove();
 }
@@ -216,7 +240,7 @@ const MUSICAS=ANDROID?'musicas/':'../musicas/'; // no app as faixas vão dentro 
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=14';
+const VERSAO='?v=15';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -345,6 +369,27 @@ zona.onpointermove=e=>{if(e.pointerId===ativo)move(e)};
 zona.onpointerup=zona.onpointercancel=e=>{if(e.pointerId===ativo){ativo=null;stick.style.left=stick.style.bottom='';aponta(0,0)}};
 // troca os botões entre menu e bola rolando
 let defesa=false;
+// HUD de transmissão: lê web_hud ~10x/s; times (sigla e cor) vêm do web_info uma vez por partida
+let hudTimes=null,hudQ=-1,hudVisto=0;
+const hudEl=id=>document.getElementById(id),rgb=c=>c?`rgb(${c.join(',')})`:'#fff';
+const txt=(el,s)=>{if(el.textContent!==s)el.textContent=s}; // só mexe no texto quando muda
+function hudTick(){if(!Module.calledRun||!Module._web_hud)return;let h;try{h=JSON.parse(texto(Module._web_hud()))}catch(e){return}
+  const agora=performance.now();if(h.q!==hudQ){hudQ=h.q;hudVisto=agora}
+  const ativo=agora-hudVisto<700&&!M.tela;document.body.classList.toggle('hud',ativo);
+  if(!ativo){if(M.tela==='inicio'||M.tela==='times')hudTimes=null;return}
+  if(!hudTimes&&Module._web_info){try{const d=JSON.parse(texto(Module._web_info()));if(d.t1)hudTimes=[d.t1,d.t2]}catch(e){}
+    if(hudTimes){const tm=document.querySelectorAll('#placar .tm');hudTimes.forEach((t,i)=>{tm[i].querySelector('b').textContent=t.sigla||t.nome.slice(0,3);
+      const c=rgb(t.cor&&t.cor.join()==='255,255,255'?t.cor2:t.cor);tm[i].querySelector('i').style.background=c;
+      hudEl('plq'+i).style.setProperty('--c',c);hudEl('nj'+i).style.setProperty('--c',c)})}}
+  const s=Math.floor(h.t/1000);txt(document.querySelector('#placar .rel'),String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'));
+  txt(document.querySelector('#placar .gol'),h.g[0]+' - '+h.g[1]);
+  h.j.forEach((j,i)=>{const vivo=h.q-j.q<4&&j.n,p=hudEl('plq'+i),nj=hudEl('nj'+i);
+    p.classList.toggle('on',!!vivo);nj.classList.toggle('on',!!vivo&&j.y>0&&j.y<100&&j.x>0&&j.x<100);if(!vivo)return;
+    txt(p.querySelector('.nm'),j.n);const e=Math.max(0,Math.min(1,j.e));const b=p.querySelector('.en i');
+    b.style.width=(e*100)+'%';b.style.background=e>.6?'#2ecc71':e>.35?'#ffd21f':'#ff5a4a';
+    txt(nj,j.n);const A=innerWidth/innerHeight;nj.style.left=(A>16/9?50+(j.x-50)*(16/9)/A:j.x)+'%'; // o 2D do motor é 16:9 no meio da tela
+    nj.style.top=j.y+'%'})}
+(function hudQuadro(){requestAnimationFrame(hudQuadro);hudTick()})(); // a cada quadro, para o nome acompanhar o jogador
 setInterval(()=>{if(!Module.calledRun||!Module._web_jogando)return;
   document.body.classList.toggle('jogo',!!Module._web_jogando());
   const d=!!(Module._web_defesa&&Module._web_defesa());

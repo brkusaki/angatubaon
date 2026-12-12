@@ -7,6 +7,7 @@ int web_pagina();
 void web_comando(int cmd, int a, int b, float x, float y);
 const char *web_times();
 const char *web_info();
+const char *web_hud();
 int web_evento();
 int web_jogando();
 int web_defesa();
@@ -27,6 +28,7 @@ PONTE(jint, pagina)(JNIEnv *, jclass) { return web_pagina(); }
 PONTE(void, comando)(JNIEnv *, jclass, jint c, jint a, jint b, jfloat x, jfloat y) { web_comando(c, a, b, x, y); }
 PONTE(jstring, times)(JNIEnv *env, jclass) { return texto(env, web_times()); }
 PONTE(jstring, info)(JNIEnv *env, jclass) { return texto(env, web_info()); }
+PONTE(jstring, hud)(JNIEnv *env, jclass) { return texto(env, web_hud()); }
 PONTE(jint, evento)(JNIEnv *, jclass) { return web_evento(); }
 PONTE(jint, jogando)(JNIEnv *, jclass) { return web_jogando(); }
 PONTE(jint, defesa)(JNIEnv *, jclass) { return web_defesa(); }

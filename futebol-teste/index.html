@@ -11,7 +11,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 #status{display:none}
 #vire{display:none;position:fixed;inset:0;z-index:9;background:#000e;align-items:center;justify-content:center;text-align:center;font-size:20px;white-space:pre-line}
 @media (orientation:portrait) and (pointer:coarse){#vire{display:flex}}
-#fps{position:fixed;right:var(--md);top:0;padding:4px 6px 12px 16px;font-size:11px;opacity:.7;z-index:5;white-space:pre;text-align:right}
+#fps{position:fixed;right:var(--md);top:12vmin;padding:4px 6px 12px 16px;font-size:11px;opacity:.7;z-index:5;white-space:pre;text-align:right}
 .t{position:fixed;display:none}.toque .t{display:block}
 #zona{left:0;bottom:0;width:42%;height:72%;touch-action:none}
 #stick{left:max(24px,env(safe-area-inset-left));bottom:20px;width:32vmin;height:32vmin;border-radius:50%;background:#ffffff14;border:2px solid #fff4;pointer-events:none}
@@ -92,27 +92,37 @@ body:not(.app) button.so-app{display:none!important}
 #t-opcoes .sel,#t-opcoes .bt{width:72vmin}
 #t-pausa h2{margin:0 0 1vmin;font-size:11vmin;font-style:italic;color:#ffd21f;text-shadow:.5vmin .5vmin 0 #0b2a14}
 #t-pausa .bt{justify-content:flex-start;height:9.5vmin;font-size:4.8vmin}
-/* HUD de transmissão: placar, plaquinhas com nome/energia/força e nome em cima do jogador (dados do motor: web_hud) */
+/* HUD no estilo FIFA 15 (dados do motor: web_hud): placar escuro com escudos no canto de cima, plaquinhas coladas
+   nos cantos de baixo (escudo, energia, nome), triângulo em cima do jogador controlado e barra de força nos pés dele */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:3;display:none;font-family:system-ui,sans-serif;color:#fff;text-transform:uppercase}
 body.hud #hud{display:block}
-#placar{position:absolute;left:3vmin;top:2.2vmin;display:flex;height:5.4vmin;line-height:5.4vmin;font-weight:800;font-size:3.3vmin;letter-spacing:.05em;filter:drop-shadow(0 .5vmin .8vmin #0009)}
-#placar>*{display:flex;align-items:center;padding:0 1.5vmin}
-#placar .rel{background:#0b1a2b;color:#ffd21f;font-variant-numeric:tabular-nums;border-radius:.8vmin 0 0 .8vmin}
-#placar .tm{background:#f4f4f4;color:#111;gap:1.1vmin}
-#placar .tm i{width:.9vmin;height:3.6vmin;border-radius:.3vmin}
-#placar .gol{background:#0b1a2b;min-width:9vmin;justify-content:center;font-variant-numeric:tabular-nums}
-#placar .tm:last-child{border-radius:0 .8vmin .8vmin 0}
-.plq{position:absolute;bottom:2.2vmin;width:22vw;max-width:46vmin;background:linear-gradient(90deg,#0b1a2bee,#0b1a2bbb);border-radius:.8vmin;padding:.9vmin 1.4vmin 1.1vmin;display:none;box-shadow:0 .4vmin 1vmin #0008}
-.plq.on{display:block}
-#plq0{right:calc(50% + 13vmin);border-left:1.1vmin solid var(--c,#fff)}
-#plq1{left:calc(50% + 13vmin);border-right:1.1vmin solid var(--c,#fff);text-align:right}
-.plq .nm{font-weight:800;font-size:3.4vmin;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plq .en{height:.8vmin;background:#fff3;margin-top:.7vmin;border-radius:.4vmin;overflow:hidden}
-.plq .en i{display:block;height:100%;width:100%;background:#2ecc71;transition:width .3s}
-#forca{height:1.6vmin;background:#0008;margin-top:.7vmin;border-radius:.4vmin;overflow:hidden;display:none;box-shadow:0 0 0 .3vmin #fff5}
-#forca i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2ecc71,#ffd21f 60%,#ff4444)}
-.nj{position:absolute;transform:translate(-50%,-100%);font-weight:800;font-size:2.6vmin;padding:.2vmin 1vmin;border-radius:.6vmin;background:#0b1a2bcc;border-bottom:.5vmin solid var(--c,#fff);white-space:nowrap;display:none}
-.nj.on{display:block}
+#placar{position:absolute;left:4vmin;top:2.6vmin;display:flex;height:4.6vmin;line-height:4.6vmin;font-weight:600;font-size:2.7vmin;letter-spacing:.04em;box-shadow:0 .3vmin .8vmin #0007}
+#placar>*{display:flex;align-items:center;gap:.9vmin}
+#placar .rel{background:#111;padding:0 1.4vmin;font-variant-numeric:tabular-nums}
+#placar .tm,#placar .gol{background:linear-gradient(#7a1426,#5a0d1c)}
+#placar .tm{padding:0 1.1vmin}
+#placar .tm.t2{padding-right:1.2vmin}
+#placar .gol{background:#4a0a17;padding:0 1.2vmin;font-variant-numeric:tabular-nums}
+#placar img{height:3.4vmin;width:3.4vmin;object-fit:contain}
+#placar img[src=""]{display:none}
+.plq{position:absolute;bottom:2vmin;height:7.4vmin;width:31vmin;display:none;align-items:center}
+.plq.on{display:flex}
+#plq0{left:var(--ml,0)}
+#plq1{right:var(--md,0);flex-direction:row-reverse}
+.plq .esc{width:7.4vmin;height:7.4vmin;border-radius:50%;background:#14161b;border:.35vmin solid #555;box-sizing:border-box;padding:1vmin;object-fit:contain;position:relative;z-index:1;flex:none}
+.plq .cx{flex:1;height:5.2vmin;background:linear-gradient(90deg,#14161bf2,#24272ee6);padding:.6vmin 2vmin 0 3.2vmin;margin-left:-2.4vmin;clip-path:polygon(0 0,100% 0,calc(100% - 2.2vmin) 100%,0 100%);box-sizing:border-box}
+#plq1 .cx{margin:0 -2.4vmin 0 0;padding:.6vmin 3.2vmin 0 2vmin;clip-path:polygon(0 0,100% 0,100% 100%,2.2vmin 100%);text-align:right;background:linear-gradient(270deg,#14161bf2,#24272ee6)}
+.plq .en{height:.55vmin;background:#ffffff30;width:78%}
+#plq1 .en{margin-left:auto}
+.plq .en i{display:block;height:100%;width:100%;background:#3fa9f5;transition:width .3s}
+#plq1 .en i{margin-left:auto}
+.plq .nm{font-size:2.6vmin;font-weight:500;line-height:3.6vmin;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
+#mira{position:absolute;width:0;height:0;border-left:1vmin solid transparent;border-right:1vmin solid transparent;border-top:1.5vmin solid #e8192c;transform:translate(-50%,-100%);display:none;filter:drop-shadow(0 0 .3vmin #000a)}
+#mira.on{display:block}
+#forca{position:absolute;width:11vmin;height:1.2vmin;transform:translateX(-50%);background:#000a;box-shadow:0 0 0 .25vmin #fff8;display:none}
+#forca i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffe14d,#ff9d00 60%,#ff3b2f)}
+/* com o HUD na tela, os botões de toque sobem um pouco para não cobrir as plaquinhas */
+body.hud .toque button.jogo:not([data-k="Escape"]),body.hud #stick{transform:translateY(-8vmin)}
 #musica{position:fixed;right:max(4vmin,env(safe-area-inset-right));top:4vmin;z-index:7;font:800 3.4vmin Jogo,system-ui;color:#fff;
   background:#000b;padding:1.4vmin 3vmin;transform:skewX(-12deg);box-shadow:inset .8vmin 0 0 #ffd21f;opacity:0;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:opacity .6s;pointer-events:none}
 #musica.on{opacity:1}
@@ -124,10 +134,10 @@ body.hud #hud{display:block}
 <div id="carga"><div class="tit">Carregando…</div><div class="dica"></div><div class="barra"><i></i></div><div class="info"></div></div>
 <div id="musica"></div>
 <div id="hud">
-  <div id="placar"><span class="rel">00:00</span><span class="tm"><i></i><b>CAS</b></span><span class="gol">0 - 0</span><span class="tm"><b>VIS</b><i></i></span></div>
-  <div class="nj" id="nj0"></div><div class="nj" id="nj1"></div>
-  <div class="plq" id="plq0"><div class="nm"></div><div class="en"><i></i></div><div id="forca"><i></i></div></div>
-  <div class="plq" id="plq1"><div class="nm"></div><div class="en"><i></i></div></div>
+  <div id="placar"><span class="rel">00:00</span><span class="tm t1"><img src=""><b>CAS</b></span><span class="gol">0 - 0</span><span class="tm t2"><b>VIS</b><img src=""></span></div>
+  <div id="mira"></div><div id="forca"><i></i></div>
+  <div class="plq" id="plq0"><img class="esc" src=""><div class="cx"><div class="en"><i></i></div><div class="nm"></div></div></div>
+  <div class="plq" id="plq1"><img class="esc" src=""><div class="cx"><div class="en"><i></i></div><div class="nm"></div></div></div>
 </div>
 <div id="menu">
   <div class="tela" id="t-inicio">
@@ -203,7 +213,7 @@ body.hud #hud{display:block}
 <button class="jogo p" style="right:2vmin;bottom:43vmin" data-k="e">CORRER</button>
 <button class="jogo p" style="right:calc(2vmin + 31vmin);bottom:42vmin" data-k="z" data-def="2º HOMEM">COLOCADO</button>
 <button class="jogo p" style="left:3vmin;bottom:calc(34vmin + 28px)" data-k="q">TROCAR</button>
-<button class="jogo p" style="left:2vmin;top:2vmin" data-k="Escape">❚❚</button>
+<button class="jogo p" style="right:2vmin;top:2vmin" data-k="Escape">❚❚</button>
 <button class="menu" style="right:5vmin;bottom:5vmin" data-k="Enter">OK</button>
 <button class="menu p" style="right:23vmin;bottom:5vmin" data-k="Escape">VOLTAR</button>
 <script>
@@ -240,7 +250,7 @@ const MUSICAS=ANDROID?'musicas/':'../musicas/'; // no app as faixas vão dentro 
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=16';
+const VERSAO='?v=17';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -378,17 +388,17 @@ function hudTick(){if(!Module.calledRun||!Module._web_hud)return;let h;try{h=JSO
   const ativo=agora-hudVisto<700&&!M.tela;document.body.classList.toggle('hud',ativo);
   if(!ativo){if(M.tela==='inicio'||M.tela==='times')hudTimes=null;return}
   if(!hudTimes&&Module._web_info){try{const d=JSON.parse(texto(Module._web_info()));if(d.t1)hudTimes=[d.t1,d.t2]}catch(e){}
-    if(hudTimes){const tm=document.querySelectorAll('#placar .tm');hudTimes.forEach((t,i)=>{tm[i].querySelector('b').textContent=t.sigla||t.nome.slice(0,3);
-      const c=rgb(t.cor&&t.cor.join()==='255,255,255'?t.cor2:t.cor);tm[i].querySelector('i').style.background=c;
-      hudEl('plq'+i).style.setProperty('--c',c);hudEl('nj'+i).style.setProperty('--c',c)})}}
+    if(hudTimes)hudTimes.forEach((t,i)=>{const tm=document.querySelector('#placar .t'+(i+1)),esc=logo(t.logo)||'';
+      txt(tm.querySelector('b'),(t.sigla||t.nome.slice(0,3)).toUpperCase());tm.querySelector('img').src=esc;hudEl('plq'+i).querySelector('.esc').src=esc})}
   const s=Math.floor(h.t/1000);txt(document.querySelector('#placar .rel'),String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'));
   txt(document.querySelector('#placar .gol'),h.g[0]+' - '+h.g[1]);
-  h.j.forEach((j,i)=>{const vivo=h.q-j.q<4&&j.n,p=hudEl('plq'+i),nj=hudEl('nj'+i);
-    p.classList.toggle('on',!!vivo);nj.classList.toggle('on',!!vivo&&j.y>0&&j.y<100&&j.x>0&&j.x<100);if(!vivo)return;
-    txt(p.querySelector('.nm'),j.n);const e=Math.max(0,Math.min(1,j.e));const b=p.querySelector('.en i');
-    b.style.width=(e*100)+'%';b.style.background=e>.6?'#2ecc71':e>.35?'#ffd21f':'#ff5a4a';
-    txt(nj,j.n);const A=innerWidth/innerHeight;nj.style.left=(A>16/9?50+(j.x-50)*(16/9)/A:j.x)+'%'; // o 2D do motor é 16:9 no meio da tela
-    nj.style.top=j.y+'%'})}
+  // o 2D do motor é 16:9 no meio da tela: converte o x para a tela inteira
+  const A=innerWidth/innerHeight,px=x=>(A>16/9?50+(x-50)*(16/9)/A:x)+'%';
+  h.j.forEach((j,i)=>{const vivo=h.q-j.q<4&&j.n,p=hudEl('plq'+i);p.classList.toggle('on',!!vivo);if(!vivo)return;
+    txt(p.querySelector('.nm'),j.n);const e=Math.max(0,Math.min(1,j.e));p.querySelector('.en i').style.width=(e*100)+'%'});
+  // triângulo em cima do jogador controlado e barra de força nos pés dele (time da pessoa = 0)
+  const j=h.j[0],vis=h.q-j.q<4&&j.y>0&&j.y<100&&j.x>0&&j.x<100,mira=hudEl('mira');mira.classList.toggle('on',vis);
+  if(vis){mira.style.left=px(j.x);mira.style.top=j.y+'%';forcaEl.style.left=px(j.x);forcaEl.style.top=(j.p+1.5)+'%'}}
 // a cada quadro, para o nome acompanhar o jogador. O try é necessário: no app o Module já existe antes de a página
 // terminar de carregar, e o 1º quadro acessaria o M antes de ele existir (isso travava a tela de carregamento).
 (function hudQuadro(){requestAnimationFrame(hudQuadro);try{hudTick()}catch(e){}})();

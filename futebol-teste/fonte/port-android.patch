@@ -511,7 +511,7 @@ index 3ece957..ba9f594 100755
  #endif
        }
 diff --git a/src/onthepitch/match.cpp b/src/onthepitch/match.cpp
-index 1bfc7b0..752fcec 100755
+index 1bfc7b0..95d606c 100755
 --- a/src/onthepitch/match.cpp
 +++ b/src/onthepitch/match.cpp
 @@ -2,6 +2,7 @@
@@ -596,17 +596,40 @@ index 1bfc7b0..752fcec 100755
    sunNode->GetObject("sun")->SetPosition(sunPos * 10000.0f);
  
    float defaultRadius = 1000000.0f;
-@@ -836,6 +842,9 @@ void Match::SetCameraParams(float zoom, float height, float fov, float angleFact
+@@ -836,6 +842,32 @@ void Match::SetCameraParams(float zoom, float height, float fov, float angleFact
    cameraUserAngleFactor = angleFactor;
  }
  
 +// 1 = camera aberta original, 4 = camera de TV (estilo transmissao do FIFA); a pagina troca pelo comando 7
 +int webCamModo = 4;
 +
++Vector3 Match::WebProjeta(const Vector3 &pos3D) const {
++  Matrix4 rotMat;
++  rotMat.ConstructInverse(fetchedbuf_cameraNodePosition, Vector3(1, 1, 1), (fetchedbuf_cameraNodeOrientation * fetchedbuf_cameraOrientation).GetNormalized());
++  float f = 1.0 / tan((fetchedbuf_cameraFOV / 360.0 * pi * 2) / 2.0);
++  Vector3 contextSize3D = GetGraphicsSystem()->GetContextSize();
++  float aspect = contextSize3D.coords[0] / contextSize3D.coords[1];
++  float aspect2D = GetMenuTask()->GetWindowManager()->GetAspectRatio();
++  if (aspect2D < aspect) aspect = aspect2D;
++  float zNear = 40.0, zFar = 270.0;
++  Matrix4 perspMat;
++  perspMat.elements[0] = f / aspect;
++  perspMat.elements[5] = f;
++  perspMat.elements[10] = (zFar + zNear) / (zNear - zFar);
++  perspMat.elements[11] = (2 * zFar * zNear) / (zNear - zFar);
++  perspMat.elements[14] = -1;
++  Matrix4 resMat = perspMat * rotMat;
++  float x, y, z, w;
++  resMat.MultiplyVec4(pos3D.coords[0], pos3D.coords[1], pos3D.coords[2], 1, x, y, z, w);
++  Vector3 result(x / w, -(y / w) * aspect2D / aspect, 0);
++  result += 1.0; result *= 0.5; result *= 100;
++  return result;
++}
++
  void Match::UpdateIngameCamera() {
    // camera
  
-@@ -886,7 +895,7 @@ void Match::UpdateIngameCamera() {
+@@ -886,7 +918,7 @@ void Match::UpdateIngameCamera() {
  
    // normal cam
  
@@ -615,7 +638,7 @@ index 1bfc7b0..752fcec 100755
  
    if (!IsGoalScored() || (IsGoalScored() && goalScoredTimer < 1000)) {
  
-@@ -906,6 +915,25 @@ void Match::UpdateIngameCamera() {
+@@ -906,6 +938,25 @@ void Match::UpdateIngameCamera() {
        cameraNearCap = cameraNodePosition.coords[2];
        cameraFarCap = 200;
  
@@ -641,7 +664,7 @@ index 1bfc7b0..752fcec 100755
      } else if (camMethod == 2) {
  
        // birds-eye cam
-@@ -978,7 +1006,7 @@ void Match::Process() {
+@@ -978,7 +1029,7 @@ void Match::Process() {
    if (gameOver) {
      // todonow: just once ^
      sig_OnGameOver(this);
@@ -650,7 +673,7 @@ index 1bfc7b0..752fcec 100755
      WebEvento(21, -1, 0); // fim de jogo (narracao)
  #endif
    }
-@@ -1294,8 +1322,8 @@ void Match::PreparePutBuffers() {
+@@ -1294,8 +1345,8 @@ void Match::PreparePutBuffers() {
    buf_actualTime_ms = actualTime_ms;
  }
  
@@ -661,7 +684,7 @@ index 1bfc7b0..752fcec 100755
  static volatile double web_atraso_ms = 0;
  extern "C" EMSCRIPTEN_KEEPALIVE double web_atraso() { return web_atraso_ms; } // quanto a logica esta atras do relogio
  // Para testes: relogio original (1) ou novo (0), e posicao da camera mostrada.
-@@ -1315,7 +1343,7 @@ void Match::FetchPutBuffers() {
+@@ -1315,7 +1366,7 @@ void Match::FetchPutBuffers() {
    timeSincePreviousPut_ms = time_ms - GetPreviousPutTime_ms();
    previousPutTime_ms = time_ms;
    unsigned long putTime_ms = time_ms;// - gameSequenceInfo.startTime_ms; // test: + PredictFrameTimeToGo_ms(7) - 15;
@@ -670,7 +693,7 @@ index 1bfc7b0..752fcec 100755
    {
      // Web: no celular a logica (100 passos/s) atrasa e depois recupera em rajadas. O original mostrava
      // "agora - 20 ms": quando o atraso passava de 20 ms os jogadores congelavam e depois pulavam.
-@@ -1364,7 +1392,7 @@ void Match::FetchPutBuffers() {
+@@ -1364,7 +1415,7 @@ void Match::FetchPutBuffers() {
    fetchedbuf_cameraOrientation = buf_cameraOrientation.GetValue(putTime_ms);
    fetchedbuf_cameraNodeOrientation = buf_cameraNodeOrientation.GetValue(putTime_ms);
    fetchedbuf_cameraNodePosition = buf_cameraNodePosition.GetValue(putTime_ms);
@@ -679,7 +702,7 @@ index 1bfc7b0..752fcec 100755
    web_cam_x = fetchedbuf_cameraNodePosition.coords[0]; web_cam_y = fetchedbuf_cameraNodePosition.coords[1];
  #endif
    fetchedbuf_cameraFOV = buf_cameraFOV.GetValue(putTime_ms);
-@@ -1465,6 +1493,9 @@ void Match::Put() {
+@@ -1465,6 +1516,9 @@ void Match::Put() {
        if (seconds < 10) timeStr += "0";
        timeStr += int_to_str(seconds);
        scoreboard->SetTimeStr(timeStr);
@@ -689,7 +712,7 @@ index 1bfc7b0..752fcec 100755
      //}
  
      if (messageCaptionRemoveTime_ms <= fetchedbuf_actualTime_ms) messageCaption->Hide();
-@@ -2064,8 +2095,9 @@ void Match::CheckHumanoidCollision(Player *p1, Player *p2, std::vector<PlayerBou
+@@ -2064,8 +2118,9 @@ void Match::CheckHumanoidCollision(Player *p1, Player *p2, std::vector<PlayerBou
  
          std::string bodyPartName = (*victimIter)->GetName();
          if (bodyPartName.compare("left_foot") == 0 || bodyPartName.compare("right_foot") == 0 ||
@@ -701,6 +724,23 @@ index 1bfc7b0..752fcec 100755
            if (objAABB.Intersects((*victimIter)->GetAABB())) {
              //printf("HIT: %s hits %s\n", (*objIter)->GetName().c_str(), (*victimIter)->GetName().c_str());
  
+diff --git a/src/onthepitch/match.hpp b/src/onthepitch/match.hpp
+index be702ad..a192711 100755
+--- a/src/onthepitch/match.hpp
++++ b/src/onthepitch/match.hpp
+@@ -283,6 +283,12 @@ class Match {
+     float cameraUserFOV;
+     float cameraUserAngleFactor;
+ 
++  public:
++    // posicao na tela (% como GetProjectedCoord) com a camera DESTE quadro (a da cena so e atualizada depois)
++    Vector3 WebProjeta(const Vector3 &pos3D) const;
++
++  protected:
++
+     boost::shared_ptr<AnimCollection> anims;
+ 
+     const std::vector<IHIDevice*> &controllers;
 diff --git a/src/onthepitch/player/controller/elizacontroller.cpp b/src/onthepitch/player/controller/elizacontroller.cpp
 index 0f34d11..7b260cb 100755
 --- a/src/onthepitch/player/controller/elizacontroller.cpp
@@ -886,24 +926,25 @@ index 3598791..cf9bd24 100755
    return shot;
  }
 diff --git a/src/onthepitch/player/player.cpp b/src/onthepitch/player/player.cpp
-index 27d85f9..b955e5f 100755
+index 27d85f9..c1cfaa4 100755
 --- a/src/onthepitch/player/player.cpp
 +++ b/src/onthepitch/player/player.cpp
-@@ -449,6 +449,13 @@ void Player::Put2D() {
+@@ -449,6 +449,14 @@ void Player::Put2D() {
      //Vector3 captionPos3D = fetchedbuf_nameCaptionPos;
      //Vector3 captionPos2D = GetProjectedCoord(captionPos3D, match->GetCamera());
      Vector3 captionPos3D = GetProjectedCoord(GetGeomPosition() + Vector3(0, 0.5f, 2.4f), match->GetCamera()); // geom pos because in Put2D, we cannot access normal class vars (because multithreading)
 +    extern bool webHudHtml;
 +    if (webHudHtml) { // nome e barra de forca desenhados pela pagina
 +      extern void WebHudJogador(int, float, float, float, float, const std::string &);
-+      Vector3 pe = GetProjectedCoord(GetGeomPosition() + Vector3(0, 0, -0.1f), match->GetCamera());
-+      WebHudJogador(team->GetID(), captionPos3D.coords[0], captionPos3D.coords[1], pe.coords[1], GetFatigueFactorInv(), fetchedbuf_nameCaption);
++      Vector3 cabeca = match->WebProjeta(GetGeomPosition() + Vector3(0, 0, 2.1f));
++      Vector3 pe = match->WebProjeta(GetGeomPosition() + Vector3(0, 0, -0.1f));
++      WebHudJogador(team->GetID(), cabeca.coords[0], cabeca.coords[1], pe.coords[1], GetFatigueFactorInv(), fetchedbuf_nameCaption);
 +      nameCaption->Hide();
 +    } else {
      float w, h;
      nameCaption->GetSize(w, h);
      nameCaption->SetColor(fetchedbuf_playerColor);
-@@ -457,6 +464,7 @@ void Player::Put2D() {
+@@ -457,6 +465,7 @@ void Player::Put2D() {
  
      nameCaption->SetCaption(fetchedbuf_nameCaption);
      nameCaption->Show();

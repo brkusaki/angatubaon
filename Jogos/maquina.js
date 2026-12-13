@@ -85,7 +85,8 @@
     // barriga (base do corte a 94% da célula). 0 calma · 1 piscando ·
     // 2 espetando · 3 garfo com ervilhas · 4 comendo · 5 mastigando ·
     // 6 flagrada · 7 tonta · 8 comemorando.
-    mesaCoruja: 'coruja-mesa-sheet.webp'
+    mesaCoruja: 'coruja-mesa-sheet.webp',
+    maquina: 'maquina-hero.webp'    // a Máquina assistindo (Empurra-Empurra 3D)
   };
   // Sons gravados (ElevenLabs): nome -> quantas versões (nome-1.mp3 ...).
   var SFX_ARQ = {
@@ -98,6 +99,25 @@
   };
 
   var _pararAtual = null;
+
+  /* ── 3D (teste): Three.js do Não Pare + maquina3d, sob demanda ──
+     Só os minigames com "tres" usam. Falhou o download ou o WebGL,
+     segue no 2D. */
+  var URL_3D = ['/Jogos/vendor/three-naopare.min.js?v=187b', '/Jogos/maquina3d.min.js'];
+  var _p3d = false;
+  function _carregar3d() {
+    if (_p3d) return;
+    _p3d = true;
+    (function proximo(i) {
+      if (i >= URL_3D.length) return;
+      if ((i === 0 && window.NPTHREE) || (i === 1 && window.Maquina3D)) return proximo(i + 1);
+      var sc = document.createElement('script');
+      sc.src = URL_3D[i];
+      sc.onload = function () { proximo(i + 1); };
+      sc.onerror = function () { _p3d = false; sc.parentNode.removeChild(sc); };
+      document.head.appendChild(sc);
+    })(0);
+  }
 
   /* ── Utilidades ──────────────────────────────────────────────── */
   function _gerador(seed) {
@@ -358,12 +378,15 @@
   // Coruja chibi desenhada (cinza-azulada, barriga creme, olhos âmbar,
   // linhas de neon vermelho nas asas — mesma cara da Master Reference).
   // Em unidades do mundo: (x, y) = centro do corpo, r = raio do corpo.
+  function _qCoruja(o) {
+    return o.morta ? 8 : o.costas ? (o.passo ? 7 : 6) : o.olhos === 'x' ? 4 : o.olhos === 'medo' ? 3 : o.vitoria ? 5 : o.pisca ? 1 : (o.asa || 0) > 0.4 ? 2 : 0;
+  }
   function _coruja(ctx, x, y, r, o) {
     o = o || {};
     var visO = o.vis ? _visParse(o.vis) : null, chaveF = visO ? _folhaDaSkin('coruja', visO) : 'coruja';
     var sheet = o.desenhada ? null : _arte(chaveF);
     if (sheet) {
-      var q = o.morta ? 8 : o.costas ? (o.passo ? 7 : 6) : o.olhos === 'x' ? 4 : o.olhos === 'medo' ? 3 : o.vitoria ? 5 : o.pisca ? 1 : (o.asa || 0) > 0.4 ? 2 : 0;
+      var q = _qCoruja(o);
       var S = 3.1;
       ctx.save();
       ctx.translate(x, y);
@@ -608,6 +631,7 @@
     var dpr = 1, Wpx = 0, Hpx = 0;
     var tremor = 0, flashCor = null, flashT = 0;
     var parts = [], textos = [];
+    var tres3dFalhou = false;
     var fpsAcum = 0, fpsN = 0, fpsDecidido = false;
     var timers = [];
 
@@ -674,6 +698,7 @@
         .sort(function (a, b) { return a.i - b.i; });
     };
     M.rotulo = function (c, x, y, txt, cor) {
+      if (M.tres) { var q = M.ponto(x, y + 8.6); x = q.x; y = q.y - 17.5 * q.k; }
       c.font = '800 3px ' + fonte; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.lineWidth = 0.9; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(txt, x, y);
       c.fillStyle = cor; c.fillText(txt, x, y);
@@ -692,6 +717,7 @@
       M.ox = (Wpx - M.W * M.s) / 2;
       M.oy = jogo.alinharBaixo ? (Hpx - M.H * M.s) : (Hpx - M.H * M.s) / 2;
       fundo = null;
+      if (M.tres) M.tres.tamanho(Wpx, Hpx, dpr, M.leve);
     }
     function _fundoCache() {
       if (fundo || typeof jogo.fundo !== 'function') return fundo;
@@ -776,7 +802,26 @@
       M.particulas(x, y, 6, '#ff5a76', 'faisca');
     };
     // Sem cor nem visual = é a minha coruja: desenha com o meu visual.
-    M.coruja = function (c, x, y, r, o) { o = o || {}; if (!o.cor && !o.vis) o.vis = M.visEu; _coruja(c, x, y, r, o); };
+    M.coruja = function (c, x, y, r, o) {
+      o = o || {};
+      if (!o.cor && !o.vis) o.vis = M.visEu;
+      if (!M.tres) { _coruja(c, x, y, r, o); return; }
+      // 3D: o mesmo quadro (com cor e skin) vira um sprite em pé no cenário
+      var visO = o.vis ? _visParse(o.vis) : null, chaveF = visO ? _folhaDaSkin('coruja', visO) : 'coruja';
+      var sheet = _arte(chaveF);
+      if (sheet) M.tres.coruja(_recorte(chaveF, sheet, _qCoruja(o), 3, r * 3.1 * dpr * M.s * 1.7, visO || o.cor), x, y, r, o);
+      else { var q = M.ponto(x, y, r); _coruja(c, q.x, q.y, r * q.k, o); }
+    };
+    // Onde um ponto do chão (com altura h) cai no canvas 2D (igual no 2D).
+    M.ponto = function (x, y, h) { return M.tres ? M.tres.ponto(x, y, h, M.s, M.ox, M.oy) : { x: x, y: y, k: 1 }; };
+    function _ligar3d() {
+      if (M.tres || !jogo.tres || tres3dFalhou || !window.NPTHREE || !window.Maquina3D) return;
+      try {
+        M.tres = window.Maquina3D.criar({ tipo: jogo.chave, palco: palco, arte: _arte });
+        if (M.tres) M.tres.tamanho(Wpx, Hpx, dpr, M.leve);
+      } catch (e) { M.tres = null; }
+      if (!M.tres) tres3dFalhou = true;
+    }
     M.listras = _listras; M.chapa = _chapa; M.rebites = _rebites; M.engrenagem = _engrenagem;
     M.arte = _arte; M.desenharMoeda = _moedaDesenhar;
     // Já começa a carregar a arte que este minigame usa; quando tudo chega,
@@ -942,26 +987,35 @@
       var tx = tremor ? (Math.random() - 0.5) * tremor : 0, ty = tremor ? (Math.random() - 0.5) * tremor : 0;
       ctx.setTransform(dpr * M.s, 0, 0, dpr * M.s, dpr * (M.ox + tx * M.s), dpr * (M.oy + ty * M.s));
       _pxPorUnidade = dpr * M.s;
-      var f = _fundoCache();
-      if (f) ctx.drawImage(f, 0, 0, M.W, M.H);
-      jogo.desenhar(ctx);
+      _ligar3d();
+      if (M.tres) {
+        M.tres.inicio();
+        jogo.desenhar(ctx);
+        M.tres.render(M.t, tx * 0.7, ty * 0.7);
+      } else {
+        var f = _fundoCache();
+        if (f) ctx.drawImage(f, 0, 0, M.W, M.H);
+        jogo.desenhar(ctx);
+      }
       for (var i = 0; i < parts.length; i++) {
         var p = parts[i], a = 1 - p.v / p.vida;
+        var pp = M.tres ? M.ponto(p.x, p.y, 4) : p;
         ctx.globalAlpha = a; ctx.fillStyle = p.cor;
         if (p.tipo === 'pena') {
-          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+          ctx.save(); ctx.translate(pp.x, pp.y); ctx.rotate(p.rot);
           ctx.beginPath(); ctx.ellipse(0, 0, p.tam * 0.35, p.tam, 0, 0, 6.283); ctx.fill(); ctx.restore();
-        } else { ctx.fillRect(p.x - p.tam / 2, p.y - p.tam / 2, p.tam, p.tam); }
+        } else { ctx.fillRect(pp.x - p.tam / 2, pp.y - p.tam / 2, p.tam, p.tam); }
       }
       ctx.globalAlpha = 1;
       if (textos.length) {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         for (var j = 0; j < textos.length; j++) {
-          var tt = textos[j];
+          var tt = textos[j], tp = tt;
+          if (M.tres) { var tq = M.ponto(tt.x, tt.y + 7); tp = { x: tq.x, y: tq.y - 15 * tq.k }; }
           ctx.globalAlpha = Math.min(1, 1.6 - tt.v * 1.6);
           ctx.font = '800 ' + tt.tam + 'px ' + fonte;
-          ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(tt.str, tt.x, tt.y);
-          ctx.fillStyle = tt.cor; ctx.fillText(tt.str, tt.x, tt.y);
+          ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(tt.str, tp.x, tp.y);
+          ctx.fillStyle = tt.cor; ctx.fillText(tt.str, tp.x, tp.y);
         }
         ctx.globalAlpha = 1;
       }
@@ -978,6 +1032,7 @@
       window.removeEventListener('keydown', _onKey);
       window.removeEventListener('keyup', _onKey);
       if (typeof jogo.destruir === 'function') { try { jogo.destruir(); } catch (e) {} }
+      if (M.tres) { try { M.tres.destruir(); } catch (e) {} M.tres = null; }
       if (root.parentNode) root.parentNode.removeChild(root);
     }
 
@@ -1088,7 +1143,7 @@
     }
 
     return {
-      chave: 'laminas', titulo: 'Lâminas', mundo: [W, H], modo: 'sobrevivencia', artes: ['serra', 'chao'],
+      chave: 'laminas', titulo: 'Lâminas', mundo: [W, H], modo: 'sobrevivencia', artes: ['serra', 'chao'], tres: true,
       iniciar: function () { M.dica('Arraste pra fugir das serras', 2600); },
       fundo: function (c) {
         c.fillStyle = '#1b1e23'; c.fillRect(0, 0, W, H);
@@ -1237,6 +1292,7 @@
         // alertas: luz vermelha piscando sobre o duto
         alertas.forEach(function (a) {
           var on = Math.floor(a.t * 8) % 2 === 0, dx = DUTOS[a.duto];
+          if (M.tres) { M.tres.alerta(a.duto, on); return; }
           c.fillStyle = on ? 'rgba(255,40,60,.95)' : 'rgba(120,10,20,.9)';
           c.beginPath(); c.arc(dx, P + 4, 2.2, 0, 6.283); c.fill();
           if (on) {
@@ -1249,6 +1305,7 @@
         moedas.forEach(function (m) {
           if (m.v > 5 && Math.floor(m.v * 8) % 2) return;
           var bob = Math.sin(m.v * 5) * 0.8, esc = Math.min(1, m.v * 4);
+          if (M.tres) { M.tres.moeda(m.x, m.y, 2.8 * esc, m.v); return; }
           c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(m.x, m.y + 3, 2.4 * esc, 0.8 * esc, 0, 0, 6.283); c.fill();
           M.desenharMoeda(c, m.x, m.y + bob, 2.8 * esc);
         });
@@ -1260,6 +1317,7 @@
             return;
           }
           var vg = Math.min(1, Math.sqrt(g.vx * g.vx + g.vy * g.vy) / 60);
+          if (M.tres) M.tres.anel(g.s[0], g.s[1], coruja.r * 1.15, g.cor);
           M.coruja(c, g.s[0], g.s[1], coruja.r, { cor: g.cor, vis: g.vis, alpha: g.e === 2 ? 0.6 : 0.95, asa: vg * 0.6 * (0.5 + 0.5 * Math.sin(M.t * 30 + g.i)) });
           M.rotulo(c, g.s[0], g.s[1] - 8.6, g.nome, g.cor);
         });
@@ -1269,6 +1327,7 @@
           var vel = Math.min(1, Math.sqrt(coruja.vx * coruja.vx + coruja.vy * coruja.vy) / 60);
           var perto = 1e9;
           serras.forEach(function (s) { perto = Math.min(perto, _dist(s.x, s.y, coruja.x, coruja.y) - s.r); });
+          if (M.tres) M.tres.anel(coruja.x, coruja.y, coruja.r * 1.15, '#ffffff', 0.55);
           M.coruja(c, coruja.x, coruja.y, coruja.r, {
             asa: Math.max(coruja.asa, vel * 0.6) * (0.5 + 0.5 * Math.sin(M.t * 30)),
             olhos: perto < 9 ? 'medo' : null, olharX: coruja.vx / 80, olharY: coruja.vy / 80
@@ -1276,6 +1335,7 @@
         }
         // serras com rastro
         serras.forEach(function (s) {
+          if (M.tres) { M.tres.serra(s.x, s.y, s.r, s.rot); return; }
           var sp = _spriteSerra(s.r);
           c.globalAlpha = 0.18;
           c.drawImage(sp, s.x - s.vx * 0.05 - s.r * 1.2, s.y - s.vy * 0.05 - s.r * 1.2, s.r * 2.4, s.r * 2.4);
@@ -2055,6 +2115,14 @@
     var braco = { a: rBraco() * 6.283, dir: rBraco() < 0.5 ? 1 : -1, troca: BRACO_T0 + 4 + rBraco() * 4, aviso: 0 };
     var botoes = null;
 
+    // 3D: disco e braço (o resto passa pelo M.coruja / M.tres.moeda)
+    function _cena3d(raio) {
+      M.tres.plataforma(raio, raio > RMIN + 0.5 && M.t > 6);
+      if (M.t >= BRACO_T0 - 1.2) {
+        var on = M.t >= BRACO_T0;
+        M.tres.braco(braco.a, raio, on ? 1 : 0.35 + 0.3 * Math.sin(M.t * 20), braco.aviso < 1.2 && Math.floor(M.t * 10) % 2 === 1);
+      }
+    }
     function _raio() { return M.t < 6 ? R0 : Math.max(RMIN, R0 - (M.t - 6) * 0.86); }
     function _wBraco() { return 1.05 + Math.max(0, M.t - BRACO_T0) * 0.035; }
     // Batida do braço: devolve o empurrão (vx, vy) pra quem está em (x, y), ou null.
@@ -2132,7 +2200,7 @@
     }
 
     return {
-      chave: 'empurra', titulo: 'Empurra-Empurra', mundo: [W, H], modo: 'sobrevivencia', artes: ['plataforma', 'braco'],
+      chave: 'empurra', titulo: 'Empurra-Empurra', mundo: [W, H], modo: 'sobrevivencia', tres: true, artes: ['plataforma', 'braco'],
       iniciar: function () {
         M.controles.innerHTML = '<div class="mq-acoes"><button type="button" class="mq-acao mq-acao-empurrar">💥 EMPURRAR</button></div>';
         M.controles.classList.add('mq-controles-on');
@@ -2241,6 +2309,8 @@
       },
       desenhar: function (c) {
         var raio = _raio();
+        if (M.tres) _cena3d(raio);
+        else {
         // plataforma
         c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.arc(CX, CY + 2.2, raio, 0, 6.283); c.fill();
         var plat = _arte('plataforma');
@@ -2264,13 +2334,15 @@
           c.strokeStyle = 'rgba(255,45,85,.55)'; c.lineWidth = 0.8;
           c.beginPath(); c.arc(CX, CY, raio + 0.8, 0, 6.283); c.stroke();
         }
+        }
         // moedas
         moedas.forEach(function (m) {
           if (m.v > 5.5 && Math.floor(m.v * 8) % 2) return;
+          if (M.tres) { M.tres.moeda(m.x, m.y, 2.6 * Math.min(1, m.v * 4), m.v); return; }
           M.desenharMoeda(c, m.x, m.y + Math.sin(m.v * 5) * 0.7, 2.6 * Math.min(1, m.v * 4));
         });
         // braço giratório
-        if (M.t >= BRACO_T0 - 1.2) {
+        if (M.t >= BRACO_T0 - 1.2 && !M.tres) {
           var on = M.t >= BRACO_T0, ux = Math.cos(braco.a), uy = Math.sin(braco.a);
           c.save(); c.translate(CX, CY); c.rotate(braco.a);
           c.globalAlpha = on ? 1 : 0.35 + 0.3 * Math.sin(M.t * 20);
@@ -2296,22 +2368,24 @@
         rv.forEach(function (g) {
           if (g.e === 1) {
             var kg = Math.min(1, g.morteT * 1.6);
-            if (kg < 1) M.coruja(c, g.s[0], g.s[1] + kg * 6, R * (1 - kg * 0.8), { rot: kg * 5, olhos: 'medo', semSombra: true, cor: g.cor, vis: g.vis, alpha: 1 - kg * 0.6 });
+            if (kg < 1) M.coruja(c, g.s[0], M.tres ? g.s[1] : g.s[1] + kg * 6, M.tres ? R : R * (1 - kg * 0.8), { rot: kg * 5, alt: -kg * kg * 40, olhos: 'medo', semSombra: true, cor: g.cor, vis: g.vis, alpha: 1 - kg * 0.6 });
             return;
           }
           var dash = (g.n[2] | 0) === 1;
+          if (M.tres) M.tres.anel(g.s[0], g.s[1], R * 1.15, g.cor);
           M.coruja(c, g.s[0], g.s[1], R, { cor: g.cor, vis: g.vis, alpha: g.e === 2 ? 0.6 : 0.95, asa: dash ? 1 : 0.3, olhos: dash ? 'x' : null });
           M.rotulo(c, g.s[0], g.s[1] - 8.4, g.nome, g.cor);
         });
         // eu
         if (eu.caindo) {
           var k2 = eu.caindo;
-          if (k2 < 1) M.coruja(c, eu.x, eu.y + k2 * 6, R * (1 - k2 * 0.8), { rot: k2 * 5, olhos: 'medo', semSombra: true, asa: 1, alpha: 1 - k2 * 0.6 });
+          if (k2 < 1) M.coruja(c, eu.x, M.tres ? eu.y : eu.y + k2 * 6, M.tres ? R : R * (1 - k2 * 0.8), { rot: k2 * 5, alt: -k2 * k2 * 40, olhos: 'medo', semSombra: true, asa: 1, alpha: 1 - k2 * 0.6 });
         } else if (M.estado !== 'morto') {
           var perto = _dist(eu.x, eu.y, CX, CY) > raio - 7;
           M.coruja(c, eu.x, eu.y, R, { asa: Math.max(eu.asa, eu.dash > 0 ? 1 : 0), olhos: perto ? 'medo' : null, olharX: eu.vx / 60, olharY: eu.vy / 60 });
           if (rv.length) M.rotulo(c, eu.x, eu.y - 8.4, 'VOCÊ', '#ffffff');
-          if (eu.recarga <= 0) { c.strokeStyle = 'rgba(255,224,138,.7)'; c.lineWidth = 0.5; c.beginPath(); c.arc(eu.x, eu.y, R + 1.6, 0, 6.283); c.stroke(); }
+          if (M.tres) M.tres.anel(eu.x, eu.y, R * (eu.recarga <= 0 ? 1.35 : 1.15), eu.recarga <= 0 ? '#ffe08a' : '#ffffff', eu.recarga <= 0 ? 0.95 : 0.55);
+          else if (eu.recarga <= 0) { c.strokeStyle = 'rgba(255,224,138,.7)'; c.lineWidth = 0.5; c.beginPath(); c.arc(eu.x, eu.y, R + 1.6, 0, 6.283); c.stroke(); }
         }
         // joystick (onde o dedo começou)
         if (dedo) {
@@ -3255,6 +3329,7 @@
     opts = opts || {};
     parar();
     var fab = JOGOS[opts.jogo];
+    _carregar3d();
     if (!fab) { if (typeof opts.onFim === 'function') opts.onFim(0); return; }
     var destruir = _criarMotor(container, opts, fab);
     _pararAtual = destruir;
@@ -3267,6 +3342,7 @@
   var ARTES_VISUAL = ['coruja'];
   // Chama cb quando a arte da coruja e dos acessórios chegou (ou falhou).
   function carregarVisual(cb) {
+    _carregar3d();
     var feito = false, t0 = Date.now();
     function pronto() { return ARTES_VISUAL.every(function (k) { return !ARTES[k] || _arte(k) || (_imgs[k] && _imgs[k].erro); }); }
     (function checa() {

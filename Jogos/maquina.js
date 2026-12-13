@@ -86,11 +86,13 @@
     // 2 espetando · 3 garfo com ervilhas · 4 comendo · 5 mastigando ·
     // 6 flagrada · 7 tonta · 8 comemorando.
     mesaCoruja: 'coruja-mesa-sheet.webp',
+    props3d: 'props-3d.webp',       // 3D: colheitadeira · trem · entulho · pistão (2×2, fundo recortado)
     maquina: 'maquina-hero.webp',   // a Máquina assistindo (Empurra-Empurra 3D)
     // 3D (maquina3d.js), grades 2×2 do Gemini no estilo Machine Party:
     // A: piso de aço · parede verde · concreto · borracha da esteira
     // B: grade · degrau da escada rolante · tábuas · papel de parede vinho
     // P: fornalha · armários · máquina de lanche · painel do olho da Máquina
+    asasFP: 'asas-fp.webp',         // asas da coruja em 1ª pessoa (3×3, ver maquina3d)
     tex3dA: '3d-tex-a.webp', tex3dB: '3d-tex-b.webp', tex3dP: '3d-paineis.webp'
   };
   // Sons gravados (ElevenLabs): nome -> quantas versões (nome-1.mp3 ...).
@@ -809,7 +811,13 @@
     // Sem cor nem visual = é a minha coruja: desenha com o meu visual.
     M.coruja = function (c, x, y, r, o) {
       o = o || {};
+      if (M.fp && M.tres && !o.cor && !o.vis) return;      // 1ª pessoa: eu não me vejo
       if (!o.cor && !o.vis) o.vis = M.visEu;
+      if (M.fp && M.tres && o.yaw != null && !o.morta) {
+        // de costas quando o rival olha pra longe de mim
+        var aCam = Math.atan2(M.fp.cx - x, -(M.fp.cy - y)), dA = Math.abs(((aCam - o.yaw) % 6.283 + 9.425) % 6.283 - 3.1416);
+        if (dA > 1.9) { o.costas = true; o.passo = Math.floor(M.t * 6 + x) % 2 === 1 && (o.anda || 0) > 0.2; }
+      }
       if (!M.mundo3d) { _coruja(c, x, y, r, o); return; }
       // 3D: o mesmo quadro (com cor e skin) vira um sprite em pé no cenário
       var visO = o.vis ? _visParse(o.vis) : null, chaveF = visO ? _folhaDaSkin('coruja', visO) : 'coruja';
@@ -825,6 +833,74 @@
        { modo: 'palco', ... } = sala 3D atrás e o minigame em 2D por cima.
        M.mundo3d: as corujas viram sprites e os textos acompanham a câmera. */
     var cvChao = null, ctxChao = null, fundoChao = null, K_CHAO = 4;
+    /* — PRIMEIRA PESSOA (jogo.tres.fp) —
+       M.fp: yaw/pitch da câmera, cx/cy (onde ela está, no mundo do jogo) e o
+       movimento pedido (jx, jy: -1..1, jy < 0 = pra frente). Nos minigames
+       com jogo.fpAndar, a metade esquerda da tela é o joystick e a direita
+       gira a câmera; o analógico esquerdo anda e o direito gira. */
+    M.fp = (jogo.tres && jogo.tres.fp) ? { yaw: jogo.fpYaw0 || 0, pitch: 0, cx: 45, cy: 80, jx: 0, jy: 0, tjx: 0, tjy: 0, pjx: 0, pjy: 0, pgira: 0 } : null;
+    M.asas = -1;          // quadro das asas em 1ª pessoa (folha asasFP); -1 = sem asas
+    var telaFns = [];
+    // Desenho em px na tela (HUD), depois da cena: fn(ctx, larguraPx, alturaPx).
+    M.naTela = function (fn) { telaFns.push(fn); };
+    var fpDedo = null, fpOlhar = null;
+    // Movimento no mundo pedido pelo jogador, já girado pela câmera.
+    M.fpMover = function () {
+      var f = M.fp, jx = f.tjx + f.pjx, jy = f.tjy + f.pjy;
+      var tk = M.fpTeclas || {};
+      jx += (tk.ArrowRight ? 1 : 0) - (tk.ArrowLeft ? 1 : 0); jy += (tk.ArrowDown ? 1 : 0) - (tk.ArrowUp ? 1 : 0);
+      var n = Math.sqrt(jx * jx + jy * jy); if (n > 1) { jx /= n; jy /= n; }
+      f.jx = jx; f.jy = jy;
+      var sy = Math.sin(f.yaw), cy = Math.cos(f.yaw);
+      return { x: jx * cy - jy * sy, y: jx * sy + jy * cy, n: Math.min(1, n) };
+    };
+    // Anda na direção pra onde a câmera olha (vx, vy) e gira a câmera pro lado.
+    function _fpToqueIni(e, r) {
+      var x = e.clientX - r.left, y = e.clientY - r.top;
+      if (x < r.width / 2 && !fpDedo) { fpDedo = { id: e.pointerId, x0: x, y0: y, x: x, y: y }; return true; }
+      if (!fpOlhar) { fpOlhar = { id: e.pointerId, x: x, y: y, t: performance.now(), x0: x, y0: y }; return true; }
+      return false;
+    }
+    function _fpToqueMove(e, r) {
+      var x = e.clientX - r.left, y = e.clientY - r.top;
+      if (fpDedo && fpDedo.id === e.pointerId) {
+        fpDedo.x = x; fpDedo.y = y;
+        var dx = (x - fpDedo.x0) / 42, dy = (y - fpDedo.y0) / 42, n = Math.sqrt(dx * dx + dy * dy);
+        if (n > 1) { dx /= n; dy /= n; }
+        M.fp.tjx = n < 0.12 ? 0 : dx; M.fp.tjy = n < 0.12 ? 0 : dy;
+      } else if (fpOlhar && fpOlhar.id === e.pointerId) {
+        M.fp.yaw += (x - fpOlhar.x) * 0.0075;
+        fpOlhar.x = x; fpOlhar.y = y;
+      }
+    }
+    function _fpToqueFim(e) {
+      if (fpDedo && fpDedo.id === e.pointerId) { fpDedo = null; M.fp.tjx = M.fp.tjy = 0; }
+      if (fpOlhar && fpOlhar.id === e.pointerId) {
+        // toque rápido (sem arrastar) na metade direita = ação principal
+        var toque = performance.now() - fpOlhar.t < 260 && Math.abs(fpOlhar.x - fpOlhar.x0) < 12;
+        fpOlhar = null;
+        if (toque && jogo.tecla && M.estado === 'jogando') { jogo.tecla(' ', true); jogo.tecla(' ', false); }
+      }
+    }
+    function _fpDesenharControles() {
+      var pr = dpr;
+      if (fpDedo) {
+        ctx.setTransform(pr, 0, 0, pr, 0, 0);
+        ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(fpDedo.x0, fpDedo.y0, 42, 0, 6.283); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,.3)';
+        ctx.beginPath(); ctx.arc(fpDedo.x0 + M.fp.tjx * 42, fpDedo.y0 + M.fp.tjy * 42, 16, 0, 6.283); ctx.fill();
+      }
+    }
+    // Asas em 1ª pessoa (folha 3×3 asasFP), presas embaixo da tela.
+    function _fpDesenharAsas() {
+      if (M.asas < 0) return;
+      var sh = _arte('asasFP'); if (!sh) return;
+      var lado = Math.min(Wpx * 0.95, Hpx * 0.55), bob = Math.sin(M.t * 9) * (Math.abs(M.fp.jx) + Math.abs(M.fp.jy) > 0.1 ? 6 : 1.5);
+      var cw = sh.width / 3, ch = sh.height / 3, q = M.asas;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.drawImage(sh, (q % 3) * cw, Math.floor(q / 3) * ch, cw, ch, (Wpx - lado) / 2, Hpx - lado * 0.86 + bob, lado, lado);
+    }
     function _ligar3d() {
       if (M.tres || !jogo.tres || tres3dFalhou || !window.NPTHREE || !window.Maquina3D) return;
       var modo3 = jogo.tres === true ? 'proprio' : jogo.tres.modo;
@@ -938,16 +1014,25 @@
       _audioDestravar();
       if (M.estado !== 'jogando') return;
       try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+      if (M.fp && jogo.fpAndar && (M.tres || jogo.andar2d)) { _fpToqueIni(e, cv.getBoundingClientRect()); e.preventDefault(); return; }
       if (jogo.toqueInicio) jogo.toqueInicio(_pt(e));
       e.preventDefault();
     };
-    var _onMove = function (e) { if (M.estado === 'jogando' && jogo.toqueMove) jogo.toqueMove(_pt(e)); };
-    var _onUp = function (e) { if (jogo.toqueFim) jogo.toqueFim(_pt(e)); };
+    var _onMove = function (e) {
+      if (M.fp && jogo.fpAndar && (M.tres || jogo.andar2d)) { _fpToqueMove(e, cv.getBoundingClientRect()); return; }
+      if (M.estado === 'jogando' && jogo.toqueMove) jogo.toqueMove(_pt(e));
+    };
+    var _onUp = function (e) {
+      if (M.fp && jogo.fpAndar && (M.tres || jogo.andar2d)) { _fpToqueFim(e); return; }
+      if (jogo.toqueFim) jogo.toqueFim(_pt(e));
+    };
     cv.addEventListener('pointerdown', _onDown);
     cv.addEventListener('pointermove', _onMove);
     cv.addEventListener('pointerup', _onUp);
     cv.addEventListener('pointercancel', _onUp);
     var _onKey = function (e) {
+      if (M.fp && jogo.fpAndar && e.key.indexOf('Arrow') === 0) { M.fpTeclas = M.fpTeclas || {}; M.fpTeclas[e.key] = e.type === 'keydown'; e.preventDefault(); return; }
+      if (M.fp && (e.key === 'q' || e.key === 'e') && jogo.fpAndar) { if (e.type === 'keydown') M.fp.yaw += e.key === 'q' ? -0.25 : 0.25; return; }
       if (M.estado !== 'jogando' || !jogo.tecla) return;
       if (jogo.tecla(e.key, e.type === 'keydown')) e.preventDefault();
     };
@@ -971,6 +1056,14 @@
         cima: b(12) || ax[1] < -0.5, baixo: b(13) || ax[1] > 0.5,
         a: b(0), b: b(1)
       };
+      if (M.fp && jogo.fpAndar) {
+        var zm = function (v) { return Math.abs(v || 0) < 0.18 ? 0 : v; };
+        M.fp.pjx = zm(ax[0]) + (b(15) ? 1 : 0) - (b(14) ? 1 : 0);
+        M.fp.pjy = zm(ax[1]) + (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
+        M.fp.pgira = zm(ax[2]);
+        if (M.fp.pjx || M.fp.pjy || M.fp.pgira) root.classList.add('mq-pad');
+        est.esq = est.dir = est.cima = est.baixo = false;   // as setas viram andar
+      }
       Object.keys(est).forEach(function (k) {
         if (!!est[k] === !!padAnt[k]) return;
         padAnt[k] = est[k];
@@ -998,6 +1091,7 @@
         }
       }
       dt = Math.min(0.05, dt);
+      if (M.fp && M.fp.pgira) M.fp.yaw += M.fp.pgira * dt * 2.6;
       if (!artesOk && artesJogo.every(function (k) { return _arte(k); })) { artesOk = true; fundo = null; fundoChao = null; }
       _redeReceber(dt);
       var andou = false;
@@ -1094,8 +1188,15 @@
         }
         ctx.globalAlpha = 1;
       }
+      if (M.fp) { if (M.tres) _fpDesenharAsas(); _fpDesenharControles(); }
+      if (telaFns.length) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        telaFns.forEach(function (fn) { try { fn(ctx, Wpx, Hpx); } catch (e) {} });
+        telaFns.length = 0;
+      }
       if (flashT > 0 && flashCor) {
-        ctx.globalAlpha = flashT; ctx.fillStyle = flashCor; ctx.fillRect(-20, -20, M.W + 40, M.H + 40); ctx.globalAlpha = 1;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = flashT; ctx.fillStyle = flashCor; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1;
       }
     }
 
@@ -1218,8 +1319,9 @@
     }
 
     return {
-      chave: 'laminas', titulo: 'Lâminas', mundo: [W, H], modo: 'sobrevivencia', artes: ['serra', 'chao'], tres: true,
-      iniciar: function () { M.dica('Arraste pra fugir das serras', 2600); },
+      chave: 'laminas', titulo: 'Lâminas', mundo: [W, H], modo: 'sobrevivencia', artes: ['serra', 'chao'],
+      tres: { modo: 'proprio', fp: true, fov: 78 }, fpAndar: true,
+      iniciar: function () { M.dica(M.fp ? 'Esquerda anda · direita gira · toque rápido empurra' : 'Arraste pra fugir das serras', 3000); },
       fundo: function (c) {
         c.fillStyle = '#1b1e23'; c.fillRect(0, 0, W, H);
         // chapas do piso
@@ -1253,7 +1355,7 @@
           c.strokeStyle = '#4b525c'; c.lineWidth = 0.8; c.strokeRect(dx - 8, -1, 16, P + 2.4);
         });
       },
-      rede: function () { return coruja.x.toFixed(1) + ';' + coruja.y.toFixed(1); },
+      rede: function () { return coruja.x.toFixed(1) + ';' + coruja.y.toFixed(1) + ';' + (M.fp ? M.fp.yaw : 0).toFixed(2); },
       rivalCaiu: function (g) {
         M.particulas(g.s[0], g.s[1], 14, g.cor, 'pena');
         M.texto(g.s[0], g.s[1] - 8, g.nome + ' caiu!', g.cor, 3.6);
@@ -1264,6 +1366,15 @@
         // movimento: teclado (PC) soma com o arrasto
         var kx = (teclas.ArrowRight ? 1 : 0) - (teclas.ArrowLeft ? 1 : 0);
         var ky = (teclas.ArrowDown ? 1 : 0) - (teclas.ArrowUp ? 1 : 0);
+        if (M.fp && M.tres) {
+          // 1ª pessoa: joystick relativo à câmera + investida pra frente
+          var mv = M.fpMover();
+          coruja.dash = Math.max(0, (coruja.dash || 0) - dt); coruja.rec = Math.max(0, (coruja.rec || 0) - dt);
+          var fx = Math.sin(M.fp.yaw), fy = -Math.cos(M.fp.yaw);
+          coruja.vx = mv.x * 52 + (coruja.dash > 0 ? fx * 110 : 0); coruja.vy = mv.y * 52 + (coruja.dash > 0 ? fy * 110 : 0);
+          coruja.x += coruja.vx * dt; coruja.y += coruja.vy * dt;
+          kx = ky = 0;
+        }
         if (kx || ky) { coruja.x += kx * 70 * dt; coruja.y += ky * 70 * dt; }
         // Empurrão: rival encostado me tira do lugar (metade da sobreposição
         // aqui, a outra metade no celular dele); vindo rápido, dá um tranco
@@ -1359,11 +1470,28 @@
             }
             B.pontos(100 * dt);
           },
-          rede: function () { return o.x.toFixed(1) + ';' + o.y.toFixed(1); },
+          rede: function () { if (Math.abs(o.vx) + Math.abs(o.vy) > 3) o.yaw = Math.atan2(o.vx, -o.vy); return o.x.toFixed(1) + ';' + o.y.toFixed(1) + ';' + (o.yaw || 0).toFixed(2); },
           sobreviveu: function () { B.pontos(2500); }
         };
       },
       desenhar: function (c) {
+        if (M.fp && M.tres) {
+          M.fp.cx = coruja.x; M.fp.cy = coruja.y;
+          M.tres.olho(coruja.x, coruja.y, 10.5, M.fp.yaw, -0.1);
+          M.asas = (coruja.dash || 0) > 0 ? 4 : 0;
+          // serra chegando por trás: aviso na borda da tela
+          var atras = 0;
+          serras.forEach(function (s) {
+            var dx = s.x - coruja.x, dy = s.y - coruja.y, d = Math.sqrt(dx * dx + dy * dy);
+            var ang = Math.abs(((Math.atan2(dx, -dy) - M.fp.yaw) % 6.283 + 9.425) % 6.283 - 3.1416);
+            if (ang > 1.2 && d < 28) atras = Math.max(atras, 1 - d / 28);
+          });
+          if (atras > 0) M.naTela(function (g, w, h) {
+            var gr = g.createLinearGradient(0, h, 0, h * 0.55);
+            gr.addColorStop(0, 'rgba(255,30,50,' + (atras * 0.55) + ')'); gr.addColorStop(1, 'rgba(255,30,50,0)');
+            g.fillStyle = gr; g.fillRect(0, 0, w, h);
+          });
+        }
         // alertas: luz vermelha piscando sobre o duto
         alertas.forEach(function (a) {
           var on = Math.floor(a.t * 8) % 2 === 0, dx = DUTOS[a.duto];
@@ -1393,7 +1521,7 @@
           }
           var vg = Math.min(1, Math.sqrt(g.vx * g.vx + g.vy * g.vy) / 60);
           if (M.tres) M.tres.anel(g.s[0], g.s[1], coruja.r * 1.15, g.cor);
-          M.coruja(c, g.s[0], g.s[1], coruja.r, { cor: g.cor, vis: g.vis, alpha: g.e === 2 ? 0.6 : 0.95, asa: vg * 0.6 * (0.5 + 0.5 * Math.sin(M.t * 30 + g.i)) });
+          M.coruja(c, g.s[0], g.s[1], coruja.r, { cor: g.cor, vis: g.vis, alpha: g.e === 2 ? 0.6 : 0.95, asa: vg * 0.6 * (0.5 + 0.5 * Math.sin(M.t * 30 + g.i)), yaw: g.n[2], anda: vg });
           M.rotulo(c, g.s[0], g.s[1] - 8.6, g.nome, g.cor);
         });
         // coruja (abaixo das serras)
@@ -1431,7 +1559,11 @@
         dedo.x = p.x; dedo.y = p.y;
       },
       toqueFim: function (p) { if (dedo && dedo.id === p.id) { dedo = null; coruja.vx = coruja.vy = 0; } },
-      tecla: function (k, desce) { if (k.indexOf('Arrow') === 0) { teclas[k] = desce; return true; } return false; }
+      tecla: function (k, desce) {
+        if (k === ' ' && M.fp) { if (desce && !(coruja.rec > 0) && M.estado === 'jogando') { coruja.dash = 0.22; coruja.rec = 1.3; M.som('investida', 0.8); } return true; }
+        if (k.indexOf('Arrow') === 0) { teclas[k] = desce; return true; }
+        return false;
+      }
     };
   }
 
@@ -1484,7 +1616,7 @@
 
     return {
       chave: 'escada', titulo: 'Escada Errada', mundo: [W, H], modo: 'sobrevivencia', alinharBaixo: true, artes: ['prensa'],
-      tres: { modo: 'chao', incl: 30, elev: 24, corte: 9, corrimao: true, hMax: 8 },
+      tres: { modo: 'chao', incl: 30, elev: 24, corte: 9, corrimao: true, hMax: 8, fp: true, fov: 70 },
       iniciar: function () {
         var html = '';
         ['esq', 'baixo', 'cima', 'dir'].forEach(function (s) {
@@ -1560,6 +1692,38 @@
         };
       },
       desenhar: function (c) {
+        if (M.fp && M.tres) {
+          // 1ª pessoa: nos olhos da coruja, subindo, olhando pra cima da escada
+          var yo = Y_PRENSA - pVis * HS - 4 - pulo * 2;
+          M.fp.cx = XC; M.fp.cy = yo;
+          M.tres.olho(XC, yo, 13 + pulo * 2, (tonta > 0 ? Math.sin(M.t * 30) * 0.08 : 0), 0.38);
+          M.asas = (tonta > 0 || p < 2) ? 8 : 0;
+          var perigoV = Math.max(0, 1 - p / 2.2);
+          M.naTela(function (g, w, h) {
+            // a prensa vem por trás: a borda da tela fica vermelha
+            if (perigoV > 0) {
+              var gr = g.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, h * 0.7);
+              gr.addColorStop(0, 'rgba(255,0,30,0)'); gr.addColorStop(1, 'rgba(255,0,30,' + (perigoV * (0.45 + 0.2 * Math.sin(M.t * 14))) + ')');
+              g.fillStyle = gr; g.fillRect(0, 0, w, h);
+            }
+            // a sequência de setas no meio da tela, como no original
+            var n = 5, tam = Math.min(58, w / 7), y = h * 0.2;
+            for (var j = n - 1; j >= 0; j--) {
+              var st = _seta(degraus + j), ativa = j === 0, tt = ativa ? tam * 1.25 : tam * (1 - j * 0.1);
+              var x = w / 2 + (j - 0) * tam * 1.15 - (ativa ? 0 : 0) - tam * 1.6;
+              g.globalAlpha = ativa ? 1 : 0.75 - j * 0.1;
+              g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(x, y + 3, tt * 0.6, 0, 6.283); g.fill();
+              if (st.ouro) { g.fillStyle = '#f5b301'; g.beginPath(); g.arc(x, y, tt * 0.64, 0, 6.283); g.fill(); }
+              g.fillStyle = COR[st.s]; g.beginPath(); g.arc(x, y, tt * 0.55, 0, 6.283); g.fill();
+              g.save(); g.translate(x, y); g.rotate(ROT[st.s]);
+              g.strokeStyle = '#111'; g.lineWidth = tt * 0.12; g.lineCap = 'round'; g.lineJoin = 'round';
+              g.beginPath(); g.moveTo(-tt * 0.28, 0); g.lineTo(tt * 0.26, 0); g.moveTo(tt * 0.02, -tt * 0.26); g.lineTo(tt * 0.28, 0); g.lineTo(tt * 0.02, tt * 0.26); g.stroke();
+              g.restore();
+              if (ativa && tonta <= 0) { g.strokeStyle = 'rgba(255,255,255,' + (0.6 + 0.4 * Math.sin(M.t * 12)) + ')'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, tt * 0.68, 0, 6.283); g.stroke(); }
+            }
+            g.globalAlpha = 1;
+          });
+        }
         // degraus rolando pra baixo
         var x0 = 18, x1 = W - 18, off = rolagem * HS;
         for (var i = -1; i < 13; i++) {
@@ -1691,7 +1855,7 @@
      sirene toca, todo piso que não tem o símbolo cai. A cada rodada
      alguns pisos somem de vez e o tempo pra escolher encurta. */
   function _piso(M) {
-    var W = 90, H = 160, COLS = 5, LINS = 7, T = 16, G = 1.6;
+    var W = 90, H = 160, COLS = 6, LINS = 8, T = 13.2, G = 1.6;
     var X0 = (W - (COLS * T + (COLS - 1) * G)) / 2, Y0 = 38;
     var SIMB = [
       { n: 'círculo', c: '#38bdf8' }, { n: 'triângulo', c: '#facc15' }, { n: 'quadrado', c: '#4ade80' },
@@ -1700,7 +1864,33 @@
     var rRod = M.fluxo();
     var pisos = [];             // { c, l, vivo, simb, cai (0..1), moeda }
     var alvo = 0, fase = 'escolha', faseT = 0, faseDur = 3.6, rodada = 0;
-    var cor = { c: 2, l: 4, x: 0, y: 0, cam: [], prog: 0, de: null, caindo: 0 };
+    var cor = { c: 2, l: 4, x: 0, y: 0, cam: [], prog: 0, de: null, caindo: 0, vx: 0, vy: 0, dash: 0, rec: 0 };
+    var empP = { x: 0, y: 0 };
+    // 1ª pessoa: o piso embaixo de um ponto (null = buraco)
+    function _pisoEm(x, y) {
+      var c1 = Math.floor((x - X0) / (T + G)), l1 = Math.floor((y - Y0) / (T + G));
+      var pp = _p(c1, l1);
+      return pp && pp.vivo && pp.cai < 0.5 ? pp : null;
+    }
+    // Encostar rápido num rival empurra ele (igual Lâminas); metade da
+    // sobreposição aqui, a outra metade no celular dele.
+    function _empurroes(o, emp, r) {
+      M.rivais().forEach(function (g) {
+        if (g.e !== 0) return;
+        var dx = o.x - g.s[0], dy = o.y - g.s[1], d = Math.sqrt(dx * dx + dy * dy), min = r * 1.5;
+        if (d >= min || d < 0.001) return;
+        var nx = dx / d, ny = dy / d;
+        o.x += nx * (min - d) * 0.5; o.y += ny * (min - d) * 0.5;
+        var vRel = g.vx * nx + g.vy * ny;
+        if (vRel > 14 && !g.bateu) {
+          g.bateu = 0.35;
+          var f = Math.min(120, vRel * 1.2);
+          emp.x += nx * f; emp.y += ny * f;
+          M.som('clank', 0.35); M.vibrar(25); M.tremer(1.2);
+          M.texto(o.x, o.y - 8, 'EMPURRÃO!', g.cor, 3.6);
+        }
+      });
+    }
     for (var l = 0; l < LINS; l++) for (var c0 = 0; c0 < COLS; c0++) pisos.push({ c: c0, l: l, vivo: true, simb: 0, cai: 0, moeda: false });
     function _p(c, l) { return (c < 0 || l < 0 || c >= COLS || l >= LINS) ? null : pisos[l * COLS + c]; }
     function _cx(c) { return X0 + c * (T + G) + T / 2; }
@@ -1770,8 +1960,12 @@
 
     return {
       chave: 'piso', titulo: 'Piso Falso', mundo: [W, H], modo: 'sobrevivencia', artes: ['piso'],
-      tres: { modo: 'chao', elev: 56, corte: 34, entorno: 'poco' },
-      iniciar: function () { _novaRodada(); M.dica('Toque num piso com o símbolo do painel', 2800); },
+      tres: { modo: 'chao', elev: 56, corte: 34, entorno: 'poco', fp: true, fov: 76 },
+      fpAndar: true,
+      iniciar: function () {
+        _novaRodada();
+        M.dica(M.fp ? 'Esquerda anda · direita gira · toque rápido empurra' : 'Toque num piso com o símbolo do painel', 3200);
+      },
       fundo: function (c) {
         // parede com painel
         M.chapa(c, 0, 0, W, 34, '#2e333b', '#1f2329');
@@ -1789,6 +1983,30 @@
       },
       atualizar: function (dt) {
         faseT += dt;
+        if (M.fp && M.tres) {
+          // 1ª pessoa: anda livre pelo piso; pisou no buraco, cai na hora
+          var mv = M.fpMover(), vel = 34;
+          cor.dash = Math.max(0, cor.dash - dt); cor.rec = Math.max(0, cor.rec - dt);
+          var fx = Math.sin(M.fp.yaw), fy = -Math.cos(M.fp.yaw), ex = mv.x * vel + (cor.dash > 0 ? fx * 95 : 0), ey = mv.y * vel + (cor.dash > 0 ? fy * 95 : 0);
+          ex += empP.x; ey += empP.y; var am = Math.exp(-dt * 5); empP.x *= am; empP.y *= am;
+          cor.x += ex * dt; cor.y += ey * dt; cor.vx = ex; cor.vy = ey;
+          _empurroes(cor, empP, 4.2);
+          cor.x = _clamp(cor.x, X0 - 1, X0 + COLS * (T + G)); cor.y = _clamp(cor.y, Y0 - 1, Y0 + LINS * (T + G));
+          var debaixo = _pisoEm(cor.x, cor.y);
+          if (debaixo) { cor.c = debaixo.c; cor.l = debaixo.l; if (debaixo.moeda) { debaixo.moeda = false; M.moeda(cor.x, cor.y); M.pontos(150); } }
+          if (!debaixo) { cor.caindo = 0.001; M.som('queda'); M.morrer('CAIU NO POÇO! 🕳️', (rodada - 1) + (rodada === 2 ? ' rodada' : ' rodadas')); return; }
+          if (fase === 'escolha' && faseT >= faseDur) {
+            fase = 'queda'; faseT = 0;
+            M.som('sirene', 0.9); M.tremer(1.6);
+            if (debaixo.simb !== alvo) { cor.caindo = 0.001; M.som('queda'); M.morrer('CAIU NO POÇO! 🕳️', (rodada - 1) + (rodada === 2 ? ' rodada' : ' rodadas')); }
+            else { M.pontos(400); M.texto(cor.x, cor.y - 8, '+400', '#4ade80', 5); M.som('acerto'); }
+          }
+          if (fase === 'queda') {
+            pisos.forEach(function (p) { if (p.vivo && p.simb !== alvo) p.cai = Math.min(1, p.cai + dt * 2.2); });
+            if (faseT >= 1.15 && !cor.caindo) _novaRodada();
+          }
+          return;
+        }
         // anda pelo caminho
         if (cor.cam.length && fase === 'escolha') {
           if (!cor.de) { cor.de = [cor.c, cor.l]; var prox = cor.cam[0]; cor.c = prox[0]; cor.l = prox[1]; cor.prog = 0; }
@@ -1868,11 +2086,14 @@
             if (o.de) { var k = Math.min(1, o.prog); tx = _lerp(_cx(o.de[0]), tx, k); ty = _lerp(_cy(o.de[1]) - 2, ty, k) - Math.sin(k * Math.PI) * 2.5; }
             o.x = tx; o.y = ty;
           },
-          rede: function () { return o.x.toFixed(1) + ';' + o.y.toFixed(1); },
+          rede: function () {
+            if (o.de) o.yaw = Math.atan2(_cx(o.c) - _cx(o.de[0]), -(_cy(o.l) - _cy(o.de[1])));
+            return o.x.toFixed(1) + ';' + o.y.toFixed(1) + ';' + (o.yaw || 0).toFixed(2);
+          },
           sobreviveu: function () { B.pontos(2000); }
         };
       },
-      rede: function () { return cor.x.toFixed(1) + ';' + cor.y.toFixed(1); },
+      rede: function () { return cor.x.toFixed(1) + ';' + cor.y.toFixed(1) + ';' + (M.fp ? M.fp.yaw : 0).toFixed(2); },
       rivalCaiu: function (g) { M.texto(g.s[0], g.s[1] - 9, g.nome + ' caiu!', g.cor, 3.4); },
       // Assistindo: as rodadas seguem (mesma semente → mesmos pisos dos rivais).
       assistir: function (dt) {
@@ -1886,6 +2107,20 @@
       desenhar: function (c) {
         // painel: símbolo alvo + anel de tempo
         var rest = fase === 'escolha' ? 1 - faseT / faseDur : 0;
+        if (M.fp && M.tres) {
+          var kc = cor.caindo || 0;
+          M.fp.cx = cor.x; M.fp.cy = cor.y;
+          M.tres.olho(cor.x, cor.y, 11 - kc * 40, M.fp.yaw, -0.12 - kc * 1.2);
+          M.asas = cor.dash > 0 ? 4 : (kc || rest < 0.25 ? 8 : 0);
+          var alvoS = alvo, restS = rest;
+          M.naTela(function (g, w) {
+            // o símbolo da vez sempre visível no alto (o painel fica na parede)
+            g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(w / 2, 46, 30, 0, 6.283); g.fill();
+            g.strokeStyle = restS < 0.3 ? '#ff2d55' : '#f5c518'; g.lineWidth = 5;
+            g.beginPath(); g.arc(w / 2, 46, 30, -Math.PI / 2, -Math.PI / 2 + restS * 6.283); g.stroke();
+            _desenharSimbolo(g, w / 2, 46, 17, alvoS);
+          });
+        }
         c.strokeStyle = '#1e2329'; c.lineWidth = 2.2;
         c.beginPath(); c.arc(45, 16.5, 9.5, 0, 6.283); c.stroke();
         c.strokeStyle = rest < 0.3 ? '#ff2d55' : '#f5c518';
@@ -1929,7 +2164,7 @@
             if (kg < 1) M.coruja(c, gx, gy + kg * 10, 4 * (1 - kg * 0.85), { rot: kg * 6, olhos: 'medo', semSombra: true, cor: g.cor, vis: g.vis, alpha: 1 - kg * 0.6 });
             return;
           }
-          M.coruja(c, gx, gy, 4, { cor: g.cor, vis: g.vis, alpha: 0.92, vitoria: g.e === 2 });
+          M.coruja(c, gx, gy, 4, { cor: g.cor, vis: g.vis, alpha: 0.92, vitoria: g.e === 2, yaw: g.n[2], anda: Math.abs(g.vx) + Math.abs(g.vy) });
           M.rotulo(c, gx, gy - 8, g.nome, g.cor);
         });
         // coruja
@@ -1953,6 +2188,10 @@
         if (cam) cor.cam = cam;
       },
       tecla: function (k, desce) {
+        if (M.fp && k === ' ') {
+          if (desce && cor.rec <= 0 && M.estado === 'jogando') { cor.dash = 0.22; cor.rec = 1.2; M.som('investida', 0.8); }
+          return true;
+        }
         var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
         if (!d) return false;
         if (desce && fase === 'escolha' && !cor.cam.length) {
@@ -2025,7 +2264,7 @@
 
     return {
       chave: 'esteira', titulo: 'A Esteira', mundo: [W, H], modo: 'sobrevivencia', artes: ['itens'],
-      tres: { modo: 'chao', elev: 52, corte: 62, fornalha: true },
+      tres: { modo: 'chao', elev: 52, corte: 62, fornalha: true, fp: true, fov: 72 },
       iniciar: function () { M.dica('Quadro pro fogo (toque) · peça deixa passar', 3000); },
       fundo: function (c) {
         c.fillStyle = '#16181c'; c.fillRect(0, 0, W, H);
@@ -2108,6 +2347,12 @@
       assistir: function (dt) { rolo = (rolo + _vel() * dt) % 6; },
       desenhar: function (c) {
         if (M.tres && M.tres.fogo) M.tres.fogo(fogo);
+        if (M.fp && M.tres) {
+          // 1ª pessoa: em pé na frente da esteira, olhando pra ela e pra fornalha
+          M.fp.cx = 45; M.fp.cy = 150;
+          M.tres.olho(45, 150, 30, 0, -0.5);
+          M.asas = voando.length ? 5 : 0;
+        }
         // fogo da fornalha
         var chama = 0.6 + 0.4 * Math.sin(M.t * 13) * Math.sin(M.t * 7.3) + fogo * 0.8;
         var g = c.createRadialGradient(45, 56, 1, 45, 52, 26 + fogo * 8);
@@ -2147,6 +2392,7 @@
         // rivais: cada um opera a própria esteira — aqui só a cara e os erros
         M.rivais().forEach(function (g) {
           var rx = 14 + g.i * 26, ry = 72, ne = g.n[0] | 0;
+          if (M.fp && M.tres) { rx = [12, 78, 66][g.i % 3]; ry = [126, 126, 112][g.i % 3]; }
           M.coruja(c, rx, ry, 3.2, { cor: g.cor, vis: g.vis, semSombra: true, alpha: g.e === 1 ? 0.5 : 0.95, olhos: g.e === 1 ? 'x' : (ne >= 2 ? 'medo' : null), vitoria: g.e === 2 });
           for (var k = 0; k < MAX_ERROS; k++) {
             c.fillStyle = k < ne ? '#ff2d55' : 'rgba(60,24,30,.9)';
@@ -2184,316 +2430,197 @@
     };
   }
 
-  /* ═══════════════ 5. EMPURRA-EMPURRA (sumô na plataforma) ══════
-     Disco de metal sobre um poço, vista de cima. Todo mundo começa na
-     mesma plataforma (cada um no seu lugar) e ela vai encolhendo. A
-     partir de uns segundos, um braço gira rente ao chão e joga longe
-     quem estiver no caminho. Arraste (joystick relativo ao dedo) pra
-     andar com inércia; o botão EMPURRAR dá uma investida — encostar
-     rápido em alguém joga ele pra fora. Caiu da borda, já era. */
+  /* ═══════════════ 5. PLATAFORMAS DE ENTULHO (Debris Platforms) ══
+     Cada jogador fica na sua plataforma redonda sobre o poço, com uma
+     prensa em cima. Entulho cai do teto nas plataformas (a mesma queda pra
+     todo mundo, pela semente). Cinco peças na sua plataforma e a prensa
+     desce. Pegue o entulho (A ou toque rápido perto dele) e jogue na
+     plataforma pra onde você está olhando. A chave continua 'empurra'
+     (salas e regras do Firebase já conhecem esse nome).
+     Rede: x;y;yaw;peças;jogadas pra plataforma 0;1;2;3 (acumuladas). Cada
+     celular conta a própria plataforma: queda + o que os outros jogaram
+     nela − o que ele pegou. */
   function _empurra(M) {
-    var W = 90, H = 160, CX = 45, CY = 88, R0 = 38, RMIN = 12.5, R = 4.2;
-    var rMoeda = M.fluxo(), rBraco = M.fluxo();
-    var BRACO_T0 = 9, VMAX = 46, ACEL = 175, ATRITO = 2.4, DASH = 78, RECARGA = 1.35;
-    var SPAWN = function (slot) { var a = Math.PI / 2 + slot * Math.PI / 2; return [CX + Math.cos(a) * 21, CY + Math.sin(a) * 21]; };
-    var s0 = SPAWN(M.slot);
-    var eu = { x: s0[0], y: s0[1], vx: 0, vy: 0, recarga: 0.6, dash: 0, caindo: 0, asa: 0 };
-    var dedo = null, joy = { x: 0, y: 0 }, teclas = {};
-    var moedas = [], proxMoeda = 2.5, acumVivo = 0;
-    // braço: ângulo e sentido vêm só do tempo + semente → igual em todos
-    var braco = { a: rBraco() * 6.283, dir: rBraco() < 0.5 ? 1 : -1, troca: BRACO_T0 + 4 + rBraco() * 4, aviso: 0 };
-    var botoes = null;
-
-    // 3D: disco e braço (o resto passa pelo M.coruja / M.tres.moeda)
-    function _cena3d(raio) {
-      M.tres.plataforma(raio, raio > RMIN + 0.5 && M.t > 6);
-      if (M.t >= BRACO_T0 - 1.2) {
-        var on = M.t >= BRACO_T0;
-        M.tres.braco(braco.a, raio, on ? 1 : 0.35 + 0.3 * Math.sin(M.t * 20), braco.aviso < 1.2 && Math.floor(M.t * 10) % 2 === 1);
+    var W = 90, H = 160, R = 15.5, MAXC = 5;
+    var PL = [[25, 52], [65, 52], [25, 112], [65, 112]];
+    var rSp = M.fluxo();
+    var quedas = [];
+    (function () {
+      var t = 2.5;
+      while (t < 240) {
+        quedas.push({ t: t, k: Math.floor(rSp() * 4) });
+        t += Math.max(0.55, 3.0 - t * 0.04) * (0.6 + rSp() * 0.8);
       }
+    })();
+    function _caidas(k, t) { var n = 0; for (var i = 0; i < quedas.length && quedas[i].t <= t; i++) if (quedas[i].k === k) n++; return n; }
+    var meu = M.slot;
+    var eu = { x: PL[meu][0], y: PL[meu][1] + 7, vx: 0, vy: 0, segura: false, jog: [0, 0, 0, 0], pegou: 0, rec: 0, solta: 0 };
+    var bots = [], voos = [], pecas = {}, caiuEm = {};
+    function _pecasDe(k, n) {
+      var a = pecas[k] || (pecas[k] = []);
+      while (a.length < n) { var an = Math.random() * 6.283, rr = 3 + Math.sqrt(Math.random()) * (R - 6); a.push([Math.cos(an) * rr, Math.sin(an) * rr, Math.random() * 6, Math.random() < 0.35]); }
+      a.length = Math.max(0, n);
+      return a;
     }
-    function _raio() { return M.t < 6 ? R0 : Math.max(RMIN, R0 - (M.t - 6) * 0.86); }
-    function _wBraco() { return 1.05 + Math.max(0, M.t - BRACO_T0) * 0.035; }
-    // Batida do braço: devolve o empurrão (vx, vy) pra quem está em (x, y), ou null.
-    function _bracoBate(x, y) {
-      if (M.t < BRACO_T0) return null;
-      var dx = x - CX, dy = y - CY, d = Math.sqrt(dx * dx + dy * dy);
-      if (d > _raio() + 1 || d < 2.5) return null;
-      var ux = Math.cos(braco.a), uy = Math.sin(braco.a);
-      var ao = dx * ux + dy * uy;                    // projeção ao longo do braço
-      if (ao < 0) return null;
-      var perp = dx * -uy + dy * ux;                 // distância lateral (com sinal)
-      if (Math.abs(perp) > R + 1.4) return null;
-      // só bate quem está do lado pra onde o braço gira
-      var s = braco.dir;
-      var f = 62 + _wBraco() * d * 0.9;
-      return { vx: -uy * s * f + ux * 12, vy: ux * s * f + uy * 12, lado: perp * s };
+    function _platDe(x, y) { var m = 0, md = 1e9; PL.forEach(function (p, k) { var d = _dist(x, y, p[0], p[1]); if (d < md) { md = d; m = k; } }); return m; }
+    // jogadas que chegaram na plataforma k: rivais (gente e robôs, pela rede)
+    function _recebidas(k) { var n = 0; M.rivais().forEach(function (g) { n += (g.n[4 + k] | 0); }); return n; }
+    function _minhaConta() { return _caidas(meu, M.t) + _recebidas(meu) - eu.pegou; }
+    // quais plataformas têm alguém vivo (pra mirar)
+    function _vivas() {
+      var v = [false, false, false, false];
+      if (M.estado === 'jogando') v[meu] = true;
+      M.rivais().forEach(function (g) { if (g.e === 0) v[_platDe(g.s[0], g.s[1])] = true; });
+      return v;
     }
-    function _mundo(dt) {
-      if (M.t >= BRACO_T0) {
-        braco.a += braco.dir * _wBraco() * dt;
-        braco.aviso = Math.max(0, braco.troca - M.t);
-        if (M.t >= braco.troca) {
-          braco.dir *= -1; braco.troca = M.t + 4.5 + rBraco() * 4.5;
-          M.som('clank', 0.5); M.tremer(1);
-        }
+    function _alvo(x, y, yaw, de) {
+      var vivas = _vivas(), melhor = -1, md = 9;
+      PL.forEach(function (p, k) {
+        if (k === de || !vivas[k]) return;
+        var a = Math.atan2(p[0] - x, -(p[1] - y)), d = Math.abs(((a - yaw) % 6.283 + 9.425) % 6.283 - 3.1416);
+        if (d < md) { md = d; melhor = k; }
+      });
+      return melhor;
+    }
+    function _jogar(de, k, x, y) {
+      voos.push({ x0: x, y0: y, x1: PL[k][0] + (Math.random() - 0.5) * 8, y1: PL[k][1] + (Math.random() - 0.5) * 8, t: 0 });
+      M.som('investida', 0.7);
+    }
+    function _agir() {
+      if (M.estado !== 'jogando') return;
+      if (eu.segura) {
+        var k = _alvo(eu.x, eu.y, M.fp ? M.fp.yaw : 0, meu);
+        if (k < 0) return;
+        eu.segura = false; eu.jog[k]++; eu.solta = 0.35;
+        _jogar(meu, k, eu.x, eu.y);
+        M.pontos(60);
+        return;
       }
-      proxMoeda -= dt;
-      if (proxMoeda <= 0) {
-        var a = rMoeda() * 6.283, rr = rMoeda() * _raio() * 0.75;
-        moedas.push({ x: CX + Math.cos(a) * rr, y: CY + Math.sin(a) * rr, v: 0 });
-        proxMoeda = 2.6 + rMoeda() * 1.6;
-      }
-      for (var m = moedas.length - 1; m >= 0; m--) {
-        moedas[m].v += dt;
-        var dm = _dist(moedas[m].x, moedas[m].y, CX, CY);
-        if (moedas[m].v > 7 || dm > _raio() - 1) moedas.splice(m, 1);
-      }
+      var n = _minhaConta(), a = _pecasDe(meu, n), perto = -1, md = 7.5;
+      a.forEach(function (pc, i) { var d = _dist(eu.x, eu.y, PL[meu][0] + pc[0], PL[meu][1] + pc[1]); if (d < md) { md = d; perto = i; } });
+      if (perto < 0) { if (n > 0) M.texto(eu.x, eu.y - 8, 'chegue perto', '#ffe08a', 3); return; }
+      a.splice(perto, 1); pecas[meu] = a;
+      eu.pegou++; eu.segura = true;
+      M.som('clank', 0.5);
     }
-    // Física comum (eu e robô): aceleração, atrito, investida, braço e borda.
-    function _fisica(o, ax, ay, dt) {
-      o.vx += ax * ACEL * dt; o.vy += ay * ACEL * dt;
-      var at = Math.exp(-ATRITO * dt); o.vx *= at; o.vy *= at;
-      var v = Math.sqrt(o.vx * o.vx + o.vy * o.vy), lim = o.dash > 0 ? DASH * 1.1 : VMAX;
-      if (v > lim) { o.vx *= lim / v; o.vy *= lim / v; }
-      o.recarga = Math.max(0, o.recarga - dt); o.dash = Math.max(0, o.dash - dt);
-      var b = _bracoBate(o.x, o.y);
-      if (b && !o.bracoT) { o.vx = b.vx; o.vy = b.vy; o.bracoT = 0.45; o.batido = 1; }
-      o.bracoT = Math.max(0, (o.bracoT || 0) - dt);
-      o.x += o.vx * dt; o.y += o.vy * dt;
-    }
-    function _investir(o, dx, dy) {
-      if (o.recarga > 0) return false;
-      var n = Math.sqrt(dx * dx + dy * dy);
-      if (n < 0.01) { dx = o.vx; dy = o.vy; n = Math.sqrt(dx * dx + dy * dy); }
-      if (n < 0.01) { dx = 0; dy = -1; n = 1; }
-      o.vx += dx / n * DASH; o.vy += dy / n * DASH;
-      o.recarga = RECARGA; o.dash = 0.3;
-      return true;
-    }
-    function _foraDaBorda(o) { return _dist(o.x, o.y, CX, CY) > _raio() + R * 0.25; }
-    // Encontrão entre duas corujas: separa e, se alguém vinha rápido pra
-    // cima da outra, a outra leva o tranco (cada celular só mexe no seu).
-    function _encontrao(o, ox, oy, ovx, ovy, cool) {
-      var dx = o.x - ox, dy = o.y - oy, d = Math.sqrt(dx * dx + dy * dy), min = R * 1.7;
-      if (d >= min || d < 0.001) return false;
-      var nx = dx / d, ny = dy / d;
-      o.x += nx * (min - d) * 0.5; o.y += ny * (min - d) * 0.5;
-      var vRel = (ovx - o.vx) * nx + (ovy - o.vy) * ny;
-      if (vRel > 10 && !cool) {
-        var f = Math.min(125, vRel * 1.35);
-        o.vx += nx * f; o.vy += ny * f;
-        return true;
-      }
-      return false;
-    }
-
     return {
-      chave: 'empurra', titulo: 'Empurra-Empurra', mundo: [W, H], modo: 'sobrevivencia', tres: true, artes: ['plataforma', 'braco'],
+      chave: 'empurra', titulo: 'Plataformas', mundo: [W, H], modo: 'sobrevivencia', artes: ['plataforma', 'props3d'],
+      tres: { modo: 'proprio', fp: true, fov: 76, plataformas: PL, raio: R }, fpAndar: true, andar2d: true, fpYaw0: meu < 2 ? Math.PI : 0,
       iniciar: function () {
-        M.controles.innerHTML = '<div class="mq-acoes"><button type="button" class="mq-acao mq-acao-empurrar">💥 EMPURRAR</button></div>';
+        M.controles.innerHTML = '<div class="mq-acoes"><button type="button" class="mq-acao mq-acao-empurrar">📦 PEGAR / JOGAR</button></div>';
         M.controles.classList.add('mq-controles-on');
-        botoes = M.controles.querySelector('.mq-acao-empurrar');
-        botoes.addEventListener('pointerdown', function (e) {
-          e.preventDefault(); _audioDestravar();
-          if (M.estado !== 'jogando') return;
-          if (_investir(eu, joy.x, joy.y)) { M.som('investida', 0.8); M.vibrar(20); eu.asa = 1; }
-        });
-        M.dica('Arraste pra andar · Empurrar joga os outros longe', 3000);
+        M.controles.querySelector('.mq-acao').addEventListener('pointerdown', function (e) { e.preventDefault(); _audioDestravar(); _agir(); });
+        M.dica('Pegue o entulho e jogue na plataforma dos outros · 5 peças e a prensa desce', 3600);
       },
-      fundo: function (c) {
-        var g = c.createRadialGradient(CX, CY, 6, CX, CY, 95);
-        g.addColorStop(0, '#020203'); g.addColorStop(0.55, '#0b0c10'); g.addColorStop(1, '#1a1c21');
-        c.fillStyle = g; c.fillRect(0, 0, W, H);
-        // engrenagens lá no fundo do poço
-        for (var i = 0; i < 7; i++) {
-          var a = i / 7 * 6.283;
-          M.engrenagem(c, CX + Math.cos(a) * 30, CY + Math.sin(a) * 30, 9, 10, a, 'rgba(70,76,86,.35)');
-        }
-        c.strokeStyle = 'rgba(255,45,85,.12)'; c.lineWidth = 0.6;
-        for (var k = 0; k < 6; k++) { c.beginPath(); c.arc(CX, CY, 44 + k * 9, 0, 6.283); c.stroke(); }
-        M.listras(c, 0, 0, W, 4, 3); M.listras(c, 0, H - 4, W, 4, 3);
-      },
+      fundo: function (c) { c.fillStyle = '#0b0c0f'; c.fillRect(0, 0, W, H); },
       atualizar: function (dt) {
-        _mundo(dt);
-        var ax = joy.x, ay = joy.y;
-        var kx = (teclas.ArrowRight ? 1 : 0) - (teclas.ArrowLeft ? 1 : 0), ky = (teclas.ArrowDown ? 1 : 0) - (teclas.ArrowUp ? 1 : 0);
-        if (kx || ky) { ax = kx; ay = ky; }
-        var n = Math.sqrt(ax * ax + ay * ay); if (n > 1) { ax /= n; ay /= n; }
-        _fisica(eu, ax, ay, dt);
-        if (eu.batido) { eu.batido = 0; M.som('clank', 0.7); M.vibrar(40); M.tremer(1.6); M.texto(eu.x, eu.y - 8, 'PANCADA!', '#ff8fa3', 4); }
-        eu.asa = Math.max(0, eu.asa - dt * 3);
-        M.rivais().forEach(function (g) {
-          if (g.e !== 0) return;
-          if (_encontrao(eu, g.s[0], g.s[1], g.vx, g.vy, g.bateu)) {
-            g.bateu = 0.3;
-            M.som('clank', 0.5); M.vibrar(30);
-            M.particulas(eu.x, eu.y, 7, '#ffe08a', 'faisca');
-            M.texto(eu.x, eu.y - 8, 'EMPURRÃO!', g.cor, 3.6);
-          }
-        });
-        if (_foraDaBorda(eu)) {
-          eu.caindo = 0.001;
-          M.som('queda');
-          M.morrer('CAIU NO POÇO! 🕳️', 'Durou ' + M.t.toFixed(1).replace('.', ',') + ' s');
-          return;
-        }
-        for (var m = moedas.length - 1; m >= 0; m--) {
-          if (_dist(moedas[m].x, moedas[m].y, eu.x, eu.y) < R + 3.2) { M.moeda(moedas[m].x, moedas[m].y); M.pontos(150); moedas.splice(m, 1); }
-        }
-        acumVivo += dt * 100;
-        if (acumVivo >= 10) { var q = Math.floor(acumVivo / 10) * 10; acumVivo -= q; M.pontos(q); }
-        if (botoes) botoes.classList.toggle('mq-acao-carregando', eu.recarga > 0);
+        eu.rec = Math.max(0, eu.rec - dt); eu.solta = Math.max(0, eu.solta - dt);
+        if (M.fp) {
+          var mv = M.fpMover();
+          eu.vx = mv.x * 30; eu.vy = mv.y * 30;
+        } else { eu.vx = eu.vy = 0; }
+        eu.x += eu.vx * dt; eu.y += eu.vy * dt;
+        var dx = eu.x - PL[meu][0], dy = eu.y - PL[meu][1], d = Math.sqrt(dx * dx + dy * dy), lim = R - 2.5;
+        if (d > lim) { eu.x = PL[meu][0] + dx / d * lim; eu.y = PL[meu][1] + dy / d * lim; }
+        var n = _minhaConta();
+        if ((caiuEm[meu] || 0) < _caidas(meu, M.t)) { caiuEm[meu] = _caidas(meu, M.t); M.som('clank', 0.6); M.tremer(1.2); M.texto(PL[meu][0], PL[meu][1] - 10, '+1 entulho', '#ffb4a2', 3.4); }
+        if (n >= MAXC) {
+          M.som('prensa'); M.tremer(4); M.penas(eu.x, eu.y);
+          M.morrer('PRENSADA! 🗜️', 'Durou ' + M.t.toFixed(1).replace('.', ',') + ' s');
+        } else if (n >= MAXC - 1 && Math.floor(M.t * 4) % 2) M.som('alerta', 0.15);
       },
-      atualizarFim: function (dt) {
-        if (eu.caindo) { eu.caindo = Math.min(1, eu.caindo + dt * 1.6); eu.x += eu.vx * dt * 0.4; eu.y += eu.vy * dt * 0.4; }
-      },
-      assistir: function (dt) { _mundo(dt); },
-      sobreviveu: function () { M.pontos(2500); M.texto(eu.x, eu.y - 8, '+2500', '#4ade80', 6); },
-      rede: function () { return eu.x.toFixed(1) + ';' + eu.y.toFixed(1) + ';' + (eu.dash > 0 ? 1 : 0); },
-      rivalCaiu: function (g) { M.texto(g.s[0], g.s[1] - 8, g.nome + ' caiu!', g.cor, 3.6); },
-      // Robô: fica atrás do braço (no lado de onde ele acabou de passar),
-      // perto do centro; com alguém do lado e a investida pronta, empurra.
+      assistir: function () {},
+      rede: function () { return eu.x.toFixed(1) + ';' + eu.y.toFixed(1) + ';' + (M.fp ? M.fp.yaw : 0).toFixed(2) + ';' + Math.max(0, _minhaConta()) + ';' + eu.jog.join(';'); },
+      rivalCaiu: function (g) { M.texto(g.s[0], g.s[1] - 9, g.nome + ' foi prensada!', g.cor, 3.4); },
+      // Robô: anda até a peça mais perto, pega e joga numa plataforma viva.
       bot: function (B) {
-        var sp = SPAWN(B.slot);
-        var o = { x: sp[0], y: sp[1], vx: 0, vy: 0, recarga: 0.8 + B.r(), dash: 0, ax: 0, ay: 0, pensa: 0 };
-        var raiva = 0.25 + B.r() * 0.6;
-        var outros = function () {
-          var l = [];
-          if (M.estado === 'jogando') l.push({ x: eu.x, y: eu.y, vx: eu.vx, vy: eu.vy, eu: true });
-          M.rivais().forEach(function (g) { if (g.e === 0 && g.uid !== B.uid) l.push({ x: g.s[0], y: g.s[1], vx: g.vx, vy: g.vy }); });
-          return l;
-        };
+        var k = B.slot, o = { x: PL[k][0], y: PL[k][1] + 6, pegou: 0, jog: [0, 0, 0, 0], segura: false, pensa: 1 + B.r(), alvoP: null, yaw: 0 };
+        bots.push(o);
+        function conta() {
+          var n = _caidas(k, M.t) - o.pegou + eu.jog[k];
+          bots.forEach(function (b) { if (b !== o) n += b.jog[k]; });
+          M.rivais().forEach(function (g) { if (!g.bot) n += (g.n[4 + k] | 0); });
+          return n;
+        }
         return {
           passo: function (dt) {
+            var n = conta();
+            if (n >= MAXC) { B.morrer(); return; }
             o.pensa -= dt;
-            var lista = outros();
-            if (o.pensa <= 0) {
-              o.pensa = 0.08 + (1 - B.nivel) * 0.25;
-              var raio = _raio(), alvoA = M.t >= BRACO_T0 ? braco.a - braco.dir * (0.9 + (1 - B.nivel) * 0.8) : Math.atan2(o.y - CY, o.x - CX);
-              var rr = raio * (0.3 + (1 - B.nivel) * 0.25);
-              var tx = CX + Math.cos(alvoA) * rr, ty = CY + Math.sin(alvoA) * rr;
-              var fx = tx - o.x, fy = ty - o.y;
-              // longe da borda, sempre
-              var dc = _dist(o.x, o.y, CX, CY);
-              if (dc > raio * 0.7) { fx += (CX - o.x) * 0.6; fy += (CY - o.y) * 0.6; }
-              fx += (B.r() - 0.5) * 6 * (1 - B.nivel); fy += (B.r() - 0.5) * 6 * (1 - B.nivel);
-              var n = Math.sqrt(fx * fx + fy * fy); if (n > 1) { fx /= n; fy /= n; }
-              o.ax = fx; o.ay = fy;
-              if (o.recarga <= 0) {
-                lista.forEach(function (q) {
-                  var d = _dist(q.x, q.y, o.x, o.y);
-                  if (d < 15 && d > 2 && B.r() < raiva) { if (_investir(o, q.x - o.x, q.y - o.y) && q.eu) M.som('investida', 0.45); }
-                });
+            var a = _pecasDe(k, n);
+            if (!o.segura && a.length) {
+              if (!o.alvoP || o.alvoP.k !== a.length) { var pc = a[Math.floor(B.r() * a.length)]; o.alvoP = { x: PL[k][0] + pc[0], y: PL[k][1] + pc[1], k: a.length }; }
+              var dx = o.alvoP.x - o.x, dy = o.alvoP.y - o.y, d = Math.sqrt(dx * dx + dy * dy), v = 16 + B.nivel * 16;
+              if (d > 3) { o.x += dx / d * v * dt; o.y += dy / d * v * dt; o.yaw = Math.atan2(dx, -dy); }
+              else if (o.pensa <= 0) { a.splice(0, 1); o.pegou++; o.segura = true; o.alvoP = null; o.pensa = 0.4 + (1 - B.nivel) * 1.2; }
+            } else if (o.segura && o.pensa <= 0) {
+              var vivas = _vivas(), opc = [];
+              vivas.forEach(function (vv, kk) { if (vv && kk !== k) opc.push(kk); });
+              bots.forEach(function (b) { var kb = _platDe(b.x, b.y); if (b !== o && opc.indexOf(kb) < 0) opc.push(kb); });
+              if (opc.length) {
+                var alvo = opc[Math.floor(B.r() * opc.length)];
+                o.jog[alvo]++; o.segura = false; B.pontos(60);
+                o.yaw = Math.atan2(PL[alvo][0] - o.x, -(PL[alvo][1] - o.y));
+                _jogar(k, alvo, o.x, o.y);
               }
+              o.pensa = 0.6 + (1 - B.nivel) * 1.6 + B.r();
             }
-            _fisica(o, o.ax, o.ay, dt);
-            lista.forEach(function (q) { _encontrao(o, q.x, q.y, q.vx, q.vy, false); });
-            if (_foraDaBorda(o)) { B.morrer(); return; }
-            B.pontos(100 * dt);
           },
-          rede: function () { return o.x.toFixed(1) + ';' + o.y.toFixed(1) + ';' + (o.dash > 0 ? 1 : 0); },
-          sobreviveu: function () { B.pontos(2500); }
+          rede: function () { return o.x.toFixed(1) + ';' + o.y.toFixed(1) + ';' + o.yaw.toFixed(2) + ';' + Math.max(0, conta()) + ';' + o.jog.join(';'); }
         };
       },
       desenhar: function (c) {
-        var raio = _raio();
-        if (M.tres) _cena3d(raio);
-        else {
-        // plataforma
-        c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.arc(CX, CY + 2.2, raio, 0, 6.283); c.fill();
-        var plat = _arte('plataforma');
-        if (plat) { c.drawImage(plat, CX - raio, CY - raio, raio * 2, raio * 2); }
-        else {
-          var g = c.createRadialGradient(CX - raio * 0.3, CY - raio * 0.3, 2, CX, CY, raio);
-          g.addColorStop(0, '#5a636e'); g.addColorStop(0.7, '#3a414a'); g.addColorStop(1, '#262b31');
-          c.fillStyle = g; c.beginPath(); c.arc(CX, CY, raio, 0, 6.283); c.fill();
-          c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 0.4;
-          for (var k = 1; k < 4; k++) { c.beginPath(); c.arc(CX, CY, raio * k / 4, 0, 6.283); c.stroke(); }
-          for (var j = 0; j < 8; j++) { var aj = j / 8 * 6.283; c.beginPath(); c.moveTo(CX, CY); c.lineTo(CX + Math.cos(aj) * raio, CY + Math.sin(aj) * raio); c.stroke(); }
-        }
-        // borda de perigo (listra amarela/preta em anel) — a arte já tem a dela
-        var segs = plat ? 0 : Math.max(12, Math.round(raio * 1.2));
-        c.lineWidth = 2;
-        for (var sgi = 0; sgi < segs; sgi++) {
-          c.strokeStyle = sgi % 2 ? '#16161a' : '#f5c518';
-          c.beginPath(); c.arc(CX, CY, raio - 1, sgi / segs * 6.283, (sgi + 1) / segs * 6.283); c.stroke();
-        }
-        if (raio > RMIN + 0.5 && M.t > 6 && Math.floor(M.t * 4) % 2) {
-          c.strokeStyle = 'rgba(255,45,85,.55)'; c.lineWidth = 0.8;
-          c.beginPath(); c.arc(CX, CY, raio + 0.8, 0, 6.283); c.stroke();
-        }
-        }
-        // moedas
-        moedas.forEach(function (m) {
-          if (m.v > 5.5 && Math.floor(m.v * 8) % 2) return;
-          if (M.tres) { M.tres.moeda(m.x, m.y, 2.6 * Math.min(1, m.v * 4), m.v); return; }
-          M.desenharMoeda(c, m.x, m.y + Math.sin(m.v * 5) * 0.7, 2.6 * Math.min(1, m.v * 4));
-        });
-        // braço giratório
-        if (M.t >= BRACO_T0 - 1.2 && !M.tres) {
-          var on = M.t >= BRACO_T0, ux = Math.cos(braco.a), uy = Math.sin(braco.a);
-          c.save(); c.translate(CX, CY); c.rotate(braco.a);
-          c.globalAlpha = on ? 1 : 0.35 + 0.3 * Math.sin(M.t * 20);
-          var art = _arte('braco');
-          if (art) c.drawImage(art, -3, -3, raio + 3, 6);
-          else {
-            c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(1, -1.6, raio, 4.4);
-            M.chapa(c, 0, -2.2, raio, 4.4, '#9aa3ad', '#59626d');
-            M.listras(c, raio * 0.25, -0.7, raio * 0.65, 1.4, 1.6);
-            c.fillStyle = (braco.aviso < 1.2 && Math.floor(M.t * 10) % 2) ? '#ff2d55' : '#7a1022';
-            c.beginPath(); c.arc(raio - 2, 0, 1.6, 0, 6.283); c.fill();
+        var rv = M.rivais(), contas = [0, 0, 0, 0], vivas = [false, false, false, false];
+        contas[meu] = Math.max(0, _minhaConta()); vivas[meu] = M.estado !== 'morto';
+        rv.forEach(function (g) { var k = _platDe(g.s[0], g.s[1]); contas[k] = g.n[3] | 0; vivas[k] = g.e !== 1; });
+        // voos
+        voos.forEach(function (v) { v.t += 1 / 60; });
+        voos = voos.filter(function (v) { return v.t < 0.8; });
+        if (M.tres) {
+          if (M.fp) {
+            M.fp.cx = eu.x; M.fp.cy = eu.y;
+            M.tres.olho(eu.x, eu.y, 11, M.fp.yaw, -0.32);
+            M.asas = eu.solta > 0 ? 5 : (eu.segura ? 5 : 0);
           }
-          c.restore(); c.globalAlpha = 1;
-          // eixo central (a arte do braço já traz o pivô)
-          if (!art) {
-            M.engrenagem(c, CX, CY, 5, 10, braco.a * 2, '#c4ccd5');
-            c.fillStyle = '#e11d48'; c.beginPath(); c.arc(CX, CY, 1.8, 0, 6.283); c.fill();
+          PL.forEach(function (p, k) {
+            var tem = vivas[k] || contas[k] > 0 || k === meu;
+            M.tres.plataforma(k, contas[k], MAXC, tem && (k !== meu || M.estado !== 'morto'));
+            if (!tem) return;
+            _pecasDe(k, contas[k]).forEach(function (pc) { M.tres.entulho(p[0] + pc[0], p[1] + pc[1], pc[2], pc[3]); });
+          });
+          voos.forEach(function (v) {
+            var k = v.t / 0.8;
+            M.tres.entulho(_lerp(v.x0, v.x1, k), _lerp(v.y0, v.y1, k), v.t * 9, false, Math.sin(k * Math.PI) * 18 + 8);
+          });
+          if (eu.segura && M.fp) {
+            var alvo = _alvo(eu.x, eu.y, M.fp.yaw, meu);
+            if (alvo >= 0) M.tres.anel(PL[alvo][0], PL[alvo][1], R - 3, '#ffe08a', 0.9);
           }
-          if (on && braco.aviso < 1.2) M.rotulo(c, CX + ux * raio * 0.5, CY + uy * raio * 0.5 - 4, '!', '#ff8fa3');
+        } else {
+          PL.forEach(function (p, k) {
+            c.fillStyle = vivas[k] ? '#3b424c' : '#15171b'; c.beginPath(); c.arc(p[0], p[1], R, 0, 6.283); c.fill();
+            c.fillStyle = '#e8ecf1'; c.font = '800 6px ' + M.fonte; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText(contas[k] + '/' + MAXC, p[0], p[1]);
+          });
         }
-        // rivais
-        var rv = M.rivais();
         rv.forEach(function (g) {
-          if (g.e === 1) {
-            var kg = Math.min(1, g.morteT * 1.6);
-            if (kg < 1) M.coruja(c, g.s[0], M.tres ? g.s[1] : g.s[1] + kg * 6, M.tres ? R : R * (1 - kg * 0.8), { rot: kg * 5, alt: -kg * kg * 40, olhos: 'medo', semSombra: true, cor: g.cor, vis: g.vis, alpha: 1 - kg * 0.6 });
-            return;
-          }
-          var dash = (g.n[2] | 0) === 1;
-          if (M.tres) M.tres.anel(g.s[0], g.s[1], R * 1.15, g.cor);
-          M.coruja(c, g.s[0], g.s[1], R, { cor: g.cor, vis: g.vis, alpha: g.e === 2 ? 0.6 : 0.95, asa: dash ? 1 : 0.3, olhos: dash ? 'x' : null });
-          M.rotulo(c, g.s[0], g.s[1] - 8.4, g.nome, g.cor);
+          if (g.e === 1) return;
+          M.coruja(c, g.s[0], g.s[1], 4.2, { cor: g.cor, vis: g.vis, alpha: g.e === 2 ? 0.6 : 0.95, yaw: g.n[2], anda: Math.abs(g.vx) + Math.abs(g.vy) });
+          M.rotulo(c, g.s[0], g.s[1] - 8.4, g.nome + ' ' + (g.n[3] | 0) + '/' + MAXC, g.cor);
         });
-        // eu
-        if (eu.caindo) {
-          var k2 = eu.caindo;
-          if (k2 < 1) M.coruja(c, eu.x, M.tres ? eu.y : eu.y + k2 * 6, M.tres ? R : R * (1 - k2 * 0.8), { rot: k2 * 5, alt: -k2 * k2 * 40, olhos: 'medo', semSombra: true, asa: 1, alpha: 1 - k2 * 0.6 });
-        } else if (M.estado !== 'morto') {
-          var perto = _dist(eu.x, eu.y, CX, CY) > raio - 7;
-          M.coruja(c, eu.x, eu.y, R, { asa: Math.max(eu.asa, eu.dash > 0 ? 1 : 0), olhos: perto ? 'medo' : null, olharX: eu.vx / 60, olharY: eu.vy / 60 });
-          if (rv.length) M.rotulo(c, eu.x, eu.y - 8.4, 'VOCÊ', '#ffffff');
-          if (M.tres) M.tres.anel(eu.x, eu.y, R * (eu.recarga <= 0 ? 1.35 : 1.15), eu.recarga <= 0 ? '#ffe08a' : '#ffffff', eu.recarga <= 0 ? 0.95 : 0.55);
-          else if (eu.recarga <= 0) { c.strokeStyle = 'rgba(255,224,138,.7)'; c.lineWidth = 0.5; c.beginPath(); c.arc(eu.x, eu.y, R + 1.6, 0, 6.283); c.stroke(); }
-        }
-        // joystick (onde o dedo começou)
-        if (dedo) {
-          c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 0.6;
-          c.beginPath(); c.arc(dedo.x0, dedo.y0, 9, 0, 6.283); c.stroke();
-          c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.arc(dedo.x0 + joy.x * 9, dedo.y0 + joy.y * 9, 3, 0, 6.283); c.fill();
-        }
+        if (M.estado !== 'morto') M.coruja(c, eu.x, eu.y, 4.2, { asa: eu.segura ? 1 : 0 });
+        var nn = contas[meu];
+        M.naTela(function (g, w) {
+          // peças na minha plataforma (a prensa desce em MAXC)
+          for (var i = 0; i < MAXC; i++) {
+            g.fillStyle = i < nn ? (nn >= MAXC - 1 ? '#ff2d55' : '#f5c518') : 'rgba(255,255,255,.18)';
+            g.fillRect(w / 2 - MAXC * 13 + i * 26, 14, 22, 10);
+          }
+          if (eu.segura) { g.fillStyle = '#ffe08a'; g.font = '800 15px ' + M.fonte; g.textAlign = 'center'; g.fillText('MIRE NUMA PLATAFORMA E JOGUE', w / 2, 46); }
+        });
       },
-      toqueInicio: function (p) { dedo = { x0: p.x, y0: p.y, id: p.id }; joy.x = joy.y = 0; },
-      toqueMove: function (p) {
-        if (!dedo || dedo.id !== p.id) return;
-        var dx = (p.x - dedo.x0) / 9, dy = (p.y - dedo.y0) / 9, n = Math.sqrt(dx * dx + dy * dy);
-        if (n > 1) { dx /= n; dy /= n; }
-        joy.x = n < 0.12 ? 0 : dx; joy.y = n < 0.12 ? 0 : dy;
-      },
-      toqueFim: function (p) { if (dedo && dedo.id === p.id) { dedo = null; joy.x = joy.y = 0; } },
       tecla: function (k, desce) {
-        if (k.indexOf('Arrow') === 0) { teclas[k] = desce; return true; }
-        if (k === ' ' && desce && M.estado === 'jogando') { if (_investir(eu, joy.x, joy.y)) M.som('investida', 0.8); return true; }
+        if (k === ' ' || k === 'e') { if (desce) _agir(); return true; }
         return false;
       }
     };
@@ -2560,7 +2687,18 @@
     _gerar();
 
     var ini = INI_COL[M.slot] != null ? INI_COL[M.slot] : 3;
-    var eu = { c: ini, l: LINS - 1, de: null, prog: 0, x: _cx(ini), y: _cy(LINS - 1), melhor: LINS - 1, morto: false, fila: null };
+    var eu = { c: ini, l: LINS - 1, de: null, prog: 0, x: _cx(ini), y: _cy(LINS - 1), melhor: LINS - 1, morto: false, fila: null, ferida: false, parado: 0, bip: 0, sinal: 0 };
+    function _celula(x, y) { return [Math.floor((x - X0) / (T + G)), Math.floor((y - Y0) / (T + G))]; }
+    // Detector (igual ao Minefield): só funciona parado; quanto mais perto
+    // de uma mina ainda escondida, mais forte o sinal.
+    function _sinalMina(x, y) {
+      var md = 99;
+      for (var l = 1; l < LINS - 1; l++) for (var c = 0; c < COLS; c++) {
+        if (!mina[l][c] || boom.some(function (b) { return b.c === c && b.l === l; })) continue;
+        md = Math.min(md, _dist(x, y, _cx(c), _cy(l)));
+      }
+      return Math.max(0, 1 - md / 26);
+    }
 
     function _pisar(o, souEu) {
       visto[o.l][o.c] = true;
@@ -2597,8 +2735,8 @@
 
     return {
       chave: 'minado', titulo: 'Campo Minado', mundo: [W, H], artes: ['pisoMina', 'mina'],
-      tres: { modo: 'chao', elev: 60, entorno: 'poco' },
-      iniciar: function () { M.dica('Chegue na saída antes da colheitadeira · número = minas em volta', 3400); },
+      tres: { modo: 'chao', elev: 60, entorno: 'poco', fp: true, fov: 76 }, fpAndar: true,
+      iniciar: function () { M.dica(M.fp ? 'Fique parado pro detector apitar · mina machuca, duas derrubam' : 'Chegue na saída antes da colheitadeira · número = minas em volta', 3600); },
       tituloFim: 'ESCAPOU!',
       fundo: function (c) {
         c.fillStyle = '#0c0d10'; c.fillRect(0, 0, W, H);
@@ -2611,6 +2749,41 @@
         M.listras(c, 0, H - 3.2, W, 3.2, 2.4);
       },
       atualizar: function (dt) {
+        if (M.fp && M.tres) {
+          // 1ª pessoa: anda livre pelo corredor; cada ladrilho novo é pisado
+          var mv = M.fpMover(), vel = eu.ferida ? 12 : 26;
+          eu.x += mv.x * vel * dt; eu.y += mv.y * vel * dt;
+          eu.x = _clamp(eu.x, X0 + 1, X0 + COLS * (T + G) - 2); eu.y = _clamp(eu.y, Y0 - 6, Y0 + LINS * (T + G) - 1);
+          eu.parado = mv.n < 0.08 ? eu.parado + dt : 0;
+          eu.sinal = eu.parado > 0.35 ? _sinalMina(eu.x, eu.y) : 0;
+          eu.bip -= dt;
+          if (eu.sinal > 0.05 && eu.bip <= 0) { eu.bip = 0.12 + (1 - eu.sinal) * 0.9; M.som('passo', 0.15 + eu.sinal * 0.5); }
+          var ce = _celula(eu.x, eu.y), cc = ce[0], ll = Math.max(0, ce[1]);
+          if (eu.y < Y0) ll = 0;
+          if (_comida(ll)) {
+            M.penas(eu.x, eu.y); M.som('serra'); M.tremer(3); eu.morto = true;
+            M.morrer('A COLHEITADEIRA PEGOU! 🚜', (LINS - 1 - eu.melhor) + ' fileiras');
+            return;
+          }
+          if (_ok(cc, ll) && (cc !== eu.c || ll !== eu.l)) {
+            eu.c = cc; eu.l = ll;
+            var res = _pisar(eu, true);
+            if (res === 'mina') {
+              M.particulas(eu.x, eu.y, 16, '#ff8a00', 'faisca'); M.som('explosao'); M.tremer(4); M.vibrar([80, 40, 120]);
+              if (eu.ferida) { M.penas(eu.x, eu.y); eu.morto = true; M.morrer('BOOM! 💣', (LINS - 1 - eu.melhor) + ' fileiras'); return; }
+              eu.ferida = true; M.flash('rgba(255,120,0,.45)');
+              M.texto(eu.x, eu.y - 8, 'TONTA! SÓ RASTEJANDO', '#ff8a00', 4);
+            }
+            if (eu.l < eu.melhor) { M.pontos(80 * (eu.melhor - eu.l)); eu.melhor = eu.l; }
+            if (res === 'saida') {
+              var bonusF = 1500 + Math.round(_restante() * 40);
+              M.pontos(bonusF); M.vencer('ESCAPOU! 🏁', 'Faltavam ' + Math.ceil(_restante()) + ' s');
+              return;
+            }
+          }
+          boom.forEach(function (b) { b.t += dt; });
+          return;
+        }
         if (_comida(_celulaDe(eu))) {
           M.penas(eu.x, eu.y); M.som('serra'); M.tremer(3); eu.morto = true;
           M.morrer('A COLHEITADEIRA PEGOU! 🚜', (LINS - 1 - eu.melhor) + ' fileiras');
@@ -2640,9 +2813,9 @@
       atualizarFim: function (dt) { boom.forEach(function (b) { b.t += dt; }); },
       assistir: function (dt) { boom.forEach(function (b) { b.t += dt; }); },
       tempoEsgotado: function () { M.som('queda'); M.morrer('O PISO DESABOU! ⏱️', 'Não chegou na saída'); },
-      rede: function () { return eu.c + ';' + eu.l; },
+      rede: function () { return eu.x.toFixed(1) + ';' + eu.y.toFixed(1) + ';' + (M.fp ? M.fp.yaw : 0).toFixed(2) + ';' + (eu.ferida ? 1 : 0); },
       rivalCaiu: function (g) {
-        var c = Math.round(g.n[0]), l = Math.round(g.n[1]);
+        var cel = _celula(g.n[0], g.n[1]), c = cel[0], l = cel[1];
         if (_ok(c, l)) { visto[l][c] = true; boom.push({ c: c, l: l, t: 0 }); M.particulas(_cx(c), _cy(l), 12, '#ff8a00', 'faisca'); M.som('explosao', 0.45); }
         M.texto(_cx(c), _cy(l) - 7, g.nome + ' explodiu!', g.cor, 3.2);
       },
@@ -2674,16 +2847,40 @@
             var cam = _caminhoSeguro(o.c, o.l);
             if (cam && cam.length) _passo(o, cam[0][0] - o.c, cam[0][1] - o.l);
           },
-          rede: function () { return o.c + ';' + o.l; }
+          rede: function () { if (o.de) o.yaw = Math.atan2(_cx(o.c) - _cx(o.de[0]), -(_cy(o.l) - _cy(o.de[1]))); return o.x.toFixed(1) + ';' + o.y.toFixed(1) + ';' + (o.yaw || 0).toFixed(2) + ';0'; }
         };
       },
       desenhar: function (c) {
         // rivais que pisaram: revela o ladrilho (vem pela rede a posição)
         var rv = M.rivais();
         rv.forEach(function (g) {
-          var gc = Math.round(g.n[0]), gl = Math.round(g.n[1]);
-          if (_ok(gc, gl)) visto[gl][gc] = true;
+          var cel = _celula(g.n[0], g.n[1]);
+          if (_ok(cel[0], cel[1])) visto[cel[1]][cel[0]] = true;
         });
+        if (M.fp && M.tres) {
+          M.fp.cx = eu.x; M.fp.cy = eu.y;
+          M.tres.olho(eu.x, eu.y, eu.ferida ? 5.5 : 10, M.fp.yaw, eu.ferida ? -0.05 : -0.18);
+          M.asas = 3;
+          var kh = _colhidas();
+          if (M.t > COLH_INI - 2) M.tres.prop(0, 45, Math.min(Y0 + LINS * (T + G) + 14, Y0 + (LINS - kh) * (T + G)) + 6, 82, 50, 0);
+          var sinal = eu.sinal, dist = (eu.y - Y0) / (T + G) - (LINS - kh);
+          M.naTela(function (g, w, h) {
+            // tela do detector
+            var bx = w - 118, by = h - 150;
+            g.fillStyle = 'rgba(10,14,12,.85)'; g.fillRect(bx, by, 104, 56);
+            g.strokeStyle = '#3b4a40'; g.lineWidth = 2; g.strokeRect(bx, by, 104, 56);
+            g.fillStyle = sinal > 0.6 ? '#ff4d4d' : sinal > 0.25 ? '#facc15' : '#4ade80';
+            g.fillRect(bx + 8, by + 30, 88 * sinal, 14);
+            g.font = '800 12px ' + M.fonte; g.textAlign = 'left'; g.fillStyle = '#9fb3a6';
+            g.fillText(eu.parado > 0.35 ? 'DETECTOR' : 'PARE PRA MEDIR', bx + 8, by + 20);
+            // colheitadeira chegando por trás
+            if (dist > -2.5 && M.t > COLH_INI - 2) {
+              var gr = g.createLinearGradient(0, h, 0, h * 0.5);
+              gr.addColorStop(0, 'rgba(255,40,30,' + Math.min(0.6, 0.25 + (dist + 2.5) * 0.15) + ')'); gr.addColorStop(1, 'rgba(255,40,30,0)');
+              g.fillStyle = gr; g.fillRect(0, 0, w, h);
+            }
+          });
+        }
         var tile = _arte('pisoMina');
         for (var l = 0; l < LINS; l++) for (var cc = 0; cc < COLS; cc++) {
           var x = X0 + cc * (T + G), y = Y0 + l * (T + G), v = visto[l][cc];
@@ -2696,7 +2893,7 @@
             c.fillStyle = gg; c.fillRect(x, y, T, T - 0.6);
             if (!v) { c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 0.35; c.strokeRect(x + 0.6, y + 0.6, T - 1.2, T - 1.8); }
           }
-          if (v && l > 0 && l < LINS - 1 && !mina[l][cc] && num[l][cc]) {
+          if (!M.fp && v && l > 0 && l < LINS - 1 && !mina[l][cc] && num[l][cc]) {
             var cores = ['', '#60a5fa', '#4ade80', '#facc15', '#fb923c', '#f87171', '#e879f9', '#f472b6', '#fff'];
             c.fillStyle = cores[num[l][cc]]; c.font = '800 6px ' + M.fonte; c.textAlign = 'center'; c.textBaseline = 'middle';
             c.fillText(String(num[l][cc]), x + T / 2, y + T / 2);
@@ -2737,7 +2934,7 @@
           }
         });
         // vizinhos onde dá pra pisar
-        if (M.estado === 'jogando' && !eu.de) {
+        if (M.estado === 'jogando' && !eu.de && !M.fp) {
           c.strokeStyle = 'rgba(245,197,24,' + (0.35 + 0.25 * Math.sin(M.t * 6)) + ')'; c.lineWidth = 0.5;
           for (var dl = -1; dl <= 1; dl++) for (var dc = -1; dc <= 1; dc++) {
             if ((!dl && !dc) || !_ok(eu.c + dc, eu.l + dl)) continue;
@@ -2746,9 +2943,9 @@
         }
         var DESL = [-2.2, 2.2, 0];
         rv.forEach(function (g) {
-          var gx = _lerp(_cx(0), _cx(1), g.s[0]) + DESL[g.i % 3], gy = _lerp(_cy(0), _cy(1), g.s[1]) - 2.2;
+          var gx = g.s[0] + DESL[g.i % 3] * (M.fp ? 0 : 1), gy = g.s[1] - (M.fp ? 0 : 2.2);
           if (g.e === 1) { if (g.morteT < 1.2) M.coruja(c, gx, gy, 3.4, { morta: true, cor: g.cor, vis: g.vis, semSombra: true, alpha: 1 - g.morteT / 1.2 }); return; }
-          M.coruja(c, gx, gy, 3.4, { cor: g.cor, vis: g.vis, alpha: 0.92, vitoria: g.e === 2 });
+          M.coruja(c, gx, gy, 3.4, { cor: g.cor, vis: g.vis, alpha: 0.92, vitoria: g.e === 2, yaw: g.n[2], anda: Math.abs(g.vx) + Math.abs(g.vy), sy: (g.n[3] | 0) ? 0.6 : 1 });
           M.rotulo(c, gx, gy - 7, g.nome, g.cor);
         });
         if (!eu.morto) {
@@ -2774,187 +2971,173 @@
     };
   }
 
-  /* ═══════════════ 7. O TÚNEL ══════════════════════════════════
-     Túnel visto de cima com 4 faixas. Fileiras de pistões descem cada
-     vez mais rápido, sempre com pelo menos um vão. Toque no lado
-     esquerdo/direito da tela (ou deslize) pra trocar de faixa. As
-     fileiras saem iguais pra todo mundo; os rivais correm nas mesmas
-     faixas, por cima de você. */
+  /* ═══════════════ 7. O TÚNEL (Tunnel Hazard) ═══════════════════
+     Túnel com seis nichos nas paredes. A cada rodada alguns nichos acendem
+     VERDE e o resto VERMELHO (a mesma luz pra todo mundo, pela semente).
+     Corra pra dentro de um nicho verde antes do trem passar. Fora dos
+     nichos o trem leva; no vermelho, o pilar desce. Cada nicho só cabe UMA
+     coruja: quem chega primeiro fica. A cada rodada sobra menos verde.
+     Rede: x;y;yaw;nicho (-1 = fora). */
   function _tunel(M) {
-    var W = 90, H = 160, N = 4, LX0 = 10, LW = 17.5, PY = 132, TOPO = 6;
-    var rFila = M.fluxo();
-    var filas = [], prox = 1.2, rolo = 0, passadas = 0;
-    var eu = { faixa: [1, 2, 0, 3][M.slot] || 1, x: 0, morto: false, bate: 0 };
-    function _fx(f) { return LX0 + f * LW + LW / 2; }
-    eu.x = _fx(eu.faixa);
-    function _vel() { return 40 + M.t * 1.45; }
-    function _gap() { return Math.max(0.5, 1.3 - M.t * 0.016); }
-    function _novaFila() {
-      var bloq = [false, false, false, false];
-      var nb = M.t < 6 ? 1 + (rFila() < 0.4 ? 1 : 0) : M.t < 18 ? 2 + (rFila() < 0.3 ? 1 : 0) : 2 + (rFila() < 0.6 ? 1 : 0);
-      // um vão garantido, sorteado
-      var livre = Math.floor(rFila() * N);
-      var ordem = [0, 1, 2, 3].filter(function (f) { return f !== livre; });
-      for (var i = ordem.length - 1; i > 0; i--) { var j = Math.floor(rFila() * (i + 1)); var t = ordem[i]; ordem[i] = ordem[j]; ordem[j] = t; }
-      for (var k = 0; k < nb && k < ordem.length; k++) bloq[ordem[k]] = true;
-      var livres = [0, 1, 2, 3].filter(function (f) { return !bloq[f]; });
-      var m = rFila() < 0.25 ? livres[Math.floor(rFila() * livres.length)] : -1;
-      filas.push({ y: TOPO - 8, bloq: bloq, moeda: m, n: ++_nFila, passou: false });
+    var W = 90, H = 160;
+    var NICHOS = [[5.5, 40], [5.5, 80], [5.5, 120], [84.5, 40], [84.5, 80], [84.5, 120]];
+    var rN = M.fluxo();
+    var rodada = 0, fase = 'pausa', faseT = 1.2, verdes = [], tremY = -60;
+    var DUR_LUZ = 4.6, DUR_TREM = 1.5, DUR_PAUSA = 1.7;
+    var eu = { x: 30 + M.slot * 10, y: 80, vx: 0, vy: 0, nicho: -1 };
+    var bots = [];
+    function _novaRodada() {
+      rodada++;
+      var n = Math.max(1, 4 - rodada), idx = [0, 1, 2, 3, 4, 5];
+      for (var i = idx.length - 1; i > 0; i--) { var j = Math.floor(rN() * (i + 1)), t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
+      verdes = idx.slice(0, n);
+      fase = 'luz'; faseT = 0;
+      M.som('alerta', 0.7);
     }
-    var _nFila = 0;
-    function _mundo(dt) {
-      var v = _vel();
-      rolo = (rolo + v * dt) % 12;
-      prox -= dt;
-      if (prox <= 0) { _novaFila(); prox = _gap() * (0.85 + rFila() * 0.3); }
-      for (var i = filas.length - 1; i >= 0; i--) {
-        filas[i].y += v * dt;
-        if (filas[i].y > H + 10) filas.splice(i, 1);
+    function _verde(i) { return verdes.indexOf(i) >= 0; }
+    // nicho ocupado por outro (rivais pela rede, robôs aqui)
+    function _ocupado(i, eu2) {
+      if (eu2 !== eu && eu.nicho === i) return true;
+      var r = false;
+      M.rivais().forEach(function (g) { if (g.e === 0 && (g.n[3] | 0) === i && (!eu2 || !eu2.uid || eu2.uid !== g.uid)) r = true; });
+      bots.forEach(function (b) { if (b !== eu2 && b.nicho === i) r = true; });
+      return r;
+    }
+    function _entrar(o) {
+      if (o.nicho >= 0 || fase === 'pausa') return;
+      for (var i = 0; i < NICHOS.length; i++) {
+        var nc = NICHOS[i];
+        if (Math.abs(o.y - nc[1]) < 7.5 && Math.abs(o.x - nc[0]) < 9 && !_ocupado(i, o)) { o.nicho = i; return; }
       }
     }
-    function _filaEm(y0, y1) { return filas.filter(function (f) { return f.y >= y0 && f.y <= y1; }); }
-    function _mudar(d) {
-      if (M.estado !== 'jogando') return;
-      var nf = _clamp(eu.faixa + d, 0, N - 1);
-      if (nf === eu.faixa) { eu.bate = 0.15; return; }
-      eu.faixa = nf; M.som('passo', 0.5);
+    function _livre(o) {
+      // dentro do túnel (entre as paredes) ou dentro do próprio nicho
+      if (o.nicho >= 0) { var nc = NICHOS[o.nicho]; o.x = _lerp(o.x, nc[0], 0.3); o.y = _lerp(o.y, nc[1], 0.3); return; }
+      var naBoca = NICHOS.some(function (nc) { return Math.abs(o.y - nc[1]) < 7; });
+      o.x = _clamp(o.x, naBoca ? 2 : 16, naBoca ? 88 : 74);
+      o.y = _clamp(o.y, 6, H - 6);
     }
-    var swipe = null;
-
+    function _avaliar(o) {
+      // o trem passou: fora = atropelada; nicho vermelho = esmagada
+      if (o.nicho < 0) return 'trem';
+      if (!_verde(o.nicho)) return 'pilar';
+      return 'ok';
+    }
     return {
-      chave: 'tunel', titulo: 'O Túnel', mundo: [W, H], modo: 'sobrevivencia', artes: ['pistao'],
-      tres: { modo: 'chao', elev: 40, entorno: 'tunel' },
-      iniciar: function () { M.dica('Toque à esquerda ou à direita pra trocar de faixa', 3000); },
+      chave: 'tunel', titulo: 'O Túnel', mundo: [W, H], modo: 'sobrevivencia', artes: ['props3d'],
+      tres: { modo: 'chao', elev: 40, entorno: 'tunel', fp: true, fov: 78, nichos: NICHOS, luzes: 6 }, fpAndar: true, andar2d: true,
+      iniciar: function () { M.dica('Entre num nicho VERDE antes do trem · um por nicho', 3200); },
       fundo: function (c) {
-        c.fillStyle = '#0b0c0f'; c.fillRect(0, 0, W, H);
-        M.chapa(c, 0, 0, LX0, H, '#2a2f36', '#1c2025'); M.chapa(c, W - LX0, 0, LX0, H, '#2a2f36', '#1c2025');
-        c.fillStyle = '#39404a'; c.fillRect(3, 0, 2, H); c.fillRect(W - 5, 0, 2, H);
-        for (var y = 6; y < H; y += 18) { c.fillStyle = '#4b535e'; c.fillRect(1.8, y, 4.4, 2.2); c.fillRect(W - 6.2, y, 4.4, 2.2); }
+        c.fillStyle = '#16181c'; c.fillRect(0, 0, W, H);
+        // trilhos
+        c.fillStyle = '#3a2a1e';
+        for (var y = 2; y < H; y += 6) c.fillRect(24, y, 42, 2.2);
+        c.fillStyle = '#9aa3ad'; c.fillRect(32, 0, 1.6, H); c.fillRect(56.4, 0, 1.6, H);
+        // chão dos nichos
+        NICHOS.forEach(function (nc) { c.fillStyle = '#0f1013'; c.fillRect(nc[0] < 45 ? 0 : 78, nc[1] - 8, 12, 16); });
+        M.listras(c, 14, 0, 2, H, 1.6); M.listras(c, 74, 0, 2, H, 1.6);
       },
       atualizar: function (dt) {
-        _mundo(dt);
-        eu.x = _lerp(eu.x, _fx(eu.faixa), Math.min(1, dt * 18));
-        eu.bate = Math.max(0, eu.bate - dt);
-        var fAqui = Math.round((eu.x - LX0 - LW / 2) / LW);
-        for (var i = 0; i < filas.length; i++) {
-          var f = filas[i];
-          if (Math.abs(f.y - PY) < 4.5) {
-            if (f.bloq[fAqui]) {
-              eu.morto = true;
-              M.penas(eu.x, PY); M.som('prensa'); M.tremer(4);
-              M.morrer('PRENSADA! ⚙️', passadas + ' fileiras');
-              return;
-            }
-            if (f.moeda === fAqui) { f.moeda = -1; M.moeda(_fx(fAqui), PY); M.pontos(150); }
+        faseT += dt;
+        if (fase === 'pausa' && faseT >= DUR_PAUSA) _novaRodada();
+        else if (fase === 'luz' && faseT >= DUR_LUZ) { fase = 'trem'; faseT = 0; tremY = -60; M.som('sirene', 0.9); }
+        if (fase === 'trem') {
+          tremY = -60 + (faseT / DUR_TREM) * (H + 140);
+          M.tremer(1.2);
+          if (Math.abs(tremY - eu.y) < 14 && !eu.julgado) {
+            eu.julgado = true;
+            var r = _avaliar(eu);
+            if (r === 'trem') { M.som('morte'); M.morrer('ATROPELADA! 🚂', rodada + 'ª rodada'); return; }
+            if (r === 'pilar') { M.som('prensa'); M.morrer('ESMAGADA NO NICHO! 🟥', rodada + 'ª rodada'); return; }
+            M.pontos(500); M.texto(eu.x, eu.y - 8, '+500', '#4ade80', 4);
           }
-          if (!f.passou && f.y > PY + 4.5) { f.passou = true; passadas++; M.pontos(50); }
+          if (faseT >= DUR_TREM) { fase = 'pausa'; faseT = 0; eu.nicho = -1; eu.julgado = false; bots.forEach(function (b) { b.nicho = -1; b.julgado = false; b.alvo = -1; }); }
         }
+        if (M.fp) {
+          var mv = M.fpMover();
+          if (eu.nicho < 0) { eu.vx = mv.x * 40; eu.vy = mv.y * 40; } else eu.vx = eu.vy = 0;
+        }
+        eu.x += eu.vx * dt; eu.y += eu.vy * dt;
+        if (fase !== 'pausa') _entrar(eu);
+        _livre(eu);
       },
-      assistir: function (dt) { _mundo(dt); },
-      sobreviveu: function () { M.pontos(2000); M.texto(45, 100, '+2000', '#4ade80', 6); },
-      rede: function () { return eu.x.toFixed(1) + ';' + passadas; },
-      rivalCaiu: function (g) { M.texto(g.s[0], PY - 10, g.nome + ' prensada!', g.cor, 3.2); },
-      // Robô: olha as fileiras que vêm (mais longe se for afiado) e vai pro
-      // vão mais perto, uma faixa por vez, com tempo de reação.
+      assistir: function (dt) {
+        faseT += dt;
+        if (fase === 'pausa' && faseT >= DUR_PAUSA) _novaRodada();
+        else if (fase === 'luz' && faseT >= DUR_LUZ) { fase = 'trem'; faseT = 0; }
+        if (fase === 'trem') { tremY = -60 + (faseT / DUR_TREM) * (H + 140); if (faseT >= DUR_TREM) { fase = 'pausa'; faseT = 0; } }
+      },
+      rede: function () { return eu.x.toFixed(1) + ';' + eu.y.toFixed(1) + ';' + (M.fp ? M.fp.yaw : 0).toFixed(2) + ';' + eu.nicho; },
+      rivalCaiu: function (g) { M.texto(g.s[0], g.s[1] - 9, g.nome + ' não escapou!', g.cor, 3.4); },
+      // Robô: depois de um tempo de reação, corre pro verde livre mais perto.
       bot: function (B) {
-        var o = { faixa: [1, 2, 0, 3][B.slot] || 0, x: 0, pensa: 0, passadas: 0, vistas: {} };
-        o.x = _fx(o.faixa);
-        var olhar = 20 + B.nivel * 38, reacao = 0.1 + (1 - B.nivel) * 0.22, erro = 0.03 + (1 - B.nivel) * 0.12;
+        var o = { uid: B.uid, x: 30 + B.slot * 10, y: 80, nicho: -1, alvo: -1, reage: 0, rod: 0, yaw: 0 };
+        bots.push(o);
         return {
           passo: function (dt) {
-            o.x = _lerp(o.x, _fx(o.faixa), Math.min(1, dt * 18));
-            o.pensa -= dt;
-            if (o.pensa <= 0) {
-              o.pensa = reacao;
-              // a fileira que ainda não passou mais perto dele
-              var vem = _filaEm(PY - olhar, PY + 4.5).sort(function (a, b) { return b.y - a.y; })[0];
-              if (vem) {
-                var alvo = o.faixa;
-                if (vem.bloq[o.faixa]) {
-                  var melhor = 9;
-                  for (var f = 0; f < N; f++) if (!vem.bloq[f] && Math.abs(f - o.faixa) < melhor) { melhor = Math.abs(f - o.faixa); alvo = f; }
+            if (fase === 'luz') {
+              if (o.rod !== rodada) { o.rod = rodada; o.reage = 0.3 + (1 - B.nivel) * 1.4 + B.r() * 0.6; o.alvo = -1; }
+              if (faseT > o.reage && o.nicho < 0) {
+                if (o.alvo < 0 || _ocupado(o.alvo, o)) {
+                  var md = 1e9; o.alvo = -1;
+                  NICHOS.forEach(function (nc, i) {
+                    var errar = B.r() < 0.02 * (1 - B.nivel);
+                    if ((!_verde(i) && !errar) || _ocupado(i, o)) return;
+                    var d = _dist(o.x, o.y, nc[0], nc[1]); if (d < md) { md = d; o.alvo = i; }
+                  });
                 }
-                if (!o.vistas[vem.n] && B.r() < erro) alvo = _clamp(o.faixa + (B.r() < 0.5 ? -1 : 1), 0, N - 1);
-                o.vistas[vem.n] = 1;
-                if (alvo !== o.faixa) {
-                  // só passa pra faixa do lado se ela não está sendo prensada agora
-                  var prox = o.faixa + (alvo > o.faixa ? 1 : -1);
-                  if (_filaEm(PY - 8, PY + 5).every(function (fl) { return !fl.bloq[prox]; })) o.faixa = prox;
+                if (o.alvo >= 0) {
+                  var nc = NICHOS[o.alvo], dx = nc[0] - o.x, dy = nc[1] - o.y, d = Math.sqrt(dx * dx + dy * dy), v = 26 + B.nivel * 16;
+                  if (d > 1) { o.x += dx / d * v * dt; o.y += dy / d * v * dt; o.yaw = Math.atan2(dx, -dy); }
                 }
               }
             }
-            var fAqui = Math.round((o.x - LX0 - LW / 2) / LW);
-            for (var i = 0; i < filas.length; i++) {
-              var fl = filas[i];
-              if (Math.abs(fl.y - PY) < 4.5 && fl.bloq[fAqui]) { B.morrer(); return; }
-              if (fl.y > PY + 4.5 && !o.vistas['p' + fl.n]) { o.vistas['p' + fl.n] = 1; o.passadas++; B.pontos(50); }
+            if (fase !== 'pausa') _entrar(o);
+            _livre(o);
+            if (fase === 'trem' && Math.abs(tremY - o.y) < 14 && !o.julgado) {
+              o.julgado = true;
+              if (_avaliar(o) !== 'ok') { B.morrer(); return; }
+              B.pontos(500);
             }
           },
-          rede: function () { return o.x.toFixed(1) + ';' + o.passadas; },
-          sobreviveu: function () { B.pontos(2000); }
+          rede: function () { return o.x.toFixed(1) + ';' + o.y.toFixed(1) + ';' + o.yaw.toFixed(2) + ';' + o.nicho; }
         };
       },
       desenhar: function (c) {
-        // faixas com piso correndo
-        for (var f = 0; f < N; f++) {
-          var x = LX0 + f * LW;
-          c.fillStyle = f % 2 ? '#1d2127' : '#22272e'; c.fillRect(x, 0, LW, H);
-          c.fillStyle = 'rgba(0,0,0,.25)';
-          for (var y = -12 + rolo; y < H; y += 12) c.fillRect(x + 1, y, LW - 2, 1.2);
-          if (f) { c.fillStyle = 'rgba(245,197,24,.35)'; for (var yy = -12 + rolo; yy < H; yy += 12) c.fillRect(x - 0.3, yy, 0.6, 6); }
-        }
-        // fileiras de pistões
-        var art = _arte('pistao');
-        filas.forEach(function (fl) {
-          for (var k = 0; k < N; k++) {
-            var px = LX0 + k * LW;
-            if (fl.bloq[k]) {
-              var perto = fl.y > PY - 30 && fl.y < PY;
-              if (art) c.drawImage(art, px + 0.6, fl.y - 6, LW - 1.2, 12);
-              else {
-                c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(px + 1, fl.y - 4.2, LW - 2, 10);
-                M.chapa(c, px + 0.8, fl.y - 6, LW - 1.6, 11, '#8b949f', '#4b525c');
-                M.listras(c, px + 0.8, fl.y + 2.6, LW - 1.6, 2.4, 1.8);
-                c.fillStyle = perto && Math.floor(M.t * 10) % 2 ? '#ff2d55' : '#5a1220';
-                c.beginPath(); c.arc(px + LW / 2, fl.y - 2.2, 1.3, 0, 6.283); c.fill();
-              }
-            } else if (fl.moeda === k) {
-              M.desenharMoeda(c, px + LW / 2, fl.y, 2.6);
-            }
+        // luz de cada nicho (no chão e de verdade no 3D)
+        NICHOS.forEach(function (nc, i) {
+          var cor = fase === 'pausa' ? '#333' : (_verde(i) ? '#22c55e' : '#ef4444');
+          c.fillStyle = cor; c.globalAlpha = fase === 'pausa' ? 0.3 : 0.55 + 0.25 * Math.sin(M.t * 8);
+          c.fillRect(nc[0] < 45 ? 0 : 78, nc[1] - 8, 12, 16); c.globalAlpha = 1;
+          if (M.tres) M.tres.luz(i, nc[0] < 45 ? 6 : 84, nc[1], 16, cor, fase === 'pausa' ? 0 : 520);
+        });
+        if (M.tres) {
+          if (fase === 'trem' || (fase === 'luz' && faseT > DUR_LUZ - 1)) {
+            // o trem vindo do fundo do túnel (de y pequeno pra y grande)
+            M.tres.prop(1, 45, Math.min(H + 40, tremY), 58, 52, 0);
           }
-        });
-        // rivais
-        var rv = M.rivais(), DESL = [-1.8, 1.8, 0];
-        rv.forEach(function (g) {
-          var gx = g.s[0] + DESL[g.i % 3];
-          if (g.e === 1) { if (g.morteT < 1.2) M.coruja(c, gx, PY, 4, { morta: true, cor: g.cor, vis: g.vis, semSombra: true, alpha: 1 - g.morteT / 1.2 }); return; }
-          M.coruja(c, gx, PY + 1.5, 4, { cor: g.cor, vis: g.vis, alpha: 0.85, costas: g.e === 0, passo: Math.floor(M.t * 8 + g.i) % 2 === 1, vitoria: g.e === 2 });
-          M.rotulo(c, gx, PY - 6.6, g.nome, g.cor);
-        });
-        if (!eu.morto) {
-          M.coruja(c, eu.x + (eu.bate ? Math.sin(M.t * 60) * 0.8 : 0), PY, 4.6, { costas: M.estado === 'jogando', passo: Math.floor(M.t * 8) % 2 === 1, vitoria: M.estado === 'venceu' });
-          if (rv.length) M.rotulo(c, eu.x, PY - 8.4, 'VOCÊ', '#ffffff');
+          if (M.fp) {
+            M.fp.cx = eu.x; M.fp.cy = eu.y;
+            M.tres.olho(eu.x, eu.y, 10.5, M.fp.yaw, -0.06);
+            M.asas = fase === 'trem' && eu.nicho < 0 ? 8 : 0;
+          }
+        } else if (fase === 'trem') {
+          c.fillStyle = '#2b2f36'; c.fillRect(16, tremY - 30, 58, 30);
+          c.fillStyle = '#ffe08a'; c.beginPath(); c.arc(45, tremY - 2, 4, 0, 6.283); c.fill();
         }
-        // aviso da próxima fileira no alto
-        var prox2 = _filaEm(-20, 30)[0];
-        if (prox2 && M.estado === 'jogando') {
-          for (var q = 0; q < N; q++) if (prox2.bloq[q]) { c.fillStyle = 'rgba(255,45,85,.22)'; c.fillRect(LX0 + q * LW, 0, LW, 3); }
-        }
-      },
-      toqueInicio: function (pt) { swipe = { x: pt.x, y: pt.y, id: pt.id, usou: false }; },
-      toqueMove: function (pt) {
-        if (!swipe || swipe.id !== pt.id || swipe.usou) return;
-        var dx = pt.x - swipe.x;
-        if (Math.abs(dx) > 7) { swipe.usou = true; _mudar(dx > 0 ? 1 : -1); }
-      },
-      toqueFim: function (pt) {
-        if (!swipe || swipe.id !== pt.id) return;
-        if (!swipe.usou) _mudar(pt.x < W / 2 ? -1 : 1);
-        swipe = null;
-      },
-      tecla: function (k, desce) {
-        if (k === 'ArrowLeft' || k === 'ArrowRight') { if (desce) _mudar(k === 'ArrowLeft' ? -1 : 1); return true; }
-        return false;
+        M.rivais().forEach(function (g) {
+          if (g.e === 1) return;
+          M.coruja(c, g.s[0], g.s[1], 4, { cor: g.cor, vis: g.vis, alpha: 0.95, yaw: g.n[2], anda: Math.abs(g.vx) + Math.abs(g.vy) });
+          M.rotulo(c, g.s[0], g.s[1] - 8, g.nome, g.cor);
+        });
+        if (M.estado !== 'morto') M.coruja(c, eu.x, eu.y, 4.2, { asa: Math.abs(eu.vx) + Math.abs(eu.vy) > 5 ? 0.8 : 0 });
+        var falta = fase === 'luz' ? Math.ceil(DUR_LUZ - faseT) : 0, quantos = verdes.length, dentro = eu.nicho >= 0 ? (_verde(eu.nicho) ? 'verde' : 'vermelho') : null;
+        M.naTela(function (g, w) {
+          g.textAlign = 'center'; g.font = '800 17px ' + M.fonte;
+          if (fase === 'luz') { g.fillStyle = '#e8ecf1'; g.fillText('TREM EM ' + falta + ' · ' + quantos + ' NICHO' + (quantos > 1 ? 'S' : '') + ' VERDE' + (quantos > 1 ? 'S' : ''), w / 2, 30); }
+          if (fase === 'trem') { g.fillStyle = '#ff6b6b'; g.fillText('O TREM ESTÁ PASSANDO!', w / 2, 30); }
+          if (dentro) { g.fillStyle = dentro === 'verde' ? '#4ade80' : '#ff6b6b'; g.fillText(dentro === 'verde' ? 'SEGURA NO NICHO' : 'NICHO VERMELHO! SAIA', w / 2, 54); }
+        });
       }
     };
   }
@@ -3035,6 +3218,41 @@
       }
       if (eh) { c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.moveTo(x - 2, y - 15); c.lineTo(x + 2, y - 15); c.lineTo(x, y - 12.6); c.closePath(); c.fill(); }
     }
+    // 1ª pessoa: sentada no banco da roda, vendo os outros de frente.
+    // banco 0 é sempre o meu; os outros ficam em meia-lua na minha frente
+    var RODA = [[45, 118], [29, 74], [45, 62], [61, 74]];
+    function _banco(sl) { return RODA[((sl - M.slot) % 4 + 4) % 4]; }
+    function _desenharFP(c, frac) {
+      var me = RODA[0];
+      M.fp.cx = me[0]; M.fp.cy = me[1];
+      M.tres.olho(me[0], me[1], 13, 0, -0.1);
+      M.asas = 6;
+      var sheet = _arte('puff');
+      M.rivais().forEach(function (g) {
+        var sl = g.n[0] | 0, lp = _banco(sl), st = g.n[3] | 0, fill = (g.n[2] || 0) / 99;
+        var q = g.e === 1 ? 8 : st === 3 ? (Math.floor(M.t * 6) % 2 ? 6 : 8) : st === 2 ? 5 : st === 1 ? (fill < 0.25 ? 1 : fill < 0.5 ? 2 : fill < 0.78 ? 3 : 4) : 0;
+        var chP = g.vis ? _folhaDaSkin('puff', g.vis) : 'puff', shP = _arte(chP) || sheet;
+        if (shP) M.tres.figura(_recorte(_arte(chP) ? chP : 'puff', shP, q, 3, 220, g.vis || g.cor), lp[0], lp[1], 19, 19, 3);
+        if (st === 2 && g.stAnt !== 2) M.particulas(lp[0], lp[1], 8, '#e5e7eb', 'pena');
+        g.stAnt = st;
+        M.rotulo(c, lp[0], lp[1] - 6, g.nome + (g.e === 1 ? ' ✖' : (g.n[1] | 0) === 1 ? ' ✔' : ' ' + Math.round(fill * 100) + '%'), g.cor);
+      });
+      var f = _fill(eu), meta = _meta(), tosse = eu.tosse > 0, ok = eu.ok, seg = eu.segura;
+      M.naTela(function (g, w, h) {
+        // meta e tempo do ciclo
+        g.fillStyle = '#f5c518'; g.fillRect(w / 2 - 80, 14, 160, 30);
+        g.fillStyle = '#16161a'; g.font = '800 15px ' + M.fonte; g.textAlign = 'center'; g.fillText('META ' + Math.round(meta * 100) + '%', w / 2, 34);
+        g.fillStyle = frac < 0.3 ? '#ff2d55' : '#2563eb'; g.fillRect(w / 2 - 80, 46, 160 * frac, 6);
+        if (frac < 0.25 && Math.floor(M.t * 8) % 2) { g.fillStyle = 'rgba(255,45,85,.18)'; g.fillRect(0, 0, w, h); }
+        // meu medidor
+        var bw = w * 0.7, bx = (w - bw) / 2, by = h - 60;
+        g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(bx - 3, by - 3, bw + 6, 22);
+        g.fillStyle = f >= meta ? '#4ade80' : f > 0.78 ? '#ff2d55' : '#facc15'; g.fillRect(bx, by, bw * f, 16);
+        g.fillStyle = '#fff'; g.fillRect(bx + bw * meta - 1.5, by - 6, 3, 28);
+        g.fillStyle = '#e8ecf1'; g.font = '800 14px ' + M.fonte;
+        g.fillText(M.estado !== 'jogando' ? '' : ok ? 'BOM! ESPERE A SIRENE' : tosse ? 'COF COF… TONTA' : seg ? (f >= meta ? 'SOLTA!' : 'SEGURA…') : 'SEGURE E SOLTE ACIMA DA MARCA', w / 2, by - 12);
+      });
+    }
     function _medidor(c, x, fill, ok) {
       var y = BANCO_Y - 34, w = 14, meta = _meta();
       c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x - w / 2, y, w, 2.6);
@@ -3046,7 +3264,7 @@
 
     return {
       chave: 'puff', titulo: 'Puff da Coruja', mundo: [W, H], artes: ['puff'], modo: 'sobrevivencia',
-      tres: { modo: 'palco', sala: 'puff', horizonte: 72, juncao: 96 },
+      tres: { modo: 'proprio', fp: true, fov: 78, lugares: [[45, 118], [29, 74], [45, 62], [61, 74]] },
       iniciar: function () {
         M.dica('Solte acima da marca antes da sirene · passou do limite, tosse', 3400);
         julgarEu = function () {
@@ -3106,6 +3324,7 @@
       desenhar: function (c) {
         // placa com a meta e o tempo do ciclo
         var rest = Math.max(0, _fimCiclo() - M.t), frac = rest / ciclo.dur;
+        if (M.fp && M.tres) { _desenharFP(c, frac); return; }
         c.fillStyle = '#f5c518'; c.fillRect(24, 42, 42, 14);
         c.fillStyle = '#16161a'; c.font = '800 3.4px ' + M.fonte; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText('META ' + Math.round(_meta() * 100) + '%', 45, 46.5);
@@ -3290,7 +3509,7 @@
 
     return {
       chave: 'mesa', titulo: 'Ervilhas', mundo: [W, H],
-      tres: { modo: 'palco', sala: 'mesa', horizonte: 50, juncao: 58 },
+      tres: { modo: 'proprio', fp: true, fov: 70 },
       fimNoPrimeiro: function () { return 'A CHEFE RECOLHEU! 🍽️'; }, artes: ['mesaCoruja', 'chefe', 'sala', 'prato', 'ervilha', 'mesaChefe', 'mesaLonga'], tituloFim: 'TEMPO! 🍽️',
       iniciar: function () {
         M.controles.innerHTML = '<div class="mq-acoes mq-acoes-2">' +
@@ -3372,6 +3591,42 @@
         if (M.t < chefe.pegouAte) q = 6;
         else if (M.estado !== 'jogando' && !M.assistindo) q = 7;
         else if (chefe.st === 'lendo' && q === 0 && Math.floor(M.t * 0.7) % 5 === 4) q = 1;
+        if (M.fp && M.tres) {
+          // 1ª pessoa: sentada à mesa, a Chefe lá na cabeceira
+          // eu sempre no pé da mesa, de frente pra Chefe; os outros nos lados
+          var CAD = [[45, 150], [31, 110], [59, 110], [31, 80]], me = CAD[0];
+          var cad = function (sl) { return ((sl - M.slot) % 4 + 4) % 4; };
+          M.fp.cx = me[0]; M.fp.cy = me[1];
+          M.tres.olho(me[0], me[1], 21, 0, -0.2);
+          var olhando = chefe.st === 'olhando' || M.t < chefe.pegouAte;
+          M.tres.alerta(olhando);
+          var sc = _arte('chefe');
+          if (sc) M.tres.figura(_recorte('chefe', sc, q, 3, 300, null, 3), 45, 40, 28, 20, 9);
+          var sm = _arte('mesaCoruja');
+          M.tres.prato(0, _pratoRest(eu));
+          M.asas = eu.mov === 1 ? 1 : eu.mov === 2 ? 2 : 0;
+          M.rivais().forEach(function (g) {
+            var sl = g.n[0] | 0, ci = cad(sl), cp = CAD[ci], mov = g.n[3] | 0, comidas = g.n[1] | 0, garfo = g.n[2] | 0;
+            if (mov === 3 && g.movAnt !== 3) { M.texto(cp[0], cp[1] - 8, 'FLAGRADA!', g.cor, 3.4); chefe.pegouAte = Math.max(chefe.pegouAte, M.t + 0.8); }
+            g.movAnt = mov;
+            M.tres.prato(ci, Math.max(0, TOTAL - comidas - garfo));
+            var chM = g.vis ? _folhaDaSkin('mesaCoruja', g.vis) : 'mesaCoruja'; if (!_arte(chM)) chM = 'mesaCoruja';
+            if (sm) M.tres.figura(_recorte(chM, _arte(chM), _qMesa(mov === 3 ? 0 : mov, mov === 3 ? 0.8 : 0, false, garfo, g.e === 2 && comidas >= TOTAL), 3, 220, g.vis || g.cor), cp[0], cp[1], 17, 17, 6, cp[0] > 45);
+            M.rotulo(c, cp[0], cp[1] - 10, g.nome + ' ' + comidas, g.cor);
+          });
+          var rest = _pratoRest(eu), gf = eu.garfo;
+          M.naTela(function (g, w, h) {
+            if (olhando) {
+              var gr = g.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, h * 0.7);
+              gr.addColorStop(0, 'rgba(255,0,30,0)'); gr.addColorStop(1, 'rgba(255,0,30,.5)');
+              g.fillStyle = gr; g.fillRect(0, 0, w, h);
+              g.fillStyle = '#ff8fa3'; g.font = '800 20px ' + M.fonte; g.textAlign = 'center'; g.fillText('👀 NÃO SE MEXA!', w / 2, 40);
+            } else if (chefe.st === 'aviso') { g.fillStyle = '#facc15'; g.font = '800 20px ' + M.fonte; g.textAlign = 'center'; g.fillText('⚠️ ELA VAI OLHAR', w / 2, 40); }
+            g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(w / 2 - 110, h - 44, 220, 30);
+            g.fillStyle = '#e8ecf1'; g.font = '800 14px ' + M.fonte; g.textAlign = 'center'; g.fillText(rest + ' no prato · garfo ' + gf + '/' + GARFO_MAX, w / 2, h - 24);
+          });
+          return;
+        }
         if (!_quadroArte(c, 'chefe', q, 3, 3, 45, 41, 40)) {
           M.coruja(c, 45, 42, 9, { olhos: chefe.st === 'olhando' ? null : 'x', semSombra: true });
           if (chefe.st !== 'olhando') { c.fillStyle = '#e5e1d6'; c.fillRect(33, 38, 24, 14); }

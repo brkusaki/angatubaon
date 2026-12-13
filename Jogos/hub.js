@@ -1776,6 +1776,7 @@
       '/Jogos/maquina.min.js', '/Jogos/maquina.css',
       '/Jogos/vendor/three-naopare.min.js?v=187b', '/Jogos/maquina3d.min.js',
       '/Jogos/assets/maquina/3d-tex-a.webp', '/Jogos/assets/maquina/3d-tex-b.webp', '/Jogos/assets/maquina/3d-paineis.webp',
+      '/Jogos/assets/maquina/asas-fp.webp', '/Jogos/assets/maquina/props-3d.webp',
       '/Jogos/assets/maquina/sfx/eliminado-1.mp3', '/Jogos/assets/maquina/sfx/ultimo-vivo-1.mp3',
       '/Jogos/assets/maquina/coruja-party-sheet.webp', '/Jogos/assets/maquina/serra.webp', '/Jogos/assets/maquina/itens.webp',
       '/Jogos/assets/maquina/coruja-mesa-sheet.webp',

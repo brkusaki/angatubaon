@@ -98,13 +98,13 @@
     };
   }
   var POOL = [
-    _maq('laminas', 'Lâminas', '🪚', 'Serras quicando pela sala. A última de pé vence.', 'Arraste o dedo', 3),
+    _maq('laminas', 'Lâminas', '🪚', 'Serras saem dos dutos e quicam pela sala. Empurre os outros nelas.', 'Esquerda anda · direita gira · toque empurra', 3),
     _maq('escada', 'Escada Errada', '⬆️', 'Aperte a seta do degrau de cima. A prensa pega quem ficar pra trás.', 'Botões de seta', 3),
-    _maq('piso', 'Piso Falso', '🔷', 'Na sirene, esteja num piso com o símbolo do painel. Sobra um.', 'Toque no piso', 3),
+    _maq('piso', 'Piso Falso', '🔷', 'Na sirene, esteja num piso com o símbolo do painel. Empurre os outros pro poço.', 'Esquerda anda · direita gira · toque empurra', 3),
     _maq('esteira', 'A Esteira', '🔥', 'Quadro pro fogo, peça passa. 3 erros e a máquina trava.', 'Toque nos quadros', 3),
-    _maq('empurra', 'Empurra-Empurra', '💥', 'A plataforma encolhe sobre o poço. Empurre os outros pra fora.', 'Arraste · botão Empurrar', 3),
-    _maq('minado', 'Campo Minado', '💣', 'Chegue na saída antes da colheitadeira. O número diz quantas minas há em volta.', 'Toque no piso do lado', 3, 46),
-    _maq('tunel', 'O Túnel', '🚇', 'Os pistões descem pelo túnel. Troque de faixa pra passar no vão.', 'Toque nos lados', 3),
+    _maq('empurra', 'Plataformas', '📦', 'Entulho cai na sua plataforma. Jogue nos outros: com 5 peças, a prensa desce.', 'Ande · Pegar/Jogar mirando', 3),
+    _maq('minado', 'Campo Minado', '💣', 'Chegue na saída antes da colheitadeira. Parado, o detector apita perto das minas.', 'Esquerda anda · direita gira', 3, 46),
+    _maq('tunel', 'O Túnel', '🚇', 'Entre num nicho verde antes do trem. Só cabe uma coruja em cada.', 'Esquerda anda · direita gira', 3),
     _maq('puff', 'Puff da Coruja', '💨', 'Antes da sirene, solte um fôlego acima da marca. Passou do limite, tosse.', 'Segure e solte', 3),
     _maq('ervilhas', 'Ervilhas da Coruja', '🫛', 'Limpe o prato primeiro. Se a Chefe olhar e você se mexer, perde o garfo.', 'Espetar e comer', 3, 60)
   ];

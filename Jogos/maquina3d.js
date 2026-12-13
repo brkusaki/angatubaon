@@ -122,10 +122,14 @@
     var op = cfg.op && typeof cfg.op === 'object' ? cfg.op : {};
     var modo = cfg.modo, palcoM = modo === 'palco';
     var corte = op.corte || 0, yc = (corte + H) / 2;
+    // primeira pessoa (igual ao Machine Party): a câmera fica nos olhos da
+    // coruja do jogador (api.olho a cada quadro) em vez de enquadrar a arena
+    var fp = !!op.fp;
 
     var cena = new T.Scene();
     cena.background = new T.Color(0x0b0c0f);
-    var cam = new T.PerspectiveCamera(FOV, 1, 1, 3000);
+    var cam = new T.PerspectiveCamera(fp ? (op.fov || 74) : FOV, 1, fp ? 0.4 : 1, 3000);
+    var olhoPos = new T.Vector3(), olhoDir = new T.Vector3(0, 0, -1);
     var descartar = [], texCache = new Map(), artesPend = [];
     var vTmp = new T.Vector3(), vTmp2 = new T.Vector3();
     var Wpx = 1, Hpx = 1, camBase = new T.Vector3(), alvo = new T.Vector3();
@@ -224,8 +228,17 @@
     }
 
     var corujas = piscina(function () {
-      return new T.Sprite(mat('SpriteMaterial', { transparent: true, alphaTest: 0.08 }));
+      return new T.Sprite(mat('SpriteMaterial', { transparent: true, alphaTest: 0.08, side: T.DoubleSide }));
     });
+    // Figura qualquer em pé (quadro já recortado): largura/altura no mundo,
+    // h = altura do pé, espelhar = vira de lado.
+    function figura(img, x, y, larg, alt, h, espelhar) {
+      var s = corujas.pega(), m = s.material, t = texDe(img);
+      if (m.map !== t) { if (!m.map) m.needsUpdate = true; m.map = t; }
+      m.opacity = 1; m.rotation = 0;
+      s.center.set(0.5, 0); P3(x, y, h || 0, s.position);
+      s.scale.set(larg * (espelhar ? -1 : 1), alt, 1);
+    }
     // img: canvas do quadro (já com cor/skin). o: as opções do _coruja 2D, mais alt (altura).
     function coruja(img, x, y, r, o) {
       // um pouco maior que no 2D: a câmera inclinada afasta a arena
@@ -258,7 +271,37 @@
       var so = sombras.pega(); noPlano(so, x, y, 0.15); so.scale.set(r * 2, r * 1.4, 1);
     }
 
-    var api = { coruja: coruja, moeda: moeda, anel: anel, palco: palcoM, chao: modo === 'chao' };
+    // Adereço em pé, sempre de frente pra câmera: célula i da grade props3d
+    // (0 colheitadeira, 1 trem, 2 entulho, 3 pistão da prensa).
+    var propTex = {};
+    var props = piscina(function () { return new T.Sprite(mat('SpriteMaterial', { transparent: true, alphaTest: 0.1 })); });
+    function prop(i, x, y, larg, alt, h) {
+      if (!propTex[i]) { var img = cfg.arte('props3d'); if (img) propTex[i] = tex(_quadro(img, i)); else return; }
+      var sp = props.pega(), m = sp.material;
+      if (m.map !== propTex[i]) { if (!m.map) m.needsUpdate = true; m.map = propTex[i]; }
+      sp.center.set(0.5, 0.04); P3(x, y, h || 0, sp.position); sp.scale.set(larg, alt, 1);
+    }
+    // Luzes coloridas fixas (criadas no começo: trocar a quantidade de luz
+    // recompila os shaders e trava um quadro).
+    var luzesJ = [];
+    for (var li = 0; li < (op.luzes || 0); li++) { var lj = new T.PointLight(0xffffff, 0, 46, 1.3); cena.add(lj); luzesJ.push(lj); }
+    function luz(k, x, y, h, cor, intens) {
+      var l = luzesJ[k]; if (!l) return;
+      l.color.set(cor); l.intensity = intens; P3(x, y, h, l.position);
+    }
+    // Entulho: caixa de madeira ou barril.
+    var matMadeira = mat('MeshLambertMaterial', { color: 0x8a5a2b }), matBarril = mat('MeshLambertMaterial', { color: 0x7a3b22 });
+    var geoCx = geo('BoxGeometry', 3.6, 3.6, 3.6), geoBr = geo('CylinderGeometry', 1.7, 1.7, 3.8, 10);
+    var entulhos = piscina(function () {
+      var g = new T.Group(), a = new T.Mesh(geoCx, matMadeira), b = new T.Mesh(geoBr, matBarril);
+      a.castShadow = b.castShadow = true; g.add(a); g.add(b); return g;
+    });
+    function entulho(x, y, rot, barril, h) {
+      var e = entulhos.pega();
+      e.children[0].visible = !barril; e.children[1].visible = !!barril;
+      P3(x, y, (h || 0) + 1.8, e.position); e.rotation.set(0, rot, 0);
+    }
+    var api = { coruja: coruja, figura: figura, moeda: moeda, anel: anel, prop: prop, luz: luz, entulho: entulho, palco: palcoM, chao: modo === 'chao' };
     var limites = null;
     var tick = function () {}, piscinasJogo = [];
     var texPerigo = _faixaPerigo();
@@ -288,6 +331,24 @@
       return function (t) { var on = Math.sin(t * 3 + fase) > 0.55; m.color.set(on ? 0xff3048 : 0x5a0d18); luz.intensity = on ? 380 : 0; };
     }
 
+    // Primeira pessoa: fecha a sala (paredes altas, teto escuro com lâmpadas).
+    function salaFP(x0, x1, z0, z1, alt, matPar) {
+      var cx = (x0 + x1) / 2, cz2 = (z0 + z1) / 2, lw = x1 - x0, lz = z1 - z0;
+      var mp = matPar || matQ('tex3dA', 1, resAco, 4, 1.6);
+      caixa(lw + 8, alt, 4, mp, cx, alt / 2 - 2, z0 - 2);
+      caixa(lw + 8, alt, 4, mp, cx, alt / 2 - 2, z1 + 2);
+      caixa(4, alt, lz, mp, x0 - 2, alt / 2 - 2, cz2);
+      caixa(4, alt, lz, mp, x1 + 2, alt / 2 - 2, cz2);
+      var teto = malha(geo('PlaneGeometry', lw + 8, lz + 8), mat('MeshLambertMaterial', { color: 0x15171b }), cx, alt - 2, cz2);
+      teto.rotation.x = Math.PI / 2;
+      var tubo = mat('MeshBasicMaterial', { color: 0xe8f0ff });
+      for (var i = 0; i < 3; i++) {
+        var zl = z0 + lz * (i + 0.5) / 3;
+        malha(geo('BoxGeometry', 22, 0.8, 1.6), tubo, cx, alt - 3, zl);
+        var l = new T.PointLight(0xdfe8ff, 900, 120, 1.2); l.position.set(cx, alt - 6, zl); cena.add(l);
+      }
+    }
+
     /* ═══ cenários próprios ═══ */
     if (cfg.tipo === 'laminas' && modo === 'proprio') {
       var P = 4.5;
@@ -311,6 +372,7 @@
         caixa(P + 0.2, 0.8, H - 2 * P, topoL, x, 7.3, 0);
         for (var k = 0; k < 4; k++) caixa(P + 1.2, 10, 4, matParede, x, 5, -H / 2 + 28 + k * 36);
       });
+      if (fp) salaFP(-W / 2, W / 2, -H / 2, H / 2, 46, matParede);
       var cano = malha(geo('CylinderGeometry', 1.3, 1.3, W - 2 * P, 10), matCano, 0, 13.5, zF + P / 2 + 1.2);
       cano.rotation.z = Math.PI / 2;
       var matAro = mat('MeshStandardMaterial', { color: 0x707985, metalness: 0.5, roughness: 0.45 });
@@ -350,6 +412,89 @@
           l.m.color.set(l.on ? 0xff3048 : 0x5a0d18); l.luz.intensity = l.on ? 420 : 0; l.on = false;
         });
       };
+    } else if (cfg.tipo === 'mesa' && modo === 'proprio') {
+      // sala de jantar: mesa comprida, a Chefe na cabeceira, lustre de velas
+      var matPapel = matQ('tex3dB', 3, resAco, 3, 1.2), matTab = matQ('tex3dB', 2, resPiso, 10, 10);
+      var chM = malha(geo('PlaneGeometry', 300, 300), matTab, 0, 0, 0); chM.rotation.x = -Math.PI / 2; chM.receiveShadow = true;
+      salaFP(-W / 2 - 25, W / 2 + 25, -H / 2 + 10, H / 2 + 5, 60, matPapel);
+      var matToalha = mat('MeshLambertMaterial', { color: 0xf3efe4 }), matMad = mat('MeshLambertMaterial', { color: 0x4a2c16 });
+      caixa(32, 1.2, 100, matToalha, X(45), 12, Z(96));
+      caixa(30, 11, 98, matMad, X(45), 5.6, Z(96));
+      caixa(4, 1.4, 100, mat('MeshLambertMaterial', { color: 0x7a1022 }), X(45), 12.7, Z(96));
+      [[31, 110], [59, 110], [31, 80]].forEach(function (c2) { caixa(10, 8, 10, matMad, X(c2[0] + (c2[0] < 45 ? -4 : 4)), 4, Z(c2[1])); });
+      caixa(14, 22, 6, matMad, X(45), 11, Z(36));                  // cadeira da Chefe
+      // pratos (textura redesenhada quando muda o número de ervilhas)
+      var pratos = [[45, 136], [38, 110], [52, 110], [38, 80]].map(function (pp) {
+        var cv = document.createElement('canvas'); cv.width = cv.height = 128;
+        var tx = tex(cv), m = malha(geo('PlaneGeometry', 10.8, 10.8), mat('MeshLambertMaterial', { map: tx, transparent: true, alphaTest: 0.05 }), X(pp[0]), 13.6, Z(pp[1]));
+        m.rotation.x = -Math.PI / 2;
+        return { cv: cv, tx: tx, rest: -1 };
+      });
+      api.prato = function (k, rest) {
+        var pr = pratos[k]; if (!pr || pr.rest === rest) return;
+        pr.rest = rest; var g = pr.cv.getContext('2d');
+        g.clearRect(0, 0, 128, 128);
+        g.fillStyle = '#f7f7f4'; g.beginPath(); g.arc(64, 64, 62, 0, 6.283); g.fill();
+        g.strokeStyle = '#c9a24a'; g.lineWidth = 4; g.beginPath(); g.arc(64, 64, 54, 0, 6.283); g.stroke();
+        for (var i = 0; i < rest; i++) {
+          var a = i * 2.399, rr = Math.sqrt(i / 20) * 40;
+          g.fillStyle = '#4f9a2f'; g.beginPath(); g.arc(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, 7, 0, 6.283); g.fill();
+          g.fillStyle = '#8fd16a'; g.beginPath(); g.arc(62 + Math.cos(a) * rr, 62 + Math.sin(a) * rr, 2.5, 0, 6.283); g.fill();
+        }
+        pr.tx.needsUpdate = true;
+      };
+      var velaL = new T.PointLight(0xffc27a, 1500, 150, 1.3); velaL.position.set(X(45), 42, Z(90)); cena.add(velaL);
+      var vMat = mat('MeshBasicMaterial', { color: 0xffd27a });
+      for (var v2 = 0; v2 < 6; v2++) malha(geo('SphereGeometry', 0.9, 8, 6), vMat, X(45) + Math.cos(v2) * 5, 44, Z(90) + Math.sin(v2) * 5);
+      malha(geo('CylinderGeometry', 0.6, 0.9, 4, 8), vMat, X(45), 15, Z(100));
+      var olharL = new T.PointLight(0xff2030, 0, 120, 1.2); olharL.position.set(X(45), 26, Z(46)); cena.add(olharL);
+      api.alerta = function (on) { olharL.intensity = on ? 900 : 0; };
+      tick = function (t) { velaL.intensity = 1400 + 140 * Math.sin(t * 7) * Math.sin(t * 3.1); };
+    } else if (cfg.tipo === 'puff' && modo === 'proprio') {
+      // sala do intervalo: bancos em roda, armários, máquina de lanche
+      var chP = malha(geo('PlaneGeometry', 300, 300), matQ('tex3dA', 2, resConc, 10, 10), 0, 0, 0); chP.rotation.x = -Math.PI / 2; chP.receiveShadow = true;
+      salaFP(-55, 55, -55, 55, 52, null);
+      painel(1, 40, 30, 6, -14, 15, -52);
+      painel(2, 18, 30, 8, 34, 15, -51, 0xccbbaa);
+      painel(1, 36, 30, 6, -52, 15, 10).rotation.y = Math.PI / 2;
+      painel(0, 26, 22, 6, 52, 11, -10).rotation.y = -Math.PI / 2;
+      var matBanco = mat('MeshLambertMaterial', { color: 0x7a4d12 });
+      (op.lugares || []).forEach(function (lp) {
+        var b = caixa(16, 1.5, 6, matBanco, X(lp[0]), 6, Z(lp[1]));
+        b.rotation.y = Math.atan2(X(lp[0]), Z(lp[1]));
+        var pe = caixa(14, 6, 1, matFerro, X(lp[0]), 3, Z(lp[1])); pe.rotation.y = b.rotation.y;
+      });
+    } else if (cfg.tipo === 'empurra' && modo === 'proprio' && op.plataformas) {
+      // quatro discos sobre o poço, cada um com a sua prensa em cima
+      var PLs = op.plataformas, RP = op.raio;
+      var matTp = mat('MeshLambertMaterial', { map: tex(_chapaAco('#555e69', '#23272d'), 3, 3) });
+      comArte('plataforma', function (img) { matTp.map = tex(img); matTp.needsUpdate = true; });
+      var matLd = mat('MeshLambertMaterial', { map: tex(texPerigo, 30, 1) }), matBs = mat('MeshLambertMaterial', { color: 0x1a1d22 });
+      var discos = PLs.map(function (pc, k) {
+        var d = malha(geo('CylinderGeometry', RP, RP * 0.92, 4, 48), [matLd, matTp, matBs], X(pc[0]), -2, Z(pc[1]));
+        d.receiveShadow = true;
+        malha(geo('CylinderGeometry', 3, 4, 80, 10), matFerro, X(pc[0]), -44, Z(pc[1]));
+        var mAnel = mat('MeshBasicMaterial', { color: 0x4ade80, transparent: true, opacity: 0.8 });
+        var anelD = malha(geo('TorusGeometry', RP - 1, 0.35, 6, 48), mAnel, X(pc[0]), 0.25, Z(pc[1])); anelD.rotation.x = -Math.PI / 2;
+        // prensa: haste + chapa listrada que desce conforme o entulho junta
+        var pr = new T.Group(); pr.position.set(X(pc[0]), 40, Z(pc[1])); cena.add(pr);
+        malha(geo('CylinderGeometry', 2.2, 2.2, 60, 10), matFerro, 0, 32, 0, pr);
+        var chapa = malha(geo('CylinderGeometry', RP - 1.5, RP - 1.5, 3, 32), [matLd, mat('MeshLambertMaterial', { color: 0x3a3f46 }), matLd], 0, 0, 0, pr);
+        chapa.castShadow = true;
+        return { d: d, anel: anelD, m: mAnel, pr: pr, h: 40 };
+      });
+      malha(geo('PlaneGeometry', 400, 400), mat('MeshBasicMaterial', { map: tex(_bolha('#ff5a2a', '#120304')) }), 0, -70, 0).rotation.x = -Math.PI / 2;
+      var brasaD = new T.PointLight(0xff3a20, 1100, 160, 1.1); brasaD.position.set(0, -40, 0); cena.add(brasaD);
+      salaFP(-W / 2 - 30, W / 2 + 30, -H / 2 - 10, H / 2 + 10, 90, null);
+      api.plataforma = function (k, cont, max, viva) {
+        var o = discos[k]; if (!o) return;
+        o.d.visible = o.anel.visible = viva;
+        var alvoH = 40 - Math.min(1, cont / max) * 31;
+        o.h += (alvoH - o.h) * 0.15; o.pr.position.y = viva ? o.h : 3;
+        var perig = cont / max;
+        o.m.color.setRGB(Math.min(1, perig * 2), Math.min(1, 2 - perig * 2) * 0.85, 0.2);
+      };
+      tick = function (t) { brasaD.intensity = 1000 + 160 * Math.sin(t * 3); };
     } else if (cfg.tipo === 'empurra' && modo === 'proprio') {
       var CY = 88, R0 = 38;
       limites = [45 - R0 - 1, 45 + R0 + 1, CY - R0 - 6, CY + R0 + 3, 9, 46];
@@ -456,7 +601,23 @@
         var matCh = matQ('tex3dA', ent === 'tunel' ? 2 : 0, ent === 'tunel' ? resConc : resPiso, 18, 18);
         var chaoF = malha(geo('PlaneGeometry', 420, 420), matCh, 0, -0.35, zMeio);
         chaoF.rotation.x = -Math.PI / 2; chaoF.receiveShadow = true;
-        if (ent === 'tunel') {
+        if (ent === 'tunel' && op.nichos) {
+          // paredes do túnel com os nichos (vãos) onde dá pra se esconder do trem
+          var matT = matQ('tex3dA', 2, resConc, 2, 2);
+          [[12, -1], [78, 1]].forEach(function (lado) {
+            var ys = op.nichos.filter(function (n) { return (n[0] < 45) === (lado[1] < 0); }).map(function (n) { return n[1]; }).sort(function (a, b) { return a - b; });
+            var de = -10;
+            ys.concat([H + 10]).forEach(function (yn) {
+              var ate = yn - 8;
+              if (ate > de) caixa(3, 40, ate - de, matT, X(lado[0]), 20, Z((de + ate) / 2));
+              de = yn + 8;
+            });
+            caixa(4, 40, H + 20, matT, X(lado[1] < 0 ? -2 : 92), 20, 0);     // fundo dos nichos
+            ys.forEach(function (yn) { caixa(10, 2, 16, matT, X(lado[1] < 0 ? 6 : 84), 26, Z(yn)); }); // teto do nicho
+          });
+          var teto = malha(geo('PlaneGeometry', W + 10, H + 20), mat('MeshLambertMaterial', { color: 0x101114 }), 0, 40, 0);
+          teto.rotation.x = Math.PI / 2;
+        } else if (ent === 'tunel') {
           // paredes altas de concreto e cano correndo do lado
           [-1, 1].forEach(function (l) {
             caixa(5, 34, comp + 40, matQ('tex3dA', 2, resConc, 8, 2), l * (W / 2 + 5.5), 17, zMeio);
@@ -469,6 +630,8 @@
           caixa(14, 18, 14, matQ('tex3dA', 1, resAco, 1, 1), X(-20), 9, zFundo + 80);
         }
       }
+      if (fp && !op.corrimao && ent !== 'tunel') salaFP(-W / 2 - 34, W / 2 + 34, zFundo - 6, zFrente + 30, 60);
+      if (fp && op.corrimao) salaFP(-W / 2 - 14, W / 2 + 14, zFundo - 30, zFrente + 20, 130);
       // Escada: corrimão de borracha dos dois lados da rampa e vão escuro embaixo
       if (op.corrimao) {
         var matRb = mat('MeshLambertMaterial', { color: 0x15171b });
@@ -590,16 +753,24 @@
       cena.fog = new T.FogExp2(0x0b0c0f, 0.3 / Math.max(60, D));
     }
 
+    // Câmera em primeira pessoa: ponto do jogo (x, y), altura h, yaw (0 =
+    // olhando pra y menor, positivo vira pra direita) e pitch (pra cima).
+    api.olho = function (x, y, h, yaw, pitch) {
+      P3(x, y, h, olhoPos);
+      var cp = Math.cos(pitch || 0);
+      olhoDir.set(Math.sin(yaw) * cp, Math.sin(pitch || 0), -Math.cos(yaw) * cp);
+    };
     api.tamanho = function (w, h, dpr, leve) {
       Wpx = w; Hpx = h;
       sol.castShadow = !leve && !palcoM;
       renderer.setPixelRatio(Math.min(dpr, leve ? 0.85 : 1.35));
       renderer.setSize(w, h, false);
       cam.aspect = w / h; cam.updateProjectionMatrix();
-      enquadrar();
+      if (fp) cena.fog = new T.FogExp2(0x0b0c0f, op.nevoa || 0.006);
+      else enquadrar();
     };
     api.inicio = function () {
-      corujas.zera(); sombras.zera(); aneis.zera(); moedas.zera();
+      corujas.zera(); sombras.zera(); aneis.zera(); moedas.zera(); props.zera(); entulhos.zera();
       piscinasJogo.forEach(function (p) { p.zera(); });
     };
     api.render = function (t, tx, ty) {
@@ -607,10 +778,13 @@
         var img = cfg.arte(artesPend[i][0]);
         if (img) { artesPend[i][1](img); artesPend.splice(i, 1); }
       }
-      corujas.sobra(); sombras.sobra(); aneis.sobra(); moedas.sobra();
+      corujas.sobra(); sombras.sobra(); aneis.sobra(); moedas.sobra(); props.sobra(); entulhos.sobra();
       piscinasJogo.forEach(function (p) { p.sobra(); });
       tick(t);
-      cam.position.set(camBase.x + (tx || 0), camBase.y + (ty || 0), camBase.z);
+      if (fp) {
+        cam.position.copy(olhoPos); cam.position.x += (tx || 0) * 0.3; cam.position.y += (ty || 0) * 0.3;
+        vTmp2.copy(cam.position).add(olhoDir); cam.lookAt(vTmp2);
+      } else cam.position.set(camBase.x + (tx || 0), camBase.y + (ty || 0), camBase.z);
       renderer.render(cena, cam);
     };
     // Ponto do jogo (x, y, altura) → unidades do canvas 2D (com s, ox, oy do motor).
@@ -618,10 +792,11 @@
       P3(x, y, h);
       var d = vTmp.distanceTo(cam.position);
       vTmp.project(cam);
+      if (vTmp.z > 1) return { x: -9999, y: -9999, k: 0 };   // atrás da câmera
       return {
         x: ((vTmp.x + 1) / 2 * Wpx - ox) / s,
         y: ((1 - vTmp.y) / 2 * Hpx - oy) / s,
-        k: Hpx / 2 / Math.tan(FOV * Math.PI / 360) / d / s
+        k: Hpx / 2 / Math.tan(cam.fov * Math.PI / 360) / d / s
       };
     };
     // Toque na tela (px do palco) → ponto do mundo do jogo no plano deitado.

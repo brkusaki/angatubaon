@@ -764,7 +764,7 @@ index 0f34d11..7b260cb 100755
        command.desiredFunctionType = e_FunctionType_Shot;
        command.useDesiredMovement = false;
 diff --git a/src/onthepitch/player/controller/humancontroller.cpp b/src/onthepitch/player/controller/humancontroller.cpp
-index 15207f9..51066c0 100755
+index 15207f9..74936df 100755
 --- a/src/onthepitch/player/controller/humancontroller.cpp
 +++ b/src/onthepitch/player/controller/humancontroller.cpp
 @@ -7,6 +7,13 @@
@@ -844,24 +844,77 @@ index 15207f9..51066c0 100755
        if (actionButton == e_ButtonFunction_KeeperRush) {
  
          team->GetController()->ApplyKeeperRush();
-@@ -286,7 +292,7 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+@@ -286,14 +292,14 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
  
      // interfere?
      bool byAnyMeans = false;
 -    if (hid->GetButton(e_ButtonFunction_Pressure)) byAnyMeans = true;
-+    if (hid->GetButton(e_ButtonFunction_Pressure) || (actionButton == e_ButtonFunction_Sliding && hid->GetButton(actionButton))) byAnyMeans = true; // bola: desarme em pe
++    if ((hid->GetButton(e_ButtonFunction_Pressure) && !_Conter()) || (actionButton == e_ButtonFunction_Sliding && hid->GetButton(actionButton))) byAnyMeans = true; // bola: desarme em pe
      _InterfereCommand(commandQueue, byAnyMeans);
    }
  
-@@ -460,6 +466,7 @@ void HumanController::Process() {
+   // movement
+   bool forceMagnet = false;
+   bool extraHaste = false;
+-  if (actionMode != 2 && hid->GetButton(e_ButtonFunction_Pressure)) {
++  if (actionMode != 2 && hid->GetButton(e_ButtonFunction_Pressure) && !_Conter()) {
+     forceMagnet = true;
+     extraHaste = true;
+   }
+@@ -316,6 +322,34 @@ void HumanController::RequestCommand(PlayerCommandQueue &commandQueue) {
+     command.desiredLookAt = _mentalImage->GetBallPrediction(500).Get2D();
+ */
+ 
++    // CONTER (FIFA 15): defendendo, ✕ segurado = fica entre o atacante e o gol, de frente pra bola, sem dar o bote;
++    // LT segurado = jockey manual (anda devagar para onde o direcional manda, sempre de frente pra bola)
++    if (_Conter() || _Jockey()) {
++      Player *atacante = match->GetDesignatedPossessionPlayer();
++      Vector3 pos = player->GetPosition();
++      Vector3 bola = match->GetBall()->Predict(0).Get2D();
++      if (_Conter()) {
++        Vector3 gol(team->GetSide() * pitchHalfW, 0, 0);
++        Vector3 atac = atacante->GetPosition() + atacante->GetMovement() * 0.3f;
++        Vector3 alvo = atac + (gol - atac).GetNormalized(Vector3(team->GetSide(), 0, 0)) * 1.7f;
++        Vector3 para = alvo - pos;
++        float d = para.GetLength();
++        // o direcional ainda puxa um pouco (fechar o lado do pé bom, por exemplo)
++        Vector3 dir = para.GetNormalized(player->GetDirectionVec());
++        if (inputVelocityFloat > idleVelocity) dir = (dir * 0.75f + inputDirection * 0.25f).GetNormalized(dir);
++        command.desiredDirection = dir;
++        if (d > 5.0f && hid->GetButton(e_ButtonFunction_Sprint)) command.desiredVelocityFloat = sprintVelocity;
++        else if (d > 2.5f) command.desiredVelocityFloat = walkVelocity;
++        else if (d > 0.4f) command.desiredVelocityFloat = dribbleVelocity;
++        else command.desiredVelocityFloat = idleVelocity;
++      } else {
++        command.desiredDirection = inputDirection;
++        command.desiredVelocityFloat = std::min(inputVelocityFloat, hid->GetButton(e_ButtonFunction_Sprint) ? walkVelocity : dribbleVelocity);
++      }
++      command.useDesiredLookAt = true;
++      command.desiredLookAt = bola;
++    }
++
+     // super cancel
+     if (hid->GetButton(e_ButtonFunction_Dribble) && hid->GetButton(e_ButtonFunction_Sprint)) {
+       if (!hasBestPossession) {
+@@ -460,8 +494,17 @@ void HumanController::Process() {
    }
  
    if (hid->GetButton(e_ButtonFunction_Switch) && hasPossession) team->GetController()->ApplyAttackingRun();
 +  if (hid->GetButton(e_ButtonFunction_Special) && !hasPossession && !match->IsInSetPiece()) team->GetController()->ApplyTeamPressure(); // 2o homem
++
++}
  
++// defendendo: o adversário está com a bola e não é a gente que está mais perto de dominá-la
++bool HumanController::_Defendendo() {
++  Player *atacante = match->GetDesignatedPossessionPlayer();
++  return match->IsInPlay() && !match->IsInSetPiece() && atacante && atacante != player && atacante->GetTeam() != team && !hasBestPossession;
  }
++bool HumanController::_Conter() { return _Defendendo() && hid->GetButton(e_ButtonFunction_Pressure); }
++bool HumanController::_Jockey() { return _Defendendo() && hid->GetButton(e_ButtonFunction_Dribble) && !hid->GetButton(e_ButtonFunction_Pressure); }
  
-@@ -504,8 +511,10 @@ void HumanController::_GetHidInput(Vector3 &rawInputDirection, float &rawInputVe
+ Vector3 HumanController::GetDirection() {
+   Vector3 direction = CastPlayer()->GetDirectionVec();
+@@ -504,8 +547,10 @@ void HumanController::_GetHidInput(Vector3 &rawInputDirection, float &rawInputVe
    } else {
      if (hid->GetButton(e_ButtonFunction_Sprint)) rawInputVelocityFloat = sprintVelocity;
      else if (hid->GetButton(e_ButtonFunction_Dribble)) rawInputVelocityFloat = dribbleVelocity;
@@ -873,6 +926,20 @@ index 15207f9..51066c0 100755
      assert(rawInputDirection.GetLength() > 0.001f);
      rawInputDirection.Normalize(); // hid should do this, but still
    }
+diff --git a/src/onthepitch/player/controller/humancontroller.hpp b/src/onthepitch/player/controller/humancontroller.hpp
+index 1b4a9ff..a26e1b3 100755
+--- a/src/onthepitch/player/controller/humancontroller.hpp
++++ b/src/onthepitch/player/controller/humancontroller.hpp
+@@ -34,6 +34,9 @@ class HumanController : public PlayerController {
+ 
+   protected:
+ 
++    bool _Defendendo();
++    bool _Conter();
++    bool _Jockey();
+     void _GetHidInput(Vector3 &rawInputDirection, float &rawInputVelocityFloat);
+ 
+     IHIDevice *hid;
 diff --git a/src/onthepitch/player/controller/playercontroller.cpp b/src/onthepitch/player/controller/playercontroller.cpp
 index 55d8719..f32c99f 100755
 --- a/src/onthepitch/player/controller/playercontroller.cpp
@@ -897,8 +964,21 @@ index 55d8719..f32c99f 100755
  
        // no opp in the way?
        PlayerCommand command;
+diff --git a/src/onthepitch/player/controller/strategies/offtheball/default_off.cpp b/src/onthepitch/player/controller/strategies/offtheball/default_off.cpp
+index a606d9e..306faf7 100755
+--- a/src/onthepitch/player/controller/strategies/offtheball/default_off.cpp
++++ b/src/onthepitch/player/controller/strategies/offtheball/default_off.cpp
+@@ -37,7 +37,7 @@ void DefaultOffenseStrategy::RequestInput(const MentalImage *mentalImage, Vector
+     // support position
+     float attackBias = NormalizedClamp((controller->GetFadingTeamPossessionAmount() - 0.5f) * 1.0f, 0.1f, 0.6f);
+     bool makeRun = false;
+-    if (attackBias > 0.7f) {
++    if (attackBias > 0.5f) { // era 0,7: a corrida pedida era ignorada em boa parte das posses
+       if (team->GetController()->GetEndApplyAttackingRun_ms() > match->GetActualTime_ms() && team->GetController()->GetAttackingRunPlayer() == player) {
+         makeRun = true;
+       }
 diff --git a/src/onthepitch/player/humanoid/humanoid.cpp b/src/onthepitch/player/humanoid/humanoid.cpp
-index 3849682..cc24810 100755
+index 3849682..440043d 100755
 --- a/src/onthepitch/player/humanoid/humanoid.cpp
 +++ b/src/onthepitch/player/humanoid/humanoid.cpp
 @@ -478,7 +478,8 @@ void Humanoid::Process() {
@@ -924,6 +1004,26 @@ index 3849682..cc24810 100755
  
          if (_PassFiddlingEnabled()) {
            //SetGreenDebugPilon(match->GetBall()->Predict(0).Get2D() + touchVec.Get2D() * 0.4f);
+@@ -617,8 +624,17 @@ void Humanoid::Process() {
+         } else {
+           Vector3 currentBallMovement = match->GetBall()->GetMovement().Get2D();
+           Vector3 playerMovement = spatialState.movement;
+-          Vector3 touchVec = (-currentBallMovement * 0.1f + playerMovement * 2.0f + Vector3(-team->GetSide(), 0, 0) * 4.0f + Vector3(0, random(-1, 1), 0)).GetNormalized(0) * (currentBallMovement.GetLength() * 0.3f + playerMovement.GetLength() * 2.5f);
+-          touchVec.coords[2] += 1.2f;
++          // espalmada no estilo FIFA 15: a defesa boa joga a bola para o lado (fora da área/escanteio);
++          // chute forte ou difícil pode sobrar na frente do gol (rebote)
++          float dificil = 1.0f - (1.0f - veloDifficulty) * (1.0f - reactionDifficulty);
++          float lado = (match->GetBall()->Predict(0).coords[1] - player->GetPosition().coords[1]) >= 0.0f ? 1.0f : -1.0f;
++          Vector3 frente(-team->GetSide(), 0, 0);
++          bool rebote = random(0.0f, 1.0f) < 0.2f + dificil * 0.45f;
++          Vector3 dirEspalma = rebote ? frente + Vector3(0, lado * random(0.0f, 0.7f), 0)
++                                      : frente * random(0.15f, 0.6f) + Vector3(0, lado, 0);
++          float forcaEspalma = currentBallMovement.GetLength() * (rebote ? random(0.18f, 0.32f) : random(0.3f, 0.48f));
++          Vector3 touchVec = (dirEspalma.GetNormalized(frente) * forcaEspalma + playerMovement * 1.5f);
++          touchVec.coords[2] += rebote ? random(0.3f, 1.6f) : random(1.5f, 4.0f);
+ 
+           touchVec = touchVec * (1.0f - bumpyRideBias) + currentBallVec * bumpyRideBias;
+           if (Verbose() && bumpyRideBias > 0.01f) printf("bumpyridebias (deflect): %f\n", bumpyRideBias);
 diff --git a/src/onthepitch/player/humanoid/humanoid_utils.cpp b/src/onthepitch/player/humanoid/humanoid_utils.cpp
 index 3598791..cf9bd24 100755
 --- a/src/onthepitch/player/humanoid/humanoid_utils.cpp
@@ -1102,6 +1202,19 @@ index b5921a9..f1752fa 100755
              foul.advantage = false;
            }
          }
+diff --git a/src/onthepitch/teamAIcontroller.cpp b/src/onthepitch/teamAIcontroller.cpp
+index 921fb95..3591c2e 100755
+--- a/src/onthepitch/teamAIcontroller.cpp
++++ b/src/onthepitch/teamAIcontroller.cpp
+@@ -204,7 +204,7 @@ void TeamAIController::Process() {
+     if (team->GetHumanGamerCount() < 2) { // with >= 2 human players, one can do the running manually
+       if (match->GetBestPossessionTeamID() == team->GetID()) {
+ 
+-        float neededRating = 0.5f;
++        float neededRating = 0.32f; // FIFA 15: atacantes atacam o espaço sozinhos com mais frequência (era 0,5, quase nunca corria)
+ 
+         // from a certain distance, running is not very useful (can't pass that far)
+         Player *runner = SelectAttackingRunPlayer(team);
 diff --git a/src/systems/graphics/graphics_system.cpp b/src/systems/graphics/graphics_system.cpp
 index 83053bb..f9259de 100644
 --- a/src/systems/graphics/graphics_system.cpp

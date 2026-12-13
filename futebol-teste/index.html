@@ -206,7 +206,7 @@ body.hud.toque button.jogo:not([data-k="Escape"]),body.hud #stick{transform:tran
 </div>
 <div class="t" id="zona"></div>
 <div class="t" id="stick"><div id="bola"></div></div>
-<button class="jogo" style="right:calc(2vmin + 14vmin);bottom:3vmin" data-def="MARCAR" data-k="s Enter"><b style="color:#8fb4ff">✕</b><i>PASSE</i></button>
+<button class="jogo" style="right:calc(2vmin + 14vmin);bottom:3vmin" data-def="CONTER" data-k="s Enter"><b style="color:#8fb4ff">✕</b><i>PASSE</i></button>
 <button class="jogo" style="right:2vmin;bottom:17vmin" data-def="DESARME" data-k="a"><b style="color:#ff7b7b">○</b><i>CRUZA</i></button>
 <button class="jogo" style="right:calc(2vmin + 28vmin);bottom:17vmin" data-def="CARRINHO" data-k="d"><b style="color:#f49ac1">□</b><i>CHUTE</i></button>
 <button class="jogo" style="right:calc(2vmin + 14vmin);bottom:31vmin" data-def="GOLEIRO" data-k="w"><b style="color:#7fe0b0">△</b><i>ENFIADA</i></button>
@@ -223,7 +223,7 @@ const ANDROID=!!window.Ponte;
 // ===== Tela de carregamento (arte da coruja goleira + dicas) =====
 const DICAS=['<b>Passe:</b> ✕ ou S. Segure para um passe mais forte.','<b>Chute:</b> □ ou D. A barra de força mostra a potência.',
   '<b>Enfiada:</b> △ ou W coloca a bola nas costas da zaga.','<b>Cruzamento:</b> ○ ou A.','<b>Passe forte:</b> segure COLOCADO (RB) e passe.','<b>Chute colocado:</b> segure COLOCADO (RB) e chute. <b>Cavadinha:</b> segure TROCAR (LB) e chute.','<b>Enfiada por cima:</b> segure TROCAR (LB) e aperte △.','<b>Condução curta:</b> empurre o direcional só um pouco.',
-  '<b>Sem a bola:</b> ✕ marca, ○ desarma em pé, □ dá o carrinho, △ chama o goleiro.','<b>Correr:</b> segure CORRER (RT), mas o jogador cansa.','<b>Trocar:</b> TROCAR passa o controle para quem está mais perto da bola.',
+  '<b>Sem a bola:</b> segure ✕ para conter (fica entre o atacante e o gol), ○ desarma em pé, □ dá o carrinho, △ chama o goleiro.','<b>Jockey:</b> no controle, segure LT na defesa para andar de lado, de frente para o atacante.','<b>Correr:</b> segure CORRER (RT), mas o jogador cansa.','<b>Trocar:</b> TROCAR passa o controle para quem está mais perto da bola.',
   'Dá para jogar com <b>controle Bluetooth</b>: Start pausa o jogo.','No celular, o modo <b>leve</b> deixa a partida mais lisa.',
   'Times da <b>Liga Brasileira</b>: nomes parecidos, escudos da casa.','A narração e as músicas do <b>Ritmo da Coruja</b> podem ser desligadas em Opções.'];
 const cargaEl=document.getElementById('carga');let dicaN=Math.floor(Math.random()*DICAS.length),dicaT=0;
@@ -250,7 +250,7 @@ const MUSICAS=ANDROID?'musicas/':'../musicas/'; // no app as faixas vão dentro 
 // Gráficos: no celular começa no "leve" (3D na resolução de PS2 e menos efeitos).
 // Tocar no contador de fps troca e recarrega. O ?v= evita misturar arquivos
 // de publicações diferentes que ficaram no cache do navegador.
-const VERSAO='?v=18';
+const VERSAO='?v=19';
 const leve=(localStorage.getItem('futebol-graficos')||(matchMedia('(pointer:coarse)').matches?'leve':'normal'))==='leve';
 Module.locateFile=f=>f+VERSAO;
 Module.onRuntimeInitialized=()=>{
@@ -337,7 +337,7 @@ addEventListener('touchend',()=>{const d=document.documentElement;
   if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})});
 
 // Controle Bluetooth (layout padrão): A passe/OK, B cruza, X chute, Y enfiada,
-// LB troca (com a bola: tabela/cavadinha), RB chute colocado/2º homem, LT protege, RT corre, Start/Select pausa.
+// LB troca (com a bola: tabela/cavadinha), RB chute colocado/2º homem, LT protege (na defesa: jockey), RT corre, Start/Select pausa.
 const MAPA={0:['s','Enter'],1:['a'],2:['d'],3:['w'],4:['q'],5:['z'],6:['c'],7:['e'],8:['Escape'],9:['Escape'],12:['ArrowUp'],13:['ArrowDown'],14:['ArrowLeft'],15:['ArrowRight']};
 let antes=new Set();const repete={};
 // No Android o app le o controle e entrega aqui no mesmo formato do Gamepad API.

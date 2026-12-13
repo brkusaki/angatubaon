@@ -86,7 +86,12 @@
     // 2 espetando · 3 garfo com ervilhas · 4 comendo · 5 mastigando ·
     // 6 flagrada · 7 tonta · 8 comemorando.
     mesaCoruja: 'coruja-mesa-sheet.webp',
-    maquina: 'maquina-hero.webp'    // a Máquina assistindo (Empurra-Empurra 3D)
+    maquina: 'maquina-hero.webp',   // a Máquina assistindo (Empurra-Empurra 3D)
+    // 3D (maquina3d.js), grades 2×2 do Gemini no estilo Machine Party:
+    // A: piso de aço · parede verde · concreto · borracha da esteira
+    // B: grade · degrau da escada rolante · tábuas · papel de parede vinho
+    // P: fornalha · armários · máquina de lanche · painel do olho da Máquina
+    tex3dA: '3d-tex-a.webp', tex3dB: '3d-tex-b.webp', tex3dP: '3d-paineis.webp'
   };
   // Sons gravados (ElevenLabs): nome -> quantas versões (nome-1.mp3 ...).
   var SFX_ARQ = {
@@ -698,7 +703,7 @@
         .sort(function (a, b) { return a.i - b.i; });
     };
     M.rotulo = function (c, x, y, txt, cor) {
-      if (M.tres) { var q = M.ponto(x, y + 8.6); x = q.x; y = q.y - 17.5 * q.k; }
+      if (M.mundo3d) { var q = M.ponto(x, y + 8.6); x = q.x; y = q.y - 17.5 * q.k; c = ctx; }
       c.font = '800 3px ' + fonte; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.lineWidth = 0.9; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(txt, x, y);
       c.fillStyle = cor; c.fillText(txt, x, y);
@@ -805,22 +810,47 @@
     M.coruja = function (c, x, y, r, o) {
       o = o || {};
       if (!o.cor && !o.vis) o.vis = M.visEu;
-      if (!M.tres) { _coruja(c, x, y, r, o); return; }
+      if (!M.mundo3d) { _coruja(c, x, y, r, o); return; }
       // 3D: o mesmo quadro (com cor e skin) vira um sprite em pé no cenário
       var visO = o.vis ? _visParse(o.vis) : null, chaveF = visO ? _folhaDaSkin('coruja', visO) : 'coruja';
       var sheet = _arte(chaveF);
       if (sheet) M.tres.coruja(_recorte(chaveF, sheet, _qCoruja(o), 3, r * 3.1 * dpr * M.s * 1.7, visO || o.cor), x, y, r, o);
+      else if (M.tres.chao) _coruja(c, x, y, r, o);
       else { var q = M.ponto(x, y, r); _coruja(c, q.x, q.y, r * q.k, o); }
     };
     // Onde um ponto do chão (com altura h) cai no canvas 2D (igual no 2D).
-    M.ponto = function (x, y, h) { return M.tres ? M.tres.ponto(x, y, h, M.s, M.ox, M.oy) : { x: x, y: y, k: 1 }; };
+    M.ponto = function (x, y, h) { return M.mundo3d ? M.tres.ponto(x, y, h, M.s, M.ox, M.oy) : { x: x, y: y, k: 1 }; };
+    /* 3D (teste). jogo.tres: true = cenário próprio no maquina3d.js;
+       { modo: 'chao', ... } = este desenho 2D vira o chão de uma sala 3D;
+       { modo: 'palco', ... } = sala 3D atrás e o minigame em 2D por cima.
+       M.mundo3d: as corujas viram sprites e os textos acompanham a câmera. */
+    var cvChao = null, ctxChao = null, fundoChao = null, K_CHAO = 4;
     function _ligar3d() {
       if (M.tres || !jogo.tres || tres3dFalhou || !window.NPTHREE || !window.Maquina3D) return;
+      var modo3 = jogo.tres === true ? 'proprio' : jogo.tres.modo;
+      if (modo3 === 'chao') {
+        K_CHAO = M.leve ? 3 : 4;
+        cvChao = document.createElement('canvas');
+        cvChao.width = M.W * K_CHAO; cvChao.height = M.H * K_CHAO;
+        ctxChao = cvChao.getContext('2d');
+      }
       try {
-        M.tres = window.Maquina3D.criar({ tipo: jogo.chave, palco: palco, arte: _arte });
+        M.tres = window.Maquina3D.criar({ tipo: jogo.chave, modo: modo3, op: jogo.tres, palco: palco, arte: _arte, chao: cvChao,
+          paraTela: function (y) { return M.oy + y * M.s; } });
         if (M.tres) M.tres.tamanho(Wpx, Hpx, dpr, M.leve);
       } catch (e) { M.tres = null; }
-      if (!M.tres) tres3dFalhou = true;
+      if (!M.tres) { tres3dFalhou = true; cvChao = ctxChao = null; return; }
+      M.mundo3d = !M.tres.palco;
+      fundo = null;   // o palco redesenha o fundo sem a sala 2D
+    }
+    function _chaoFundo() {
+      if (fundoChao || typeof jogo.fundo !== 'function') return fundoChao;
+      fundoChao = document.createElement('canvas');
+      fundoChao.width = cvChao.width; fundoChao.height = cvChao.height;
+      var fc = fundoChao.getContext('2d');
+      fc.setTransform(K_CHAO, 0, 0, K_CHAO, 0, 0);
+      jogo.fundo(fc);
+      return fundoChao;
     }
     M.listras = _listras; M.chapa = _chapa; M.rebites = _rebites; M.engrenagem = _engrenagem;
     M.arte = _arte; M.desenharMoeda = _moedaDesenhar;
@@ -898,6 +928,10 @@
     /* — entrada (toque/mouse) em unidades do mundo — */
     function _pt(e) {
       var r = cv.getBoundingClientRect();
+      if (M.tres && M.tres.chao) {   // 3D: o dedo aponta pro chão inclinado
+        var q = M.tres.toque(e.clientX - r.left, e.clientY - r.top);
+        if (q) return { x: q.x, y: q.y, id: e.pointerId };
+      }
       return { x: (e.clientX - r.left - M.ox) / M.s, y: (e.clientY - r.top - M.oy) / M.s, id: e.pointerId };
     }
     var _onDown = function (e) {
@@ -921,10 +955,38 @@
     window.addEventListener('keyup', _onKey);
     root.addEventListener('pointerdown', _audioDestravar);
 
+    /* — CONTROLE (Gamepad API, layout standard) —
+       Analógico e direcional viram as setas; A = espaço (ou ESPETAR nas
+       Ervilhas), B = COMER. Cada minigame já entende essas teclas
+       (jogo.tecla). Usou o controle, os botões de toque somem. */
+    var padAnt = {};
+    var PAD_TECLAS = { esq: ['ArrowLeft'], dir: ['ArrowRight'], cima: ['ArrowUp'], baixo: ['ArrowDown'], a: [' ', 'e'], b: ['c'] };
+    function _padLer() {
+      var lista = navigator.getGamepads ? navigator.getGamepads() : null, gp = null;
+      if (lista) for (var i = 0; i < lista.length; i++) if (lista[i] && lista[i].connected) { gp = lista[i]; break; }
+      if (!gp) return;
+      var b = function (n) { return !!(gp.buttons[n] && gp.buttons[n].pressed); }, ax = gp.axes || [];
+      var est = {
+        esq: b(14) || ax[0] < -0.5, dir: b(15) || ax[0] > 0.5,
+        cima: b(12) || ax[1] < -0.5, baixo: b(13) || ax[1] > 0.5,
+        a: b(0), b: b(1)
+      };
+      Object.keys(est).forEach(function (k) {
+        if (!!est[k] === !!padAnt[k]) return;
+        padAnt[k] = est[k];
+        if (est[k]) { root.classList.add('mq-pad'); _audioDestravar(); }
+        if (M.estado !== 'jogando' || !jogo.tecla) return;
+        var ks = PAD_TECLAS[k];
+        for (var j = 0; j < ks.length; j++) if (jogo.tecla(ks[j], !!est[k])) break;
+      });
+    }
+    root.addEventListener('pointerdown', function () { root.classList.remove('mq-pad'); });
+
     /* — laço — */
     function _quadro(ts) {
       if (!vivo) return;
       raf = requestAnimationFrame(_quadro);
+      _padLer();
       var dt = ultimo ? (ts - ultimo) / 1000 : 0.016;
       ultimo = ts;
       // Gráficos leves automáticos: média < ~40 fps nos primeiros ~2,5 s.
@@ -936,7 +998,7 @@
         }
       }
       dt = Math.min(0.05, dt);
-      if (!artesOk && artesJogo.every(function (k) { return _arte(k); })) { artesOk = true; fundo = null; }
+      if (!artesOk && artesJogo.every(function (k) { return _arte(k); })) { artesOk = true; fundo = null; fundoChao = null; }
       _redeReceber(dt);
       var andou = false;
       if (M.estado === 'jogando') {
@@ -988,18 +1050,31 @@
       ctx.setTransform(dpr * M.s, 0, 0, dpr * M.s, dpr * (M.ox + tx * M.s), dpr * (M.oy + ty * M.s));
       _pxPorUnidade = dpr * M.s;
       _ligar3d();
-      if (M.tres) {
+      if (M.tres && M.tres.chao) {
+        // o desenho 2D inteiro vai pro canvas do chão (sem as corujas, que
+        // viram sprites); nomes e textos continuam no canvas da tela
+        M.tres.inicio();
+        ctxChao.setTransform(1, 0, 0, 1, 0, 0);
+        var fc = _chaoFundo();
+        if (fc) ctxChao.drawImage(fc, 0, 0); else ctxChao.clearRect(0, 0, cvChao.width, cvChao.height);
+        ctxChao.setTransform(K_CHAO, 0, 0, K_CHAO, 0, 0);
+        _pxPorUnidade = K_CHAO;
+        jogo.desenhar(ctxChao);
+        _pxPorUnidade = dpr * M.s;
+        M.tres.render(M.t, tx * 0.7, ty * 0.7);
+      } else if (M.tres && !M.tres.palco) {
         M.tres.inicio();
         jogo.desenhar(ctx);
         M.tres.render(M.t, tx * 0.7, ty * 0.7);
       } else {
+        if (M.tres) M.tres.render(M.t, tx * 0.7, ty * 0.7);
         var f = _fundoCache();
         if (f) ctx.drawImage(f, 0, 0, M.W, M.H);
         jogo.desenhar(ctx);
       }
       for (var i = 0; i < parts.length; i++) {
         var p = parts[i], a = 1 - p.v / p.vida;
-        var pp = M.tres ? M.ponto(p.x, p.y, 4) : p;
+        var pp = M.mundo3d ? M.ponto(p.x, p.y, 4) : p;
         ctx.globalAlpha = a; ctx.fillStyle = p.cor;
         if (p.tipo === 'pena') {
           ctx.save(); ctx.translate(pp.x, pp.y); ctx.rotate(p.rot);
@@ -1011,7 +1086,7 @@
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         for (var j = 0; j < textos.length; j++) {
           var tt = textos[j], tp = tt;
-          if (M.tres) { var tq = M.ponto(tt.x, tt.y + 7); tp = { x: tq.x, y: tq.y - 15 * tq.k }; }
+          if (M.mundo3d) { var tq = M.ponto(tt.x, tt.y + 7); tp = { x: tq.x, y: tq.y - 15 * tq.k }; }
           ctx.globalAlpha = Math.min(1, 1.6 - tt.v * 1.6);
           ctx.font = '800 ' + tt.tam + 'px ' + fonte;
           ctx.lineWidth = 1.1; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(tt.str, tp.x, tp.y);
@@ -1409,6 +1484,7 @@
 
     return {
       chave: 'escada', titulo: 'Escada Errada', mundo: [W, H], modo: 'sobrevivencia', alinharBaixo: true, artes: ['prensa'],
+      tres: { modo: 'chao', incl: 30, elev: 24, corte: 9, corrimao: true, hMax: 8 },
       iniciar: function () {
         var html = '';
         ['esq', 'baixo', 'cima', 'dir'].forEach(function (s) {
@@ -1694,6 +1770,7 @@
 
     return {
       chave: 'piso', titulo: 'Piso Falso', mundo: [W, H], modo: 'sobrevivencia', artes: ['piso'],
+      tres: { modo: 'chao', elev: 56, corte: 34, entorno: 'poco' },
       iniciar: function () { _novaRodada(); M.dica('Toque num piso com o símbolo do painel', 2800); },
       fundo: function (c) {
         // parede com painel
@@ -1948,6 +2025,7 @@
 
     return {
       chave: 'esteira', titulo: 'A Esteira', mundo: [W, H], modo: 'sobrevivencia', artes: ['itens'],
+      tres: { modo: 'chao', elev: 52, corte: 62, fornalha: true },
       iniciar: function () { M.dica('Quadro pro fogo (toque) · peça deixa passar', 3000); },
       fundo: function (c) {
         c.fillStyle = '#16181c'; c.fillRect(0, 0, W, H);
@@ -2029,6 +2107,7 @@
       rivalCaiu: function (g) { M.texto(14 + g.i * 26, 63, g.nome + ' travou!', g.cor, 3.2); },
       assistir: function (dt) { rolo = (rolo + _vel() * dt) % 6; },
       desenhar: function (c) {
+        if (M.tres && M.tres.fogo) M.tres.fogo(fogo);
         // fogo da fornalha
         var chama = 0.6 + 0.4 * Math.sin(M.t * 13) * Math.sin(M.t * 7.3) + fogo * 0.8;
         var g = c.createRadialGradient(45, 56, 1, 45, 52, 26 + fogo * 8);
@@ -2091,6 +2170,16 @@
         if (melhor.t === 'moeda') { M.moeda(melhor.x, melhor.y); M.pontos(150); return; }
         voando.push({ it: melhor, x0: melhor.x, y0: melhor.y, x: melhor.x, y: melhor.y, k: 0, rot: 0 });
         M.som('acerto', 0.5);
+      },
+      // teclado/controle: espaço (A) joga na fornalha o item da frente
+      tecla: function (k, desce) {
+        if (k !== ' ') return false;
+        if (desce && M.estado === 'jogando') {
+          var frente = null;
+          itens.forEach(function (it) { if (it.x > -4 && (!frente || it.x > frente.x)) frente = it; });
+          if (frente) this.toqueInicio({ x: frente.x, y: frente.y });
+        }
+        return true;
       }
     };
   }
@@ -2508,6 +2597,7 @@
 
     return {
       chave: 'minado', titulo: 'Campo Minado', mundo: [W, H], artes: ['pisoMina', 'mina'],
+      tres: { modo: 'chao', elev: 60, entorno: 'poco' },
       iniciar: function () { M.dica('Chegue na saída antes da colheitadeira · número = minas em volta', 3400); },
       tituloFim: 'ESCAPOU!',
       fundo: function (c) {
@@ -2733,6 +2823,7 @@
 
     return {
       chave: 'tunel', titulo: 'O Túnel', mundo: [W, H], modo: 'sobrevivencia', artes: ['pistao'],
+      tres: { modo: 'chao', elev: 40, entorno: 'tunel' },
       iniciar: function () { M.dica('Toque à esquerda ou à direita pra trocar de faixa', 3000); },
       fundo: function (c) {
         c.fillStyle = '#0b0c0f'; c.fillRect(0, 0, W, H);
@@ -2955,6 +3046,7 @@
 
     return {
       chave: 'puff', titulo: 'Puff da Coruja', mundo: [W, H], artes: ['puff'], modo: 'sobrevivencia',
+      tres: { modo: 'palco', sala: 'puff', horizonte: 72, juncao: 96 },
       iniciar: function () {
         M.dica('Solte acima da marca antes da sirene · passou do limite, tosse', 3400);
         julgarEu = function () {
@@ -2964,12 +3056,14 @@
         };
       },
       fundo: function (c) {
-        M.chapa(c, 0, 0, W, 96, '#2b3038', '#1d2127');
-        M.rebites(c, 0, 0, W, 96, 7);
-        c.fillStyle = '#0b1622'; c.fillRect(8, 14, 32, 22); c.fillRect(50, 14, 32, 22);
-        c.fillStyle = 'rgba(120,170,255,.12)'; c.fillRect(9, 15, 30, 20); c.fillRect(51, 15, 30, 20);
-        c.strokeStyle = '#4b525c'; c.lineWidth = 0.8; c.strokeRect(8, 14, 32, 22); c.strokeRect(50, 14, 32, 22);
-        M.chapa(c, 0, 96, W, H - 96, '#22262c', '#15181c');
+        if (!M.tres) {
+          M.chapa(c, 0, 0, W, 96, '#2b3038', '#1d2127');
+          M.rebites(c, 0, 0, W, 96, 7);
+          c.fillStyle = '#0b1622'; c.fillRect(8, 14, 32, 22); c.fillRect(50, 14, 32, 22);
+          c.fillStyle = 'rgba(120,170,255,.12)'; c.fillRect(9, 15, 30, 20); c.fillRect(51, 15, 30, 20);
+          c.strokeStyle = '#4b525c'; c.lineWidth = 0.8; c.strokeRect(8, 14, 32, 22); c.strokeRect(50, 14, 32, 22);
+          M.chapa(c, 0, 96, W, H - 96, '#22262c', '#15181c');
+        }
         M.listras(c, 0, 96, W, 2.4, 2);
         c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(4, BANCO_Y + 1, W - 8, 4);
         M.chapa(c, 4, BANCO_Y - 2, W - 8, 4, '#7a4d12', '#5b3a0e');
@@ -3196,6 +3290,7 @@
 
     return {
       chave: 'mesa', titulo: 'Ervilhas', mundo: [W, H],
+      tres: { modo: 'palco', sala: 'mesa', horizonte: 50, juncao: 58 },
       fimNoPrimeiro: function () { return 'A CHEFE RECOLHEU! 🍽️'; }, artes: ['mesaCoruja', 'chefe', 'sala', 'prato', 'ervilha', 'mesaChefe', 'mesaLonga'], tituloFim: 'TEMPO! 🍽️',
       iniciar: function () {
         M.controles.innerHTML = '<div class="mq-acoes mq-acoes-2">' +
@@ -3210,9 +3305,10 @@
       },
       fundo: function (c) {
         var sala = _arte('sala');
-        if (sala) c.drawImage(sala, 150, 80, 900, 560, 0, 0, W, 56);
+        if (M.tres) { /* 3D: a sala de jantar fica atrás */ }
+        else if (sala) c.drawImage(sala, 150, 80, 900, 560, 0, 0, W, 56);
         else { c.fillStyle = '#3a2618'; c.fillRect(0, 0, W, 56); }
-        c.fillStyle = '#2a1a10'; c.fillRect(0, 56, W, H - 56);
+        if (!M.tres) { c.fillStyle = '#2a1a10'; c.fillRect(0, 56, W, H - 56); }
         // mesa comprida em perspectiva (toalha branca), ponta na Chefe
         var art = _arte('mesaLonga');
         if (art) { c.drawImage(art, MESA_X, MESA_Y, MESA_W, MESA_H); return; }

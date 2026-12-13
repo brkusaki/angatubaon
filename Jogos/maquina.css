@@ -120,3 +120,6 @@ body.angatuba-party-ativo .mq-root { padding-top: calc(env(safe-area-inset-top, 
   .mq-final .mq-hud-tempo, .mq-moedas-pop { animation: none; }
   .mq-fim-cx { transition: none; }
 }
+
+/* Controle Bluetooth em uso: os botões de toque somem (voltam no 1º toque). */
+.mq-pad .mq-controles.mq-controles-on { display: none; }

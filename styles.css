@@ -717,6 +717,14 @@
     .nav-item--cli { display: none; }
     body.feed-mode .nav-item--loja { display: none; }
     body.feed-mode .nav-item--cli  { display: flex; }
+    /* Ovo do Quiz da Coruja pronto pra chocar (classe posta por _quizAvisoNav) */
+    .owl-badge-ovo { display: none; flex-shrink: 0; align-self: flex-end; width: 22px; height: 22px; margin: 0 -2px -2px -28px; pointer-events: none; }
+    #nav-jogos { position: relative; }
+    body.quiz-ovo-pronto #nav-jogos::after { content: ''; position: absolute; top: -8px; left: calc(50% + 3px); width: 22px; height: 22px; }
+    body.quiz-ovo-pronto .owl-badge-ovo { display: block; }
+    body.quiz-ovo-pronto #nav-jogos::after, .owl-badge-ovo { background: url(/Jogos/assets/quiz/ovos/comum-angatuba.webp) center / contain no-repeat; transform-origin: 50% 85%; animation: quizOvoNav 2.4s ease-in-out infinite; }
+    @keyframes quizOvoNav { 0%, 60%, 100% { transform: rotate(0); } 70%, 90% { transform: rotate(-12deg); } 80% { transform: rotate(12deg); } }
+    @media (prefers-reduced-motion: reduce) { body.quiz-ovo-pronto #nav-jogos::after, .owl-badge-ovo { animation: none; } }
 
     /* ════════════════════════════════════════════
        TOAST
@@ -5251,171 +5259,21 @@ body.light-mode .perfil-conq-escolher { color: #b45309; border-color: rgba(180,8
   transform: scale(0.96);
 }
 .cc-item-dica i { font-size: 10px; }
-/* ═════ Quiz da Coruja — mini-quiz diário (5 perguntas + placar) ══ */
-.quiz-coruja {
-  position: relative;
-  margin: 8px 0 20px;
-  border-radius: 16px;
-  overflow: hidden;
-  border: 1px solid rgba(255,68,68,0.2);
-  background: var(--surface);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.25);
-  transition: background-image 0.8s ease;
-}
-.quiz-coruja.qz-dia {
-  background:
-    linear-gradient(to bottom, rgba(10,20,40,0.62) 0%, rgba(14,14,14,0.93) 100%),
-    url('/img/igreja-dia.jpg') center 35% / cover no-repeat;
-}
-.quiz-coruja.qz-noite {
-  background:
-    linear-gradient(to bottom, rgba(5,5,20,0.68) 0%, rgba(8,8,20,0.95) 100%),
-    url('/img/igreja-noite.jpg') center 35% / cover no-repeat;
-}
-.quiz-coruja.qz-neutro {
-  background: linear-gradient(to bottom, rgba(20,20,30,0.85) 0%, rgba(14,14,14,0.95) 100%);
-}
-.quiz-inner { position: relative; z-index: 2; padding: 18px 18px 20px; }
-/* Cabeçalho: título + progresso */
-.quiz-head {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 12px; gap: 8px;
-}
-.quiz-head-txt {
-  font-family: var(--font-h);
-  font-size: .82rem; font-weight: 800;
-  color: var(--red);
-  text-transform: uppercase; letter-spacing: .04em;
-  text-shadow: 0 1px 6px rgba(0,0,0,0.8);
-}
-.quiz-progresso {
-  font-family: var(--font-h); font-weight: 800; font-size: 12px;
-  color: #fff; opacity: .85;
-  background: rgba(0,0,0,0.4);
-  padding: 3px 10px; border-radius: 999px;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.7);
-}
-/* Barra de progresso fininha */
-.quiz-barra {
-  height: 6px; border-radius: 999px;
-  background: rgba(255,255,255,0.18);
-  margin-bottom: 14px; overflow: hidden;
-}
-.quiz-barra-fill {
-  height: 100%; width: 0%;
-  background: linear-gradient(90deg, var(--red), #ff7a6b);
-  border-radius: 999px;
-  transition: width .35s ease;
-  box-shadow: 0 0 6px rgba(255,68,68,0.5);
-}
-.quiz-pergunta {
-  font-size: 16px; font-weight: 700; line-height: 1.4;
-  color: #fff; margin-bottom: 14px;
-  text-shadow: 0 1px 8px rgba(0,0,0,0.85);
-  min-height: 42px;
-}
-.quiz-opcoes { display: flex; flex-direction: column; gap: 10px; }
-.quiz-opt {
-  display: flex; align-items: center; gap: 10px;
-  width: 100%; text-align: left;
-  min-height: 52px; padding: 14px 16px; border-radius: 14px;
-  border: 1px solid rgba(255,255,255,0.18);
-  background: rgba(255,255,255,0.09);
-  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  color: #f4f4f8; font-size: 14.5px; font-weight: 600;
-  cursor: pointer; -webkit-tap-highlight-color: transparent;
-  transition: background .15s, border-color .15s, transform .1s, box-shadow .15s;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
-}
-.quiz-opt:active { transform: scale(0.97); }
-.quiz-opt:hover { background: rgba(255,255,255,0.16); border-color: rgba(255,68,68,0.35); }
-.quiz-opt-letra {
-  flex-shrink: 0; width: 28px; height: 28px;
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 8px; background: rgba(0,0,0,0.38);
-  font-family: var(--font-h); font-weight: 800; font-size: 13px; color: #fff;
-  box-shadow: inset 0 0 0 1px rgba(255,68,68,0.3);
-}
-.quiz-opt.qz-certa {
-  background: rgba(34,197,94,0.28); border: 1.5px solid rgba(34,197,94,0.8);
-}
-.quiz-opt.qz-certa .quiz-opt-letra { background: rgba(34,197,94,0.9); box-shadow: none; }
-.quiz-opt.qz-errada {
-  background: rgba(239,68,68,0.24); border: 1.5px solid rgba(239,68,68,0.75);
-}
-.quiz-opt.qz-errada .quiz-opt-letra { background: rgba(239,68,68,0.9); box-shadow: none; }
-.quiz-opt:disabled { cursor: default; }
-.quiz-opt:disabled:hover { background: rgba(255,255,255,0.09); }
-.quiz-opt.qz-certa:disabled:hover { background: rgba(34,197,94,0.28); }
-.quiz-opt.qz-errada:disabled:hover { background: rgba(239,68,68,0.24); }
-/* Transição entre perguntas */
-.quiz-fade { animation: qzFade .3s ease; }
+/* ═════ Hub de Mini-Games (aba Joguinhos) ══
+   Aberto pelo badge da coruja ou pelo botão "Jogos" da bottom nav no
+   modo cliente (slide Utilidades). A pill de filtro foi removida — não
+   fazia sentido no meio dos filtros de loja. */
+#games-hub { animation: qzFade .3s ease; }
+/* Entrada das telas do hub (também usadas por .jogo-tela e pelo Aprender). */
 @keyframes qzFade {
   0% { opacity: 0; transform: translateX(12px); }
   100% { opacity: 1; transform: translateX(0); }
-}
-/* Coruja reativa acima da pergunta (diário e tema reaproveitam a classe) */
-.quiz-owl-live {
-  display: block;
-  width: 56px; height: 56px;
-  object-fit: contain;
-  margin: 0 auto 6px;
-  filter: drop-shadow(0 3px 10px rgba(0,0,0,0.6));
-}
-.quiz-owl-live.qz-owl-pop { animation: qzBounce .5s ease; }
-/* Explicação opcional da pergunta (some se o banco não mandar o campo) */
-.quiz-explicacao {
-  display: none;
-  margin-top: 10px;
-  font-size: 12px;
-  line-height: 1.4;
-  font-style: italic;
-  color: rgba(230,230,240,0.72);
-}
-.quiz-explicacao.show { display: block; animation: qzFade .3s ease; }
-/* —— Tela de placar final —— */
-.quiz-placar {
-  display: none; text-align: center; padding: 8px 4px;
-  animation: qzPop .45s ease;
-}
-.quiz-placar.show { display: block; }
-.quiz-placar img {
-  width: 88px; height: 88px; object-fit: contain;
-  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.6));
-  margin-bottom: 8px; animation: qzBounce .6s ease;
-}
-.quiz-placar-nota {
-  font-family: var(--font-h); font-weight: 800;
-  font-size: 29px; letter-spacing: .01em; color: #fff;
-  text-shadow: 0 2px 10px rgba(0,0,0,0.8);
-  margin-bottom: 2px;
-}
-.quiz-placar-nota b { color: #4ade80; }
-.quiz-placar-msg {
-  font-size: 14px; font-weight: 600; color: #f0f0f8;
-  text-shadow: 0 1px 6px rgba(0,0,0,0.8); line-height: 1.4;
-}
-.quiz-placar-sub {
-  font-size: 12px; color: rgba(220,220,235,0.7);
-  margin-top: 8px; text-shadow: 0 1px 4px rgba(0,0,0,0.7);
 }
 @keyframes qzPop {
   0% { opacity: 0; transform: translateY(8px) scale(0.96); }
   60% { transform: translateY(-2px) scale(1.02); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
-@keyframes qzBounce {
-  0%,100% { transform: translateY(0) rotate(0); }
-  25% { transform: translateY(-8px) rotate(-6deg); }
-  50% { transform: translateY(0) rotate(0); }
-  75% { transform: translateY(-4px) rotate(4deg); }
-}
-
-/* ═════ Hub de Mini-Games (aba Joguinhos) ══
-   Aberto pelo badge da coruja ou pelo botão "Jogos" da bottom nav no
-   modo cliente (slide Utilidades). A pill de filtro foi removida — não
-   fazia sentido no meio dos filtros de loja. */
-#games-hub { animation: qzFade .3s ease; }
 /* ═════ Cabeçalho do hub de jogos ══════════════════════════════
    Barra superior em FLUXO (voltar · som). Antes os botões
    eram position:absolute e o título tinha padding lateral de 48px:
@@ -5739,6 +5597,14 @@ body.light-mode .rc-evento-chip { color: #b45309; }
   background: linear-gradient(135deg, var(--gc), var(--gc-2)); color: #fff;
   box-shadow: 0 3px 10px var(--gc-a);
 }
+/* Selo no canto da arte do card (Quiz: "Ovo pronto!", "Sino tocando") */
+.gc-media .gc-selo {
+  position: absolute; left: 8px; top: 8px; z-index: 2;
+  padding: 5px 11px; border-radius: 999px;
+  background: #ffd166; color: #3a2300;
+  font-size: 11.5px; font-weight: 800; line-height: 1.1;
+  box-shadow: 0 3px 10px rgba(0,0,0,.35);
+}
 .gc-badge-soon {
   display: inline-block; margin-left: 7px; vertical-align: 2px;
   font-size: 9px; font-weight: 800; letter-spacing: .05em;
@@ -5760,177 +5626,11 @@ body.light-mode .rc-evento-chip { color: #b45309; }
    Pega a Coruja (Speed Tap) → /Jogos/speedtap.css
    Sequência da Coruja       → /Jogos/sequencia.css
    (Voo da Coruja já vive em /Jogos/voo.css.)
-   Injetados sob demanda pelo _jogoLoader. Ficam AQUI apenas:
-   (1) keyframes compartilhados com jogos que seguem inline —
-       stGlow é usado pelo Modo Relâmpago (.rl-recorde-novo);
-   (2) as regras body.games-fs-open .st-... e .sq-... (mais abaixo),
-       que pertencem ao shell de tela cheia do hub.
+   Quiz da Coruja            → /Jogos/quiz.css
+   Injetados sob demanda pelo _jogoLoader. Ficam AQUI apenas as regras
+   body.games-fs-open .st-... e .sq-... (mais abaixo), que pertencem ao
+   shell de tela cheia do hub.
 ═══════════════════════════════════════════════════════════════ */
-@keyframes stGlow { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
-
-/* ═════ Modo Relâmpago (quiz de treino com timer) ══ */
-/* Botão que leva ao Relâmpago, na tela de placar do quiz */
-.quiz-relampago-btn {
-  margin-top: 16px;
-  font-family: var(--font-h); font-weight: 800; font-size: 14px; letter-spacing: .3px;
-  color: #fff; cursor: pointer;
-  padding: 12px 24px; border-radius: 999px; border: none;
-  background: linear-gradient(135deg, #eab308, #f59e0b);
-  -webkit-tap-highlight-color: transparent;
-  transition: transform .1s, filter .15s, box-shadow .15s;
-  box-shadow: 0 5px 16px rgba(234,179,8,0.4);
-}
-.quiz-relampago-btn:active { transform: scale(0.96); box-shadow: 0 2px 8px rgba(234,179,8,0.35); }
-.quiz-relampago-btn:hover { filter: brightness(1.08); }
-
-.rl-card {
-  border-radius: 16px; overflow: hidden; position: relative;
-  border: 1px solid rgba(234,179,8,0.25); background: var(--surface);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.25);
-  min-height: 360px;
-}
-.rl-hud {
-  display: flex; justify-content: space-around; padding: 14px 12px;
-  background: linear-gradient(135deg, rgba(234,179,8,0.22), rgba(245,158,11,0.1));
-  border-bottom: 2px solid rgba(234,179,8,0.32);
-  box-shadow: 0 2px 10px rgba(234,179,8,0.08);
-}
-.rl-hud-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.rl-hud-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 800; }
-.rl-hud-valor { font-family: var(--font-h); font-weight: 800; font-size: 24px; color: var(--text); text-shadow: 0 1px 3px rgba(0,0,0,0.25); }
-.rl-hud-valor.rl-recorde-novo { color: #f59e0b; animation: stGlow .5s ease 3; }
-/* Barra de tempo por pergunta */
-.rl-timer-wrap { height: 10px; background: var(--surface2); overflow: hidden; }
-.rl-timer-fill {
-  height: 100%; width: 100%;
-  background: linear-gradient(90deg, #eab308, #f59e0b);
-  transition: width .06s linear;
-  box-shadow: 0 0 8px rgba(234,179,8,0.55);
-}
-.rl-timer-fill.rl-timer-critico { background: linear-gradient(90deg, #ef4444, #dc2626); box-shadow: 0 0 10px rgba(239,68,68,0.65); }
-/* "Placa" em volta de pergunta+opções — sem ela o bloco ficava flutuando
-   sozinho no card, sem nenhum contorno separando ele do fundo. */
-.rl-fase {
-  margin: 14px 16px; padding: 20px 16px; border-radius: 16px;
-  background: linear-gradient(180deg, rgba(234,179,8,0.07), rgba(234,179,8,0.02));
-  border: 1px solid rgba(234,179,8,0.16);
-}
-.rl-pergunta {
-  font-family: var(--font-h); font-weight: 800; font-size: 21px; line-height: 1.25;
-  color: var(--text); text-align: center; margin-bottom: 18px; min-height: 48px;
-  text-shadow: 0 1px 6px rgba(0,0,0,0.3);
-}
-.rl-pergunta.rl-fade { animation: qzFade .3s ease; }
-.rl-opcoes { display: flex; flex-direction: column; gap: 10px; }
-.rl-opt {
-  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
-  min-height: 52px; padding: 15px 16px; border-radius: 14px;
-  background: var(--surface2); border: 1px solid var(--border);
-  color: var(--text); font-size: 14.5px; cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform .08s, border-color .15s, background .15s, box-shadow .15s;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.15);
-}
-.rl-opt:active { transform: scale(0.97); }
-.rl-opt:hover { border-color: rgba(234,179,8,0.4); background: rgba(234,179,8,0.07); }
-.rl-opt-letra {
-  flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: rgba(234,179,8,0.22); color: #fbbf24;
-  font-family: var(--font-h); font-weight: 800; font-size: 15px;
-  box-shadow: inset 0 0 0 1px rgba(234,179,8,0.32);
-}
-.rl-opt.rl-certa { background: rgba(74,222,128,0.15); border: 1.5px solid #4ade80; }
-.rl-opt.rl-certa .rl-opt-letra { background: #4ade80; color: #052e16; box-shadow: none; }
-.rl-opt.rl-errada { background: rgba(239,68,68,0.15); border: 1.5px solid #ef4444; }
-.rl-opt.rl-errada .rl-opt-letra { background: #ef4444; color: #450a0a; box-shadow: none; }
-/* Overlays início/fim — alinhado ao topo (em vez de centralizado) e com
-   scroll próprio: quando o conteúdo é mais alto que o card (ex.: fim com
-   ranking Top 5), ele rola dentro do overlay em vez de cortar a owl no
-   topo (que é o que "centralizado + overflow:hidden do card" fazia). */
-.rl-overlay {
-  position: absolute; inset: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: flex-start; text-align: center;
-  padding: calc(24px + env(safe-area-inset-top, 0)) 24px calc(24px + env(safe-area-inset-bottom, 0));
-  gap: 8px; background: rgba(10,10,12,.94); backdrop-filter: blur(3px); z-index: 6;
-  overflow-y: auto; -webkit-overflow-scrolling: touch;
-}
-.rl-overlay-owl { width: 76px; height: 76px; object-fit: contain; margin-bottom: 4px; flex-shrink: 0; }
-/* Agrupa o conteúdo do overlay pra centralizar com margin:auto — quando
-   cabe, os dois "auto" dividem o espaço sobrando e centraliza igual
-   antes; quando não cabe (fim com ranking), os "auto" somem sozinhos e o
-   conteúdo cola no topo do overlay (que agora tem scroll), sem cortar
-   nada — sem depender de "justify-content: safe center" (suporte ainda
-   inconsistente entre navegadores/webviews). */
-.rl-overlay-corpo {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  width: 100%; margin: auto 0;
-}
-.rl-overlay-titulo {
-  font-family: var(--font-h); font-weight: 800; font-size: 25px; color: var(--text);
-  text-shadow: 0 2px 10px rgba(0,0,0,0.3);
-}
-.rl-overlay-desc { font-size: 13px; color: var(--muted); line-height: 1.45; max-width: 270px; }
-.rl-play {
-  margin-top: 14px; font-family: var(--font-h); font-weight: 800; font-size: 15.5px;
-  color: #fff; cursor: pointer; padding: 13px 36px; border-radius: 999px; border: none;
-  background: linear-gradient(135deg, #eab308, #f59e0b);
-  -webkit-tap-highlight-color: transparent; transition: transform .1s, filter .15s, box-shadow .15s;
-  box-shadow: 0 6px 18px rgba(234,179,8,0.45);
-}
-.rl-play:active { transform: scale(0.96); box-shadow: 0 3px 10px rgba(234,179,8,0.4); }
-.rl-play:hover { filter: brightness(1.08); }
-/* Fim do Relâmpago: os raios da partida e a pergunta que encerrou */
-.rl-overlay-desc b { color: #fbbf24; }
-.rl-fim-raios { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 300px; margin-top: 4px; }
-.rl-fim-raios i { font-style: normal; font-size: 16px; line-height: 1; filter: grayscale(1) opacity(.25); }
-.rl-fim-raios i.rl-raio-ok { filter: drop-shadow(0 0 4px rgba(250,204,21,.7)); }
-.rl-fim-raios i.rl-raio-parou { filter: hue-rotate(-50deg) saturate(2) drop-shadow(0 0 5px rgba(239,68,68,.9)); }
-.rl-fim-pegou {
-  width: 100%; max-width: 320px; margin-top: 8px; padding: 12px 14px; border-radius: 14px; text-align: left;
-  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1);
-}
-.rl-fim-pegou:empty { display: none; }
-.rl-fim-pegou > span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.rl-fim-pegou p { margin: 6px 0 10px; font-size: 14px; line-height: 1.4; color: var(--text); font-weight: 600; }
-.rl-fim-resp { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(74,222,128,.12); border: 1px solid rgba(74,222,128,.5); }
-.rl-fim-resp em { font-style: normal; flex-shrink: 0; width: 24px; height: 24px; border-radius: 7px; display: flex; align-items: center; justify-content: center; background: #4ade80; color: #052e16; font-family: var(--font-h); font-weight: 800; font-size: 13px; }
-.rl-fim-resp b { font-size: 13.5px; color: var(--text); font-weight: 600; }
-
-/* ═════ "Quanto você conhece de..." (quiz temático, sem timer) ══
-   Reaproveita as classes .quiz-coruja/.quiz-inner/.quiz-head/.quiz-pergunta/
-   .quiz-opcoes/.quiz-placar do Quiz da Coruja (ver acima) — só o essencial
-   próprio da tela de escolha de tema e dos botões extras fica aqui. */
-.qt-cta-btn {
-  background: linear-gradient(135deg, #c084fc, #7c3aed);
-  box-shadow: 0 4px 14px rgba(124,58,237,0.35);
-}
-.qt-escolha-card {
-  border-radius: 16px; padding: 22px 18px;
-  border: 1px solid var(--border); background: var(--surface);
-  text-align: center;
-}
-.qt-escolha-head { margin-bottom: 18px; }
-.qt-escolha-emoji { font-size: 34px; display: block; margin-bottom: 6px; }
-.qt-escolha-titulo {
-  font-family: var(--font-h); font-weight: 800; font-size: 19px; color: var(--text);
-}
-.qt-escolha-sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
-.qt-escolha-grid { display: flex; flex-direction: column; gap: 10px; }
-.qt-tema-card {
-  display: flex; align-items: center; gap: 12px; width: 100%;
-  padding: 14px 16px; border-radius: 14px;
-  border: 1px solid var(--border); background: var(--surface2);
-  color: var(--text); cursor: pointer; text-align: left;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform .1s, border-color .15s, background .15s;
-}
-.qt-tema-card:active { transform: scale(0.98); }
-.qt-tema-card:hover { background: rgba(255,255,255,0.06); }
-.qt-tema-emoji { font-size: 26px; flex-shrink: 0; }
-.qt-tema-nome { font-family: var(--font-h); font-weight: 800; font-size: 15px; }
-.qt-placar-botoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.qt-placar-botoes .quiz-relampago-btn { margin-top: 12px; }
 
     /* ════════════════════════════════════════════
        AUTENTICAÇÃO DE CLIENTE (Firebase)
@@ -7574,12 +7274,10 @@ body.games-fs-open .jogo-voltar {
   backdrop-filter: blur(2px);
 }
 
-/* Cartões dos jogos (st/sq/rl/vo/quiz) esticam pra preencher a tela */
+/* Cartões dos jogos (st/sq/vo…) esticam pra preencher a tela */
 body.games-fs-open .st-card,
 body.games-fs-open .sq-card,
-body.games-fs-open .rl-card,
 body.games-fs-open .vo-card,
-body.games-fs-open .quiz-coruja,
 body.games-fs-open .bb-card,
 body.games-fs-open .dc-card,
 body.games-fs-open .t48-card {
@@ -7595,8 +7293,7 @@ body.games-fs-open .t48-card {
 
 /* HUDs fixos e bem visíveis no topo da arena */
 body.games-fs-open .st-hud,
-body.games-fs-open .sq-hud,
-body.games-fs-open .rl-hud {
+body.games-fs-open .sq-hud {
   position: sticky; top: 52px; z-index: 4;
   margin-bottom: 12px;
   padding: 6px 0;
@@ -7625,50 +7322,9 @@ body.games-fs-open .t48-arena {
 }
 body.games-fs-open .sq-grade { margin: auto 0; }
 
-/* Quiz da Coruja (diário + tema) e Relâmpago em tela cheia: sem arena de
-   canvas, então sem essas regras a pergunta+opções ficavam coladas no
-   topo do card e sobrava um vazio preto embaixo. Cabeçalho/progresso/
-   barra (e, no Relâmpago, o HUD + barra de tempo, que já são sticky)
-   continuam no topo; só o bloco pergunta+opções centraliza no espaço que
-   sobra. */
-body.games-fs-open .rl-fase {
-  flex: 1 1 auto;
-  display: flex; flex-direction: column;
-  justify-content: center;
-  min-height: 0; /* deixa o flex encolher certo em vez de estourar o card */
-}
-body.games-fs-open .quiz-inner {
-  flex: 1 1 auto;
-  display: flex; flex-direction: column;
-  min-height: 0;
-}
-body.games-fs-open #quiz-fase-perguntas,
-body.games-fs-open #qt-fase-perguntas {
-  flex: 1 1 auto;
-  display: flex; flex-direction: column;
-  min-height: 0;
-}
-body.games-fs-open .quiz-corpo {
-  flex: 1 1 auto;
-  display: flex; flex-direction: column;
-  justify-content: center;
-  min-height: 0;
-}
-/* Placar (diário/tema) também centraliza no espaço do card, em vez de
-   ficar grudado no topo — só entra em jogo quando .quiz-placar.show
-   (a fase de perguntas já está escondida nesse momento). */
-body.games-fs-open .quiz-placar { margin: auto 0; }
-/* Respeita a barra de gestos do celular no rodapé do card (a regra
-   compartilhada dos outros jogos usa 20px fixo; aqui soma a safe-area). */
-body.games-fs-open .rl-card,
-body.games-fs-open .quiz-coruja {
-  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0));
-}
-/* Ranking Top 5 do fim do Relâmpago: com o overlay agora dando scroll
-   (ver .rl-overlay), isto é só um reforço pra telas bem baixas — encolhe
-   um pouco em vez de precisar rolar tanto. */
+/* Ranking Top 5 no fim de jogo, em telas bem baixas: encolhe um pouco em
+   vez de precisar rolar tanto. */
 @media (max-height: 640px) {
-  .rl-overlay-owl { width: 56px; height: 56px; }
   .rank-linha-mini { padding: 6px 10px; }
   .rank-fim-titulo { margin-bottom: 2px; }
 }
@@ -7692,8 +7348,7 @@ body.games-fs-open .quiz-coruja {
    lugar antes ocupado pelo botão voltar. */
 #games-hub.jogo-ativo .jogo-voltar { top: 0; }
 body.games-fs-open #games-hub.jogo-ativo .st-hud,
-body.games-fs-open #games-hub.jogo-ativo .sq-hud,
-body.games-fs-open #games-hub.jogo-ativo .rl-hud {
+body.games-fs-open #games-hub.jogo-ativo .sq-hud {
   top: 44px;   /* logo abaixo do botão voltar sticky */
 }
 

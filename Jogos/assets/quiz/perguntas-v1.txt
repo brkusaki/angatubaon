@@ -1,0 +1,527 @@
+# BANCO DE PERGUNTAS DO QUIZ DA CORUJA
+# Uma por linha:  nivel | pergunta | CERTA | errada | errada | errada | curiosidade
+#   nivel: 1 facil, 2 medio, 3 dificil
+#   A primeira alternativa e SEMPRE a certa. O jogo embaralha na tela.
+#   Verdade ou mentira: ponha so duas alternativas (Verdade e Mentira), a certa primeiro.
+#   Tamanho bom: pergunta ate 88 letras, alternativa ate 36, curiosidade ate 92.
+# Mudou este arquivo? Troque o nome para perguntas-v2.txt e atualize BANCO_URL em Jogos/quiz.js
+# e a lista JOGOS_ASSETS.quiz em Jogos/hub.js (o cache dos jogos guarda por nome).
+# Conferir: node ferramentas/quiz-conferir.mjs
+[mundo]
+1|Qual é o maior país do mundo em território?|Rússia|Canadá|China|Estados Unidos|A Rússia é tão larga que usa 11 fusos horários.
+1|O Egito fica em qual continente?|África|Ásia|Europa|Oceania|Só um pedacinho dele, a península do Sinai, fica na Ásia.
+1|Qual oceano banha o litoral do Brasil?|Atlântico|Pacífico|Índico|Ártico|São mais de 7 mil km de costa, do Oiapoque ao Chuí.
+1|Qual é a capital da Argentina?|Buenos Aires|Montevidéu|Santiago|Assunção|Buenos Aires quer dizer "bons ares".
+1|A Torre Eiffel fica em qual cidade?|Paris|Londres|Roma|Madri|Foi feita para uma exposição em 1889 e era para ser desmontada 20 anos depois.
+1|Qual é o maior estado do Brasil?|Amazonas|Pará|Mato Grosso|Minas Gerais|Dentro do Amazonas cabem a França, a Espanha e a Alemanha juntas.
+1|Qual é o menor estado do Brasil?|Sergipe|Alagoas|Espírito Santo|Rio de Janeiro|O Distrito Federal é menor ainda, mas não é um estado.
+1|Qual país tem o formato de uma bota?|Itália|Grécia|Portugal|Croácia|E a bota parece chutar uma ilha: a Sicília.
+1|O Cristo Redentor fica em qual morro?|Corcovado|Pão de Açúcar|Dois Irmãos|Morro da Urca|A estátua tem 30 metros, sem contar os 8 do pedestal.
+1|Qual é a cidade com mais gente no Brasil?|São Paulo|Rio de Janeiro|Brasília|Salvador|São mais de 11 milhões de pessoas só na capital.
+1|As pirâmides de Gizé ficam em qual país?|Egito|México|Peru|Grécia|A maior delas foi a construção mais alta do mundo por quase 4 mil anos.
+1|Qual é o maior oceano do mundo?|Pacífico|Atlântico|Índico|Ártico|Ele sozinho é maior que todos os continentes somados.
+1|Quantos estados tem o Brasil?|26|27|28|30|São 26 estados mais o Distrito Federal.
+1|Machu Picchu fica em qual país?|Peru|Bolívia|México|Equador|A cidade inca está a uns 2.400 metros de altitude.
+1|O canguru é símbolo de qual país?|Austrália|África do Sul|Nova Zelândia|Índia|Lá vivem mais cangurus do que pessoas.
+1|Qual é a capital de Minas Gerais?|Belo Horizonte|Ouro Preto|Uberlândia|Juiz de Fora|Ouro Preto foi a capital até 1897.
+1|O Pantanal brasileiro fica em quais estados?|Mato Grosso e Mato Grosso do Sul|Rio Grande do Sul e Santa Catarina|Pará e Amazonas|Goiás, Tocantins e Bahia|É a maior planície alagada do mundo.
+1|As Cataratas do Iguaçu ficam na divisa do Brasil com qual país?|Argentina|Uruguai|Bolívia|Peru|São cerca de 275 quedas. A maior é a Garganta do Diabo.
+1|Qual canal liga o oceano Atlântico ao Pacífico?|Canal do Panamá|Canal de Suez|Canal da Mancha|Canal de Veneza|Sem ele, o navio teria que contornar a ponta da América do Sul.
+1|Qual é a capital do Paraguai?|Assunção|Montevidéu|La Paz|Ciudad del Este|Lá, muita gente fala espanhol e guarani no dia a dia.
+1|A Muralha da China dá para ver da Lua a olho nu.|Mentira|Verdade|É lenda. Da Lua não se enxerga nenhuma construção.
+1|Qual é a capital do Japão?|Tóquio|Pequim|Seul|Osaka|Contando as cidades em volta, são mais de 30 milhões de pessoas.
+1|Gramado, famosa pelo Natal Luz, fica em qual estado?|Rio Grande do Sul|Santa Catarina|Paraná|Minas Gerais|A cidade também tem um dos festivais de cinema mais antigos do país.
+1|Qual país tem uma folha vermelha na bandeira?|Canadá|Irlanda|Suíça|Noruega|É a folha do bordo, a árvore que dá o xarope de panqueca.
+1|Qual é a capital de Portugal?|Lisboa|Porto|Coimbra|Braga|Os portugueses saíram de lá para chegar ao Brasil em 1500.
+1|O sushi é um prato típico de qual país?|Japão|China|Coreia do Sul|Vietnã|A maior comunidade japonesa fora do Japão é a do Brasil.
+2|Qual é o país com mais gente no mundo hoje?|Índia|China|Estados Unidos|Indonésia|A Índia passou a China em 2023.
+2|Qual é a capital da Austrália?|Camberra|Sydney|Melbourne|Perth|Construíram Camberra porque Sydney e Melbourne brigavam pela vaga.
+2|Qual é a capital do Canadá?|Ottawa|Toronto|Vancouver|Montreal|Quem escolheu foi a rainha Vitória, em 1857.
+2|Qual rio passa pelo centro de Londres?|Tâmisa|Sena|Danúbio|Reno|O Sena é o de Paris.
+2|Qual é o menor país do mundo?|Vaticano|Mônaco|San Marino|Malta|Ele tem uns 20 alqueires. Muito sítio por aí é maior.
+2|Qual é o maior deserto quente do mundo?|Saara|Atacama|Gobi|Kalahari|Ele é maior que o Brasil inteiro.
+2|Qual é o ponto mais alto do Brasil?|Pico da Neblina|Pico da Bandeira|Monte Roraima|Agulhas Negras|Tem 2.995 metros e fica no Amazonas, quase na Venezuela.
+2|A Chapada Diamantina fica em qual estado?|Bahia|Goiás|Mato Grosso|Piauí|A Cachoeira da Fumaça, lá, tem uns 340 metros de queda.
+2|Fernando de Noronha pertence a qual estado?|Pernambuco|Rio Grande do Norte|Ceará|Paraíba|Fica mais perto de Natal, mas é de Pernambuco.
+2|Qual é a capital do Acre?|Rio Branco|Porto Velho|Macapá|Boa Vista|O Acre era da Bolívia e virou brasileiro em 1903.
+2|Qual é a moeda do Japão?|Iene|Yuan|Won|Rúpia|Yuan é da China, won é da Coreia e rúpia é da Índia.
+2|Qual país da América do Sul é comprido e fininho?|Chile|Equador|Peru|Argentina|Tem mais de 4 mil km de comprimento e, em média, só uns 180 de largura.
+2|Qual destes países não faz divisa com o Brasil?|Chile|Bolívia|Peru|Colômbia|Na América do Sul, só Chile e Equador não encostam no Brasil.
+2|Qual capital é chamada de "Veneza Brasileira"?|Recife|Florianópolis|São Luís|Manaus|É por causa dos rios, canais e pontes que cortam a cidade.
+2|Qual é a montanha mais alta do mundo?|Everest|K2|Aconcágua|Kilimanjaro|São 8.849 metros, e ela ainda cresce alguns milímetros por ano.
+2|Dubai fica em qual país?|Emirados Árabes Unidos|Arábia Saudita|Catar|Kuwait|É lá que fica o Burj Khalifa, um prédio de 828 metros.
+2|Qual linha imaginária corta o estado de São Paulo?|Trópico de Capricórnio|Trópico de Câncer|Linha do Equador|Círculo Polar Antártico|Ela passa bem pertinho de Angatuba.
+2|A linha do Equador passa por qual capital brasileira?|Macapá|Belém|Manaus|Boa Vista|Dizem que no estádio Zerão cada time joga num hemisfério.
+2|Qual cidade fica em dois continentes ao mesmo tempo?|Istambul|Cairo|Moscou|Atenas|Ela tem um lado na Europa e outro na Ásia.
+2|Qual é o segundo maior país do mundo?|Canadá|China|Estados Unidos|Brasil|O Brasil é o quinto.
+2|O Atacama, um dos lugares mais secos do mundo, fica em qual país?|Chile|México|Egito|Namíbia|Tem canto lá que passa anos sem ver uma gota de chuva.
+2|Qual rio nasce pertinho do mar e corre para o interior de São Paulo?|Tietê|Paraíba do Sul|Pinheiros|Ribeira de Iguape|Nasce em Salesópolis, a uns 22 km da praia, e vai até o rio Paraná.
+2|O rio Paranapanema divide São Paulo de qual estado?|Paraná|Minas Gerais|Mato Grosso do Sul|Rio de Janeiro|Antes de virar divisa, ele passa pela região de Angatuba.
+2|Qual é a capital da Coreia do Sul?|Seul|Pyongyang|Busan|Tóquio|Pyongyang é a capital da Coreia do Norte.
+3|Qual é a capital da Turquia?|Ancara|Istambul|Esmirna|Antália|Istambul é a maior cidade, mas a capital é Ancara desde 1923.
+3|Qual é a capital da Nova Zelândia?|Wellington|Auckland|Queenstown|Christchurch|É a capital de país mais ao sul do planeta.
+3|Qual estreito separa a Ásia da América do Norte?|Bering|Gibraltar|Magalhães|Malaca|No ponto mais fino são menos de 90 km entre a Rússia e o Alasca.
+3|Qual é o lago mais profundo do mundo?|Baikal|Titicaca|Vitória|Superior|Fica na Rússia e guarda uns 20% da água doce líquida do planeta.
+3|No Timor-Leste também se fala português. Ele fica em qual continente?|Ásia|África|América|Europa|Fica no Sudeste Asiático, do lado da Indonésia.
+3|Qual é a capital da Mongólia?|Ulan Bator|Astana|Tashkent|Katmandu|É a capital mais fria do mundo: a média do ano fica abaixo de zero.
+3|Qual é a capital oficial da Bolívia?|Sucre|La Paz|Santa Cruz de la Sierra|Cochabamba|O governo trabalha em La Paz, mas na Constituição a capital é Sucre.
+3|Qual estado brasileiro tem mais municípios?|Minas Gerais|São Paulo|Bahia|Rio Grande do Sul|São 853. São Paulo vem atrás, com 645.
+3|Qual é o rio mais comprido da Europa?|Volga|Danúbio|Reno|Sena|São uns 3.500 km, todos dentro da Rússia.
+3|Somando os territórios, qual país usa mais fusos horários?|França|Rússia|Estados Unidos|China|São 12, por causa das ilhas espalhadas pelo mundo. A China usa só um!
+3|Qual é o maior país da África em território?|Argélia|Egito|Nigéria|África do Sul|Passou na frente em 2011, quando o Sudão se dividiu em dois.
+3|A Ilha de Páscoa, dos gigantes de pedra, pertence a qual país?|Chile|Peru|Nova Zelândia|México|As estátuas se chamam moais, e são mais de 800.
+3|Qual é a montanha mais alta das Américas?|Aconcágua|Denali|Chimborazo|Huascarán|Fica na Argentina e tem 6.961 metros.
+3|Qual destas capitais brasileiras fica numa ilha?|São Luís|Natal|Fortaleza|Maceió|Vitória e boa parte de Florianópolis também ficam.
+3|Qual país já se chamou Ceilão?|Sri Lanka|Tailândia|Camboja|Filipinas|Mudou de nome em 1972. O famoso chá do Ceilão vem de lá.
+3|Petra, a cidade esculpida na rocha, fica em qual país?|Jordânia|Egito|Turquia|Líbano|Ela apareceu em "Indiana Jones e a Última Cruzada".
+3|Qual destes estados brasileiros não tem saída para o mar?|Tocantins|Piauí|Paraná|Sergipe|O Piauí tem o menor litoral do Brasil: só 66 km.
+[historia]
+1|Quem comandava a esquadra portuguesa que chegou ao Brasil em 1500?|Pedro Álvares Cabral|Cristóvão Colombo|Vasco da Gama|Fernão de Magalhães|Saíram 13 navios de Lisboa. A chegada foi em 22 de abril, na Bahia.
+1|Quem proclamou a Independência do Brasil?|Dom Pedro I|Dom Pedro II|Tiradentes|Deodoro da Fonseca|Foi em 7 de setembro de 1822, às margens do riacho Ipiranga.
+1|Quem assinou a Lei Áurea, em 1888?|Princesa Isabel|Dom Pedro II|Rui Barbosa|Dom João VI|O Brasil foi o último país das Américas a abolir a escravidão.
+1|O que se comemora em 15 de novembro?|Proclamação da República|Independência|Abolição da escravidão|Descobrimento|Foi em 1889, com o marechal Deodoro da Fonseca.
+1|Qual era o apelido de Joaquim José da Silva Xavier?|Tiradentes|Aleijadinho|Lampião|Caramuru|O apelido vem de um dos ofícios dele: arrancar dentes.
+1|Em que ano o homem pisou na Lua pela primeira vez?|1969|1957|1961|1965|Neil Armstrong desceu em 20 de julho, na missão Apollo 11.
+1|Qual muro famoso caiu em 1989?|Muro de Berlim|Muralha da China|Muralha de Adriano|Muro das Lamentações|Ele dividia a cidade ao meio desde 1961.
+1|Qual foi a primeira capital do Brasil?|Salvador|Rio de Janeiro|São Paulo|Recife|Foi a capital de 1549 até 1763.
+1|Zumbi foi o grande líder de qual quilombo?|Palmares|Jabaquara|Canudos|Vila Rica|20 de novembro, dia da morte dele, é feriado nacional.
+1|Qual navio afundou em 1912 depois de bater num iceberg?|Titanic|Lusitania|Santa Maria|Endurance|Foi logo na primeira viagem dele.
+1|Quem foi o primeiro presidente do Brasil?|Deodoro da Fonseca|Floriano Peixoto|Prudente de Morais|Getúlio Vargas|Já o primeiro eleito pelo voto direto foi Prudente de Morais.
+1|Com qual avião Santos Dumont voou em Paris, em 1906?|14-Bis|Concorde|Flyer|Teco-teco|Foram 60 metros em outubro e 220 metros em novembro.
+1|Qual planta enriqueceu o interior paulista no século 19?|Café|Soja|Cacau|Seringueira|Foi o café que pagou boa parte das ferrovias.
+1|Em qual cidade caiu a primeira bomba atômica usada numa guerra?|Hiroshima|Nagasaki|Tóquio|Osaka|Foi em 6 de agosto de 1945. Nagasaki veio três dias depois.
+1|Quem chegou à América em 1492?|Cristóvão Colombo|Pedro Álvares Cabral|Américo Vespúcio|Marco Polo|Ele morreu achando que tinha chegado às Índias.
+1|Onde os gladiadores lutavam em Roma?|Coliseu|Panteão|Capela Sistina|Torre de Pisa|Cabiam mais de 50 mil pessoas na arquibancada.
+1|Qual povo navegava em barcos com cabeça de dragão?|Vikings|Romanos|Astecas|Egípcios|Eles chegaram à América uns 500 anos antes de Colombo.
+1|Os vikings usavam capacete com chifres na guerra.|Mentira|Verdade|Foi invenção do figurino de uma ópera, no século 19.
+1|Nelson Mandela foi presidente de qual país?|África do Sul|Nigéria|Angola|Quênia|Antes disso ele ficou 27 anos preso por lutar contra o apartheid.
+1|Lampião era chamado de rei de quê?|Do cangaço|Do baião|Do café|Do garimpo|O nome dele era Virgulino Ferreira da Silva.
+1|Quem construiu as pirâmides do Egito viveu na mesma época dos dinossauros.|Mentira|Verdade|Mais de 60 milhões de anos separam um do outro.
+1|Qual dia é feriado por causa de Tiradentes?|21 de abril|7 de setembro|12 de outubro|1º de maio|É a data da morte dele, em 1792.
+2|Com quantos anos Dom Pedro II assumiu o governo do Brasil?|14|16|18|21|Anteciparam a maioridade dele em 1840.
+2|Em que ano começou a Segunda Guerra Mundial?|1939|1914|1929|1935|Começou quando a Alemanha invadiu a Polônia.
+2|Em que ano acabou a Primeira Guerra Mundial?|1918|1914|1921|1939|O cessar-fogo foi às 11 horas do dia 11 do mês 11.
+2|Qual presidente mandou construir Brasília?|Juscelino Kubitschek|Humberto Castelo Branco|Getúlio Vargas|Jânio Quadros|O lema dele era "50 anos em 5".
+2|Em que ano começou a Revolução Francesa?|1789|1822|1848|1917|A queda da Bastilha, em 14 de julho, virou feriado na França.
+2|Qual rainha do Egito namorou Júlio César e Marco Antônio?|Cleópatra|Nefertiti|Hatshepsut|Nefertari|Ela viveu mais perto da ida à Lua do que da construção das pirâmides.
+2|Cusco era a capital de qual império?|Inca|Asteca|Maia|Romano|Os incas mandavam recado por corredores que se revezavam na estrada.
+2|Por que a família real portuguesa fugiu para o Brasil em 1807?|Por causa de Napoleão|Por causa da peste|Para procurar ouro|Para fundar Brasília|As tropas francesas entraram em Lisboa um dia depois da partida.
+2|Em que ano as brasileiras ganharam o direito de votar?|1932|1889|1910|1922|Veio com o Código Eleitoral daquele ano.
+2|Quem foi a primeira pessoa a ir ao espaço?|Yuri Gagarin|Neil Armstrong|Buzz Aldrin|John Glenn|Foi em 1961, e o voo durou 108 minutos.
+2|Qual bicho foi o primeiro a dar a volta na Terra, em 1957?|A cadela Laika|O macaco Ham|O gato Félix|Um ratinho|Laika era uma vira-lata das ruas de Moscou.
+2|Quem criou a prensa de livros na Europa, no século 15?|Gutenberg|Galileu|Da Vinci|Newton|O livro mais famoso que saiu dela foi a Bíblia.
+2|A Guerra de Canudos aconteceu em qual estado?|Bahia|Ceará|Pernambuco|Paraná|O líder do povoado era Antônio Conselheiro.
+2|Qual é o nome da revolução paulista de 1932?|Constitucionalista|Inconfidência Mineira|Farroupilha|Da Chibata|É por causa dela que 9 de julho é feriado no estado.
+2|A Revolta da Vacina, em 1904, aconteceu em qual cidade?|Rio de Janeiro|São Paulo|Salvador|Recife|A vacina da varíola virou obrigatória, e o povo foi para a rua.
+2|Qual cidade paulista tinha a famosa feira de mulas dos tropeiros?|Sorocaba|Campinas|Santos|Ribeirão Preto|As tropas vinham do Sul e cruzavam a nossa região.
+2|Quem liderou a independência da Índia sem usar violência?|Mahatma Gandhi|Dalai Lama|Buda|Genghis Khan|A Índia ficou independente em 1947.
+2|Qual tratado dividiu as terras novas entre Portugal e Espanha em 1494?|Tordesilhas|Versalhes|Petrópolis|Madri|Foi assinado seis anos antes de Cabral chegar aqui.
+2|De que ano é a Constituição que vale hoje no Brasil?|1988|1946|1967|1985|Ela é chamada de Constituição Cidadã.
+2|Quem lutou ao lado de Garibaldi na Guerra dos Farrapos?|Anita Garibaldi|Maria Quitéria|Chica da Silva|Dandara|Ela nasceu em Laguna, Santa Catarina.
+2|De quem era a expedição que deu a primeira volta ao mundo de navio?|Fernão de Magalhães|Cristóvão Colombo|Marco Polo|James Cook|Ele morreu no caminho. Quem terminou a viagem foi Elcano, em 1522.
+2|Qual presidente renunciou antes de completar sete meses, em 1961?|Jânio Quadros|Juscelino Kubitschek|João Goulart|Eurico Dutra|O símbolo da campanha dele era uma vassoura.
+2|A Peste Negra se espalhava principalmente por qual bicho?|Pulga de rato|Mosquito|Pombo|Morcego|Ela matou cerca de um terço da Europa no século 14.
+2|Qual povo construiu Chichén Itzá, no México?|Maias|Incas|Vikings|Fenícios|Os maias já usavam o zero muito antes de ele chegar à Europa.
+2|Pompeia foi destruída por quê?|Um vulcão|Um terremoto|Uma enchente|Uma guerra|Foi o Vesúvio, no ano 79. As cinzas conservaram a cidade.
+2|Segundo a lenda, quem estava escondido no Cavalo de Troia?|Soldados gregos|Soldados romanos|A bela Helena|Um tesouro|Os troianos levaram o "presente" para dentro da própria cidade.
+2|Qual destes era um navio de Colombo?|Santa Maria|Mayflower|Titanic|Beagle|Os outros dois eram a Pinta e a Niña.
+3|Quantos anos durou a Guerra dos Cem Anos?|116|100|99|87|Foi entre França e Inglaterra, de 1337 a 1453.
+3|Qual general cruzou os Alpes com elefantes para atacar Roma?|Aníbal|Alexandre, o Grande|Espártaco|Átila|Ele era de Cartago, no norte da África.
+3|Como se chama hoje a antiga Constantinopla?|Istambul|Atenas|Jerusalém|Bagdá|Antes ela ainda se chamou Bizâncio. São três nomes para a mesma cidade.
+3|Qual era a moeda do Brasil logo antes do Real?|Cruzeiro Real|Cruzado Novo|Cruzado|Mil-réis|Durou menos de um ano. O Real chegou em 1º de julho de 1994.
+3|Em que ano terminou a Guerra do Paraguai?|1870|1822|1850|1865|Foi a maior guerra da América do Sul e durou mais de cinco anos.
+3|Qual foi o primeiro país onde as mulheres puderam votar?|Nova Zelândia|Estados Unidos|França|Inglaterra|Foi em 1893. No Brasil, só em 1932.
+3|Quem se vestiu de homem para lutar pela Independência na Bahia?|Maria Quitéria|Anita Garibaldi|Princesa Isabel|Chiquinha Gonzaga|Ela foi condecorada pelo próprio Dom Pedro I.
+3|A Estrada de Ferro Sorocabana nasceu para carregar qual produto?|Algodão|Café|Ouro|Laranja|O algodão também ajudou a formar as fazendas de Angatuba.
+3|Qual imperador romano teria dado um cargo ao próprio cavalo?|Calígula|Nero|Augusto|Trajano|O cavalo se chamava Incitatus e, dizem, tinha estábulo de mármore.
+3|Quem criou a escrita cuneiforme, uma das primeiras do mundo?|Sumérios|Egípcios|Gregos|Chineses|Eles marcavam a argila molhada com um pedaço de junco.
+3|Dom Pedro I e Dom Pedro II eram de qual família real?|Bragança|Bourbon|Windsor|Habsburgo|É a mesma família dos últimos reis de Portugal.
+3|Qual era o nome da cidade de São Paulo no começo?|São Paulo de Piratininga|São Paulo do Café|Vila Rica|São Paulo das Minas|Ela nasceu em volta de um colégio de jesuítas, em 1554.
+3|A queda de qual império marca o começo da Idade Média?|Romano do Ocidente|Romano do Oriente|Persa|Otomano|Foi no ano 476. A Idade Média durou uns mil anos.
+3|Qual povo inventou o papel?|Chineses|Egípcios|Árabes|Gregos|Foi há cerca de 2 mil anos. Os egípcios usavam o papiro.
+2|Qual cidade foi a capital do Brasil entre Salvador e Brasília?|Rio de Janeiro|São Paulo|Ouro Preto|Recife|Foram quase 200 anos, de 1763 a 1960.
+[ciencia]
+1|Quantas patas tem uma aranha?|8|6|10|12|Por isso ela não é inseto. Inseto tem 6.
+1|Qual é o "planeta vermelho"?|Marte|Vênus|Júpiter|Saturno|A cor vem da ferrugem: tem muito ferro no chão de lá.
+1|Qual é o maior animal do mundo?|Baleia-azul|Elefante|Tubarão-baleia|Girafa|Ela passa dos 25 metros, e só o coração pesa uns 180 kg.
+1|Qual gás do ar a gente precisa respirar para viver?|Oxigênio|Nitrogênio|Hélio|Gás carbônico|Mesmo assim, quase 80% do ar é nitrogênio.
+1|Até quanto a coruja consegue girar a cabeça?|270 graus|90 graus|180 graus|360 graus|Ela precisa virar tudo isso porque não consegue mexer os olhos.
+1|Qual é o bicho mais rápido correndo na terra?|Guepardo|Leão|Cavalo|Avestruz|Ele passa dos 100 km/h, mas cansa em menos de um minuto.
+1|Qual órgão bombeia o sangue pelo corpo?|Coração|Pulmão|Fígado|Rim|Ele bate umas 100 mil vezes por dia.
+1|Qual é a estrela mais perto da Terra?|O Sol|Sirius|Estrela Polar|Betelgeuse|A luz dele leva uns 8 minutos para chegar aqui.
+1|Quantos planetas tem o Sistema Solar?|8|9|10|12|Plutão perdeu a vaga em 2006 e virou planeta-anão.
+1|Qual é o maior planeta do Sistema Solar?|Júpiter|Saturno|Terra|Netuno|Caberiam mais de mil Terras dentro dele.
+1|Qual é o único mamífero que voa de verdade?|Morcego|Esquilo-voador|Avestruz|Ornitorrinco|O esquilo-voador só plana.
+1|Qual é o maior roedor do mundo?|Capivara|Castor|Paca|Ratazana|Uma adulta pode passar dos 60 kg.
+1|O que provavelmente acabou com os dinossauros?|A queda de um asteroide|Uma doença|Os homens das cavernas|Um eclipse|Foi há 66 milhões de anos. Gente só apareceu muito depois.
+1|Qual mosquito transmite a dengue?|Aedes aegypti|Borrachudo|Mosca-varejeira|Barbeiro|Ele põe ovo em água parada: vaso, pneu, calha entupida.
+1|Que vitamina o corpo fabrica quando toma sol?|D|C|A|B12|Ela ajuda os ossos a aproveitar o cálcio.
+1|Qual parte da planta costuma fazer a fotossíntese?|Folha|Raiz|Flor|Semente|Ela usa a luz do sol para fabricar o alimento da planta.
+1|Quem criou a teoria da relatividade?|Albert Einstein|Isaac Newton|Galileu Galilei|Stephen Hawking|Ele ganhou o Nobel por outro trabalho, sobre a luz.
+1|Uma maçã teria inspirado qual cientista a pensar na gravidade?|Isaac Newton|Albert Einstein|Charles Darwin|Arquimedes|Que ela caiu na cabeça dele é só lenda.
+1|A que temperatura a água ferve ao nível do mar?|100 °C|60 °C|80 °C|90 °C|No alto da serra ela ferve um pouco antes.
+1|Qual é o maior felino das Américas?|Onça-pintada|Onça-parda|Jaguatirica|Gato-do-mato|A mordida dela é uma das mais fortes entre os felinos.
+1|Qual bicho aparece na nota de 200 reais?|Lobo-guará|Onça-pintada|Garoupa|Arara|A nota foi lançada em 2020.
+1|Como se chama o som que a coruja faz?|Pio|Arrulho|Cacarejo|Grasnido|Arrulho é do pombo, e grasnido é do pato.
+1|O raio nunca cai duas vezes no mesmo lugar.|Mentira|Verdade|Cai sim. O Cristo Redentor leva alguns todo ano.
+1|Para a ciência, o tomate é um fruto.|Verdade|Mentira|Ele nasce da flor e guarda as sementes, então é fruto.
+1|Golfinho é peixe.|Mentira|Verdade|É mamífero: respira ar e mama quando filhote.
+1|Quantos dedos tem uma pessoa, somando mãos e pés?|20|10|15|18|Nas mãos, o polegar é o único dedo com só dois ossos.
+2|Quantos corações tem um polvo?|3|1|2|8|Dois cuidam das brânquias, e um do resto do corpo.
+2|Qual é o maior osso do corpo humano?|Fêmur|Tíbia|Úmero|Costela|Fica na coxa e aguenta várias vezes o peso do corpo.
+2|Qual é o maior órgão do corpo humano?|Pele|Fígado|Intestino|Pulmão|Esticada, ela cobre quase dois metros quadrados.
+2|Qual é o símbolo químico do ouro?|Au|Ou|Ag|Or|Vem do latim "aurum". Ag é a prata.
+2|Qual metal é líquido na temperatura ambiente?|Mercúrio|Chumbo|Alumínio|Zinco|Era ele que ficava dentro dos termômetros antigos.
+2|Qual destes mamíferos bota ovo?|Ornitorrinco|Canguru|Morcego|Golfinho|Ele tem bico de pato, rabo de castor e ainda é venenoso.
+2|Qual é a ave símbolo do Brasil?|Sabiá-laranjeira|Arara-azul-grande|Tucano|Beija-flor|É oficial desde 2002.
+2|Qual bicho aparece na nota de 50 reais?|Onça-pintada|Lobo-guará|Garoupa|Mico-leão-dourado|A garoupa é a de 100, e o mico é o de 20.
+2|Quantos ossos tem o corpo de um adulto?|206|256|306|406|O bebê nasce com mais. Alguns se juntam enquanto ele cresce.
+2|Qual é o planeta mais quente do Sistema Solar?|Vênus|Mercúrio|Marte|Júpiter|Mercúrio está mais perto do Sol, mas o ar de Vênus prende o calor.
+2|O que quer dizer a palavra "dinossauro"?|Lagarto terrível|Dente gigante|Ave antiga|Rei da terra|Vem do grego. O nome foi criado por um inglês no século 19.
+2|Quem descobriu a penicilina?|Alexander Fleming|Louis Pasteur|Marie Curie|Oswaldo Cruz|Foi sem querer, em 1928, por causa de um mofo.
+2|Quem foi a primeira pessoa a ganhar dois prêmios Nobel?|Marie Curie|Albert Einstein|Alexander Fleming|Thomas Edison|Um de Física e um de Química. Os cadernos dela são radioativos até hoje.
+2|Qual inseto dança para avisar as colegas onde tem flor?|Abelha|Formiga|Borboleta|Joaninha|A dança mostra a direção e a distância.
+2|Qual camada protege a Terra dos raios ultravioleta?|De ozônio|De nuvens|De poeira|De gelo|O buraco nela vem diminuindo desde que proibiram certos gases.
+2|Qual fase vem logo depois da Lua Nova?|Crescente|Minguante|Cheia|Azul|O ciclo inteiro dura uns 29 dias e meio.
+2|Quantas câmaras tem o coração humano?|4|1|2|3|São dois átrios e dois ventrículos.
+2|Qual aparelho registra os terremotos?|Sismógrafo|Barômetro|Termômetro|Velocímetro|Já o barômetro mede a pressão do ar.
+2|Qual peixe da Amazônia dá choque?|Poraquê|Pirarucu|Tambaqui|Tucunaré|O choque pode passar dos 800 volts.
+2|Qual inseto transmite a doença de Chagas?|Barbeiro|Pernilongo|Abelha|Grilo|Quem descobriu tudo foi o brasileiro Carlos Chagas, em 1909.
+2|Por que o céu é azul?|O ar espalha mais a luz azul|Ele reflete a cor do mar|Tem poeira azul lá em cima|O Sol é azul por dentro|No pôr do sol a luz atravessa mais ar, e sobra o laranja.
+2|Qual gás as plantas tiram do ar na fotossíntese?|Gás carbônico|Oxigênio|Hélio|Hidrogênio|E elas devolvem oxigênio.
+2|Qual é o mineral mais duro da natureza?|Diamante|Quartzo|Topázio|Rubi|Só um diamante risca outro diamante.
+2|Quantos litros de sangue tem um adulto, mais ou menos?|5|8|12|20|Dá umas duas garrafas PET grandes e meia.
+2|A coruja enxerga bem de noite porque tem olhos…|Grandes e cheios de bastonetes|Que brilham sozinhos no escuro|Iguais aos da mosca|Que veem o calor dos bichos|Bastonetes são as células que pegam até a luz mais fraquinha.
+2|Qual destes bichos dorme de ponta-cabeça?|Morcego|Coruja|Tatu|Gambá|Os tendões travam sozinhos, então ele não cai.
+2|Quem propôs a teoria da evolução pela seleção natural?|Charles Darwin|Isaac Newton|Gregor Mendel|Carl Sagan|Ele passou pelo Brasil em 1832, na viagem do navio Beagle.
+3|O que a entomologia estuda?|Insetos|Palavras|Rochas|Estrelas|A origem das palavras é com a etimologia.
+3|Qual planeta gira praticamente deitado?|Urano|Netuno|Saturno|Marte|O eixo dele é inclinado em 98 graus.
+3|Qual é o menor osso do corpo humano?|Estribo|Martelo|Falange|Patela|Fica dentro do ouvido e tem uns 3 milímetros.
+3|Qual é o elemento mais comum do universo?|Hidrogênio|Oxigênio|Carbono|Ferro|É o combustível das estrelas.
+3|Quantos cromossomos tem uma célula humana comum?|46|23|48|64|Metade veio da mãe e metade veio do pai.
+3|Qual bicho tem impressão digital parecida com a nossa?|Coala|Panda|Golfinho|Tatu|É tão parecida que confunde até no microscópio.
+3|Qual é a velocidade aproximada da luz?|300 mil km por segundo|300 mil km por hora|30 mil km por segundo|3 mil km por segundo|Em um segundo ela daria sete voltas e meia na Terra.
+3|De que cor é o sangue do polvo?|Azul|Verde|Amarelo|Roxo|É porque ele usa cobre no lugar do ferro.
+3|Qual destes animais vive mais tempo?|Tubarão-da-groenlândia|Elefante|Tartaruga-gigante|Baleia-azul|Estimam que ele passe dos 250 anos.
+3|Vital Brazil ficou famoso por criar o quê?|Soro contra veneno de cobra|Vacina contra a gripe|Aparelho de raio X|Remédio para a malária|Ele foi o primeiro diretor do Instituto Butantan.
+3|Qual é a temperatura mais baixa possível, o zero absoluto?|−273 °C|−100 °C|−180 °C|−500 °C|Nessa temperatura as partículas praticamente param.
+3|Qual é a maior lua do Sistema Solar?|Ganimedes|Titã|Europa|A nossa Lua|Ela gira em volta de Júpiter e é maior que o planeta Mercúrio.
+3|Em que camada da atmosfera ficam quase todas as nuvens?|Troposfera|Estratosfera|Mesosfera|Termosfera|É a camada mais baixa, onde a gente vive.
+3|Quem foi o "pai" da genética, que estudou ervilhas?|Gregor Mendel|Charles Darwin|Louis Pasteur|Linus Pauling|Ele era monge e plantou milhares de pés de ervilha no mosteiro.
+2|Como se chama o medo de aranha?|Aracnofobia|Claustrofobia|Acrofobia|Agorafobia|Claustrofobia é de lugar fechado, e acrofobia é de altura.
+[arte]
+1|Quem pintou a Mona Lisa?|Leonardo da Vinci|Michelangelo|Van Gogh|Picasso|Ela é pequena: tem só 77 por 53 centímetros.
+1|Quantas cordas tem um violão comum?|6|3|4|5|Da mais fina para a mais grossa: mi, si, sol, ré, lá, mi.
+1|Quem é o Rei do Baião?|Luiz Gonzaga|Dominguinhos|Alceu Valença|Jackson do Pandeiro|Ele nasceu em Exu, no sertão de Pernambuco.
+1|Qual dupla eternizou "Evidências"?|Chitãozinho & Xororó|Zezé Di Camargo & Luciano|Leandro & Leonardo|Bruno & Marrone|Os autores são José Augusto e Paulo Sérgio Valle.
+1|Quem criou o Sítio do Picapau Amarelo?|Monteiro Lobato|Ziraldo|Mauricio de Sousa|Machado de Assis|Ele nasceu em Taubaté, aqui no estado de São Paulo.
+1|Quem criou a Turma da Mônica?|Mauricio de Sousa|Ziraldo|Monteiro Lobato|Walt Disney|A Mônica existe de verdade: é filha dele.
+1|Qual banda gravou "Hey Jude" e "Yesterday"?|The Beatles|Rolling Stones|Queen|ABBA|Eles eram de Liverpool, na Inglaterra.
+1|Quem era o vocalista do Queen?|Freddie Mercury|David Bowie|Mick Jagger|Elton John|O nome de batismo dele era Farrokh Bulsara.
+1|Quem é o Rei do Pop?|Michael Jackson|Elvis Presley|Prince|Justin Timberlake|"Thriller" é o disco mais vendido da história.
+1|Qual dança de Pernambuco usa uma sombrinha colorida?|Frevo|Forró|Axé|Carimbó|A palavra "frevo" vem de "ferver".
+1|"Garota de Ipanema" é de qual estilo?|Bossa nova|Samba-enredo|Sertanejo|Rock|É uma das músicas mais regravadas do mundo.
+1|Complete a dupla caipira: Tonico e…|Tinoco|Tião|Teodoro|Toninho|Eles eram chamados de "a dupla coração do Brasil".
+1|Quem ficou conhecida como Rainha da Sofrência?|Marília Mendonça|Ivete Sangalo|Paula Fernandes|Anitta|Ela nasceu em Cristianópolis, em Goiás.
+1|Quem canta "Ai Se Eu Te Pego"?|Michel Teló|Gusttavo Lima|Luan Santana|Wesley Safadão|Em 2012 ela tocou em rádios do mundo inteiro.
+1|Qual cantora fez "Waka Waka", da Copa de 2010?|Shakira|Anitta|Karol G|Jennifer Lopez|Ela é colombiana, de Barranquilla.
+1|Na escala, qual nota vem depois do mi?|Fá|Sol|Ré|Si|Dó, ré, mi, fá, sol, lá, si.
+1|Quantas são as notas musicais?|7|8|10|12|Contando os sustenidos, são 12 sons.
+1|Quem escreveu "Romeu e Julieta"?|William Shakespeare|Victor Hugo|Camões|Miguel de Cervantes|Na peça, os dois se conhecem e morrem em menos de uma semana.
+1|"Asa Branca" fala de qual problema?|A seca|A enchente|O trânsito|A guerra|A asa-branca é uma pomba que vai embora quando falta água.
+1|Quem escreveu "Dom Casmurro"?|Machado de Assis|José de Alencar|Jorge Amado|Monteiro Lobato|Capitu traiu ou não? Dá para ler na Biblioteca da Coruja.
+1|Qual pintor cortou um pedaço da própria orelha?|Van Gogh|Monet|Picasso|Rembrandt|Ele pintou "A Noite Estrelada" olhando pela janela de um hospital.
+1|Qual banda gravou "Faroeste Caboclo"?|Legião Urbana|Capital Inicial|Titãs|Skank|A música tem mais de nove minutos e nenhum refrão.
+1|"P do Pecado" é sucesso de qual grupo com Simone Mendes?|Menos É Mais|Sorriso Maroto|Turma do Pagode|Revelação|Foi a música mais tocada do Brasil em 2025.
+1|Qual era o instrumento de Luiz Gonzaga?|Sanfona|Viola|Pandeiro|Rabeca|Ele tocava de chapéu de couro e gibão de vaqueiro.
+1|O BTS é um grupo de qual país?|Coreia do Sul|Japão|China|Tailândia|O estilo se chama k-pop, o pop coreano.
+1|Quem cantava "Maluco Beleza"?|Raul Seixas|Tim Maia|Belchior|Zé Ramalho|É dele também "Metamorfose Ambulante".
+1|Qual instrumento tem 88 teclas?|Piano|Sanfona|Violino|Escaleta|São 52 brancas e 36 pretas.
+2|"Jetski", hit de 2026, é de qual DJ com MC Meno K e Melody?|Pedro Sampaio|Alok|Dennis|Vintage Culture|Foi a segunda mais tocada do Brasil no primeiro semestre.
+2|"Tubarões" é sucesso de qual dupla?|Diego & Victor Hugo|Jorge & Mateus|Henrique & Juliano|Zé Neto & Cristiano|Foi a segunda mais tocada do Brasil em 2025.
+2|Quem canta "Eu Te Seguro", a mais tocada do começo de 2026?|Panda|Luan Santana|João Gomes|Murilo Huff|Ela levou o sertanejo de volta ao primeiro lugar.
+2|Quem compôs "Trem das Onze"?|Adoniran Barbosa|Noel Rosa|Cartola|Paulo Vanzolini|Ele nasceu em Valinhos, no interior de São Paulo.
+2|Quem pintou o "Abaporu"?|Tarsila do Amaral|Anita Malfatti|Candido Portinari|Di Cavalcanti|Ela nasceu em Capivari, no interior paulista.
+2|Quem pintou "Guernica"?|Pablo Picasso|Salvador Dalí|Joan Miró|Francisco Goya|O quadro mostra o horror de um bombardeio na Espanha.
+2|Quem pintou o teto da Capela Sistina?|Michelangelo|Leonardo da Vinci|Rafael|Donatello|Levou quatro anos, e ele se achava mais escultor que pintor.
+2|Qual compositor fez a Nona Sinfonia já surdo?|Beethoven|Mozart|Bach|Vivaldi|Na estreia, tiveram que virar ele para ver o povo aplaudindo.
+2|Quem escreveu "Grande Sertão: Veredas"?|Guimarães Rosa|Graciliano Ramos|Euclides da Cunha|Rachel de Queiroz|Ele era médico, diplomata e falava várias línguas.
+2|Quem escreveu "Vidas Secas"?|Graciliano Ramos|Jorge Amado|José Lins do Rego|Guimarães Rosa|A cachorra da história se chama Baleia.
+2|Quem escreveu "O Pequeno Príncipe"?|Saint-Exupéry|Júlio Verne|Victor Hugo|Lewis Carroll|Ele também era piloto de avião.
+2|Quem escreveu "Dom Quixote"?|Miguel de Cervantes|Pablo Neruda|García Márquez|Camões|O fiel escudeiro se chama Sancho Pança.
+2|Quem escreveu "Capitães da Areia"?|Jorge Amado|Machado de Assis|Ariano Suassuna|Érico Veríssimo|A história se passa em Salvador, na Bahia.
+2|Quem escreveu o poema da pedra no meio do caminho?|Carlos Drummond de Andrade|João Cabral de Melo Neto|Manuel Bandeira|Vinicius de Moraes|Ele nasceu em Itabira, Minas Gerais.
+2|Qual pintor fez relógios derretendo?|Salvador Dalí|Picasso|Van Gogh|Monet|O quadro se chama "A Persistência da Memória".
+2|A pintora Frida Kahlo era de qual país?|México|Espanha|Argentina|Cuba|Ela pintou mais de 50 autorretratos.
+2|Aleijadinho ficou famoso por fazer o quê?|Esculturas|Poemas|Óperas|Mapas|Os 12 profetas dele estão em Congonhas, Minas Gerais.
+2|Quem era o vocalista dos Mamonas Assassinas?|Dinho|Falcão|Supla|Tico Santa Cruz|A banda era de Guarulhos.
+2|Rita Lee ficou famosa em qual banda?|Os Mutantes|Secos & Molhados|Novos Baianos|Doces Bárbaros|Depois ela seguiu solo e virou a Rainha do Rock.
+2|Quem era a voz dos Secos & Molhados?|Ney Matogrosso|Raul Seixas|Cazuza|Caetano Veloso|Eles se apresentavam de rosto pintado.
+2|Cazuza cantava em qual banda antes da carreira solo?|Barão Vermelho|Legião Urbana|Kid Abelha|Paralamas do Sucesso|É dessa fase "Bete Balanço".
+2|"Construção" é música de quem?|Chico Buarque|Gilberto Gil|Milton Nascimento|Djavan|Todos os versos terminam em palavra proparoxítona.
+2|Quem criou o Menino Maluquinho?|Ziraldo|Mauricio de Sousa|Angeli|Laerte|Ele andava com uma panela na cabeça.
+2|A Semana de Arte Moderna de 1922 foi em qual cidade?|São Paulo|Rio de Janeiro|Paris|Ouro Preto|Foi no Theatro Municipal, e teve até vaia.
+3|Qual campineiro escreveu a ópera "O Guarani"?|Carlos Gomes|Villa-Lobos|Tom Jobim|Ernesto Nazareth|É a música que abre "A Voz do Brasil".
+3|Quem pintou "Guerra e Paz", painel gigante da sede da ONU?|Candido Portinari|Tarsila do Amaral|Diego Rivera|Di Cavalcanti|Ele nasceu numa fazenda de café em Brodowski, São Paulo.
+3|Quem escreveu "A Hora da Estrela"?|Clarice Lispector|Cecília Meireles|Cora Coralina|Lygia Fagundes Telles|Ela nasceu na Ucrânia e chegou ao Brasil bebê.
+3|Qual cantora tinha o apelido de "Pimentinha"?|Elis Regina|Gal Costa|Maria Bethânia|Nara Leão|Quem deu o apelido foi Vinicius de Moraes.
+3|Quem compôs "Carinhoso"?|Pixinguinha|Cartola|Ary Barroso|Noel Rosa|A letra veio anos depois, feita por João de Barro, o Braguinha.
+3|"Os Sertões", de Euclides da Cunha, conta qual guerra?|Canudos|Paraguai|Farrapos|Contestado|Ele foi para lá como jornalista.
+3|Quem escreveu "Cem Anos de Solidão"?|Gabriel García Márquez|Pablo Neruda|Jorge Luis Borges|Mario Vargas Llosa|A história se passa em Macondo, uma cidade inventada.
+3|Qual poeta de Goiás publicou o primeiro livro aos 75 anos?|Cora Coralina|Cecília Meireles|Adélia Prado|Rachel de Queiroz|Ela ganhava a vida fazendo doces.
+3|Quem esculpiu "O Pensador"?|Auguste Rodin|Michelangelo|Aleijadinho|Victor Brecheret|Ele foi criado para ficar em cima de uma porta.
+3|De quem é a música do balé "O Lago dos Cisnes"?|Tchaikovsky|Beethoven|Chopin|Mozart|"O Quebra-Nozes" também é dele.
+3|Qual destes é um instrumento de percussão?|Cuíca|Cavaquinho|Flauta|Rabeca|O som sai esfregando uma vareta presa no couro.
+3|Como se chama a pintura feita na parede com a massa ainda úmida?|Afresco|Aquarela|Xilogravura|Mosaico|O teto da Capela Sistina foi feito assim.
+3|Quem escreveu "O Cortiço"?|Aluísio Azevedo|Machado de Assis|Lima Barreto|José de Alencar|Está de graça na Biblioteca da Coruja.
+[telinha]
+1|Que filme é este? 🦁👑|O Rei Leão|Madagascar|Mogli|Zootopia|O lema "Hakuna Matata" quer dizer "sem problemas" em suaíli.
+1|Que filme é este? 🚢🧊💔|Titanic|Procurando Nemo|Moana|Piratas do Caribe|Foi dirigido por James Cameron, o mesmo de "Avatar".
+1|Que filme é este? 🐠🔍|Procurando Nemo|Tubarão|A Pequena Sereia|Moana|O Nemo é um peixe-palhaço.
+1|Que filme é este? 👻🚫🔫|Os Caça-Fantasmas|Gasparzinho, o Fantasminha|O Iluminado|Scooby-Doo|A música-tema pergunta: "Quem você vai chamar?"
+1|Que filme é este? 🎈🏠👴|Up: Altas Aventuras|Balão Mágico|Encanto|O Mágico de Oz|O velhinho se chama Carl, e o escoteiro, Russell.
+1|Qual herói ganhou poderes com uma picada de aranha?|Homem-Aranha|Batman|Homem-Formiga|Superman|O nome dele é Peter Parker.
+1|Onde o Chaves costuma se esconder?|No barril|Na caixa-d'água|Na geladeira|No telhado|Mas ele mesmo diz que mora no número 8 da vila.
+1|Quem é a mãe do Quico?|Dona Florinda|Dona Clotilde|Dona Neves|Chiquinha|A Dona Clotilde é a "Bruxa do 71".
+1|Quantos meses de aluguel o Seu Madruga vive devendo?|14|6|10|12|E o coitado do Seu Barriga nunca recebe.
+1|"Chaves" foi gravado em qual país?|México|Argentina|Espanha|Colômbia|O nome original é "El Chavo del Ocho".
+1|Quem é o patrulheiro espacial de "Toy Story"?|Buzz Lightyear|Senhor Cabeça de Batata|Woody|Rex|O nome é homenagem ao astronauta Buzz Aldrin.
+1|Em qual escola Harry Potter estuda magia?|Hogwarts|Nárnia|Oz|Nevermore|O trem sai da plataforma nove e três quartos.
+1|Quem vive num abacaxi no fundo do mar?|Bob Esponja|Patrick|Nemo|Ariel|O vizinho mal-humorado é o Lula Molusco.
+1|Qual encanador de bigode pula em cogumelos?|Mario|Sonic|Link|Pac-Man|O irmão dele, de verde, é o Luigi.
+1|Qual Pokémon anda sempre com o Ash?|Pikachu|Charizard|Meowth|Eevee|No primeiro episódio, o Pikachu nem queria obedecer.
+1|Que bicho é o Sonic?|Ouriço|Rato|Gato|Raposa|O amigo raposa dele se chama Tails.
+1|Qual é a cor do Shrek?|Verde|Azul|Roxo|Laranja|Ele vive num pântano com o Burro sempre por perto.
+1|De que cor é a Galinha Pintadinha?|Azul|Amarela|Vermelha|Verde|Os clipes dela têm bilhões de visualizações.
+1|Quem é o melhor amigo do João Grilo em "O Auto da Compadecida"?|Chicó|Severino|Eurico|Antônio Moraes|"Não sei, só sei que foi assim!"
+1|Quem vira onça na novela "Pantanal"?|Juma Marruá|Filó|Maria Bruaca|Guta|A novela é de Benedito Ruy Barbosa, paulista de Gália.
+1|Em qual novela Nina se vinga da Carminha?|Avenida Brasil|Senhora do Destino|A Favorita|O Clone|A história das duas começa num lixão.
+1|Quem apresentava o "Show do Milhão"?|Silvio Santos|Faustão|Gugu|Raul Gil|Antes da TV, ele foi camelô nas ruas do Rio.
+1|Qual filme deu ao Brasil o Oscar em 2025?|Ainda Estou Aqui|Cidade de Deus|Central do Brasil|O Agente Secreto|Foi o primeiro Oscar de um filme brasileiro.
+1|Quem é o ator principal de "O Agente Secreto"?|Wagner Moura|Selton Mello|Rodrigo Santoro|Lázaro Ramos|Foi o primeiro brasileiro indicado ao Oscar de Melhor Ator.
+1|Quem é o pai do Luke em "Star Wars"?|Darth Vader|Obi-Wan|Yoda|Han Solo|A revelação está em "O Império Contra-Ataca".
+1|Qual é a identidade secreta do Batman?|Bruce Wayne|Clark Kent|Tony Stark|Peter Parker|O mordomo dele se chama Alfred.
+1|O boneco de neve de "Frozen" se chama…|Olaf|Sven|Kristoff|Hans|Sven é a rena.
+1|Qual cachorro resolve mistérios com a turma?|Scooby-Doo|Pluto|Pateta|Marley|Ele aceita tudo em troca de um biscoito Scooby.
+1|O que deixa o Popeye forte?|Espinafre|Feijão|Banana|Leite|A namorada dele se chama Olívia Palito.
+1|Em "La Casa de Papel", os ladrões têm nome de quê?|Cidades|Planetas|Cores|Animais|Tóquio, Berlim, Rio, Nairóbi, Denver…
+1|Na turma do Sítio, quem é a boneca de pano?|Emília|Narizinho|Cuca|Tia Nastácia|Ela começou a falar depois de tomar uma pílula.
+1|Quantas esferas do dragão o Goku precisa juntar?|7|3|5|6|Juntou todas, aparece o dragão Shenlong.
+2|Que filme é este? 🦖🏝️🧬|Jurassic Park|King Kong|Godzilla|A Era do Gelo|O dono do parque tinha sangue de dinossauro preso em âmbar.
+2|Que filme é este? 🍫🏭🎩|A Fantástica Fábrica de Chocolate|O Estranho Mundo de Jack|Chocolate com Pimenta|Ratatouille|O dono da fábrica é Willy Wonka.
+2|Que filme é este? 🐀👨‍🍳🍲|Ratatouille|Stuart Little|O Corcunda de Notre Dame|Por Água Abaixo|Ratatouille é um ensopado francês de legumes.
+2|Quem dirigiu "Ainda Estou Aqui"?|Walter Salles|Fernando Meirelles|Kleber Mendonça Filho|José Padilha|Ele também dirigiu "Central do Brasil".
+2|Quem faz Eunice Paiva em "Ainda Estou Aqui"?|Fernanda Torres|Gloria Pires|Andrea Beltrão|Marieta Severo|A mãe dela, Fernanda Montenegro, faz a mesma personagem idosa.
+2|Qual filme ganhou o Oscar de Melhor Filme em 2026?|Uma Batalha Após a Outra|O Agente Secreto|Valor Sentimental|Pecadores|Levou seis estatuetas. O diretor é Paul Thomas Anderson.
+2|Qual é o grupo das "Guerreiras do K-Pop"?|HUNTR/X|BLACKPINK|TWICE|Saja Boys|Saja Boys é o grupo rival, formado por demônios.
+2|De que metal são as garras do Wolverine?|Adamantium|Vibranium|Titânio|Prata|O nome dele de verdade é Logan (ou James Howlett).
+2|Qual carro vira máquina do tempo em "De Volta para o Futuro"?|DeLorean|Mustang|Fusca|Cadillac|Ele precisa chegar a 140 km/h para viajar.
+2|Qual foi o primeiro longa animado da Disney?|Branca de Neve|Cinderela|Bambi|Pinóquio|É de 1937, e muita gente achou que seria um fracasso.
+2|Qual foi o primeiro filme feito todo em computação gráfica?|Toy Story|Shrek|Vida de Inseto|Procurando Nemo|É de 1995.
+2|Em "O Rei do Gado", os Mezenga brigam com qual família?|Berdinazi|Rosado|Albuquerque|Rezende|As duas disputavam um pedaço de terra na divisa.
+2|Quem matou Odete Roitman em "Vale Tudo", na versão de 1988?|Leila|Maria de Fátima|Raquel|Heleninha|E foi por engano: ela queria acertar outra pessoa.
+2|Quem escreveu "O Auto da Compadecida"?|Ariano Suassuna|Dias Gomes|Jorge Amado|Nelson Rodrigues|A peça é de 1955.
+2|Qual jogo de encaixar blocos nasceu na União Soviética?|Tetris|Pac-Man|Pong|Candy Crush|O criador é Alexey Pajitnov, em 1984.
+2|No Minecraft, qual monstro verde chega quieto e explode?|Creeper|Zumbi|Enderman|Esqueleto|Ele nasceu de um erro: era para ser um porco.
+2|Qual lutador brasileiro é verde em "Street Fighter"?|Blanka|Ryu|Dhalsim|Guile|O golpe dele dá choque, igual ao poraquê.
+2|Os Simpsons moram em qual cidade?|Springfield|South Park|Gotham|Quahog|Os personagens têm só quatro dedos em cada mão.
+2|O que Walter White ensinava antes de "Breaking Bad"?|Química|Física|História|Matemática|A série se passa em Albuquerque, no Novo México.
+2|Em "Matrix", Neo toma a pílula de que cor?|Vermelha|Azul|Verde|Preta|A azul faria ele esquecer tudo.
+2|O Pantera Negra é rei de qual país inventado?|Wakanda|Genóvia|Sokovia|Latvéria|É de lá que vem o vibranium do escudo do Capitão América.
+2|Nino, do "Castelo Rá-Tim-Bum", tem quantos anos?|300|12|100|1.000|Ele é aprendiz de feiticeiro e nunca foi à escola.
+2|Que bicho é a Celeste, do "Castelo Rá-Tim-Bum"?|Cobra|Coruja|Gata|Lagartixa|Ela mora na árvore que fica no meio do castelo.
+2|Na trilogia, o que Frodo precisa destruir?|Um anel|Uma espada|Uma coroa|Um mapa|"O Senhor dos Anéis" ganhou 17 Oscars somando os três filmes.
+3|Quantos Oscars o filme "Titanic" ganhou?|11|7|9|14|Empata com "Ben-Hur" e "O Retorno do Rei".
+3|Quem dirigiu "Cidade de Deus"?|Fernando Meirelles|Walter Salles|Glauber Rocha|Hector Babenco|O filme teve quatro indicações ao Oscar.
+3|Qual atriz brasileira foi indicada ao Oscar por "Central do Brasil"?|Fernanda Montenegro|Sônia Braga|Marília Pêra|Fernanda Torres|A filha dela foi indicada 26 anos depois.
+3|Como se chama o café onde a turma de "Friends" se encontra?|Central Perk|Starbucks|Monk's|Luke's|É um trocadilho com o Central Park.
+3|Quem ganhou o Oscar de Melhor Ator em 2026?|Michael B. Jordan|Leonardo DiCaprio|Timothée Chalamet|Wagner Moura|Foi por "Pecadores", em que ele faz dois irmãos gêmeos.
+3|O "Bomba Patch" é uma versão brasileira de qual jogo?|Winning Eleven|International Superstar Soccer|FIFA|Elifoot|Virou febre no PlayStation 2, com times e narração daqui.
+3|Qual diretor faz uma pontinha em quase todos os próprios filmes?|Alfred Hitchcock|Steven Spielberg|James Cameron|Tim Burton|Ele é chamado de mestre do suspense.
+3|Em qual jogo o Mario apareceu pela primeira vez?|Donkey Kong|Super Mario Bros.|Mario Kart|Pac-Man|Foi em 1981, e ele nem se chamava Mario ainda.
+3|Qual é o nome do cachorro do Tintim?|Milu|Rin Tin Tin|Ideiafix|Snoopy|Ideiafix é o cachorrinho do Obelix.
+3|Quem dublou o Burro do "Shrek" no original em inglês?|Eddie Murphy|Will Smith|Chris Rock|Jim Carrey|Ele também é o dragão Mushu no "Mulan" original.
+2|Quem dirigiu "E.T." e "Jurassic Park"?|Steven Spielberg|George Lucas|James Cameron|Ridley Scott|Ele também fez "Tubarão", de 1975.
+2|Em "Harry Potter", qual é a casa da cobra?|Sonserina|Grifinória|Corvinal|Lufa-Lufa|A do Harry é a Grifinória, do leão.
+3|Quem criou "Os Simpsons"?|Matt Groening|Walt Disney|Seth MacFarlane|Mike Judge|Homer, Marge, Lisa e Maggie são nomes da família dele.
+3|Qual foi o primeiro Melhor Filme do Oscar que não era em inglês?|Parasita|Roma|A Vida É Bela|O Tigre e o Dragão|É da Coreia do Sul e venceu em 2020.
+3|De qual novela é o bordão "Não é brinquedo, não!"?|O Clone|Terra Nostra|Laços de Família|Mulheres Apaixonadas|Quem dizia era a Dona Jura, do bar do pastel.
+3|Quem faz o Coringa no filme de 2019?|Joaquin Phoenix|Heath Ledger|Jack Nicholson|Jared Leto|Heath Ledger foi o Coringa de 2008 e também ganhou o Oscar.
+[esporte]
+1|Quantos jogadores cada time de futebol tem em campo?|11|10|9|12|Com menos de 7, o jogo acaba.
+1|Quantas Copas do Mundo a seleção masculina do Brasil ganhou?|5|2|3|4|1958, 1962, 1970, 1994 e 2002.
+1|Quem é chamado de Rei do Futebol?|Pelé|Maradona|Messi|Garrincha|Ele nasceu em Três Corações, Minas Gerais.
+1|Quem ganhou a Copa do Mundo de 2026?|Espanha|Argentina|França|Brasil|Foi 1 a 0 na Argentina, com gol na prorrogação.
+1|Quem ganhou a Copa do Mundo de 2022?|Argentina|França|Croácia|Brasil|A final contra a França acabou 3 a 3 e foi para os pênaltis.
+1|Qual país vai receber a Copa do Mundo Feminina de 2027?|Brasil|Estados Unidos|Alemanha|Japão|É a primeira vez que ela vem para a América do Sul.
+1|Quem foi o campeão brasileiro de 2026?|Flamengo|Palmeiras|Cruzeiro|Corinthians|O título veio com três rodadas de antecedência.
+1|Quem ganhou a Libertadores de 2026?|Palmeiras|Flamengo|Estudiantes|Fluminense|Foi 1 a 0 no Estudiantes, em Montevidéu.
+1|Contra qual seleção o Brasil perdeu de 7 a 1?|Alemanha|Argentina|Holanda|França|Foi na semifinal da Copa de 2014, no Mineirão.
+1|Qual time é o Timão?|Corinthians|Santos|Palmeiras|São Paulo|O mascote oficial é o mosqueteiro.
+1|Qual time é o Peixe?|Santos|Corinthians|Cruzeiro|Vasco|Pelé jogou quase a carreira inteira lá.
+1|Qual clube é o Tricolor Paulista?|São Paulo|Portuguesa|Santos|Ponte Preta|As três cores são vermelho, branco e preto.
+1|Em qual cidade fica o Maracanã?|Rio de Janeiro|São Paulo|Belo Horizonte|Porto Alegre|O estádio foi construído para a Copa de 1950.
+1|Rebeca Andrade brilha em qual esporte?|Ginástica artística|Natação artística|Judô|Salto em distância|Ela é de Guarulhos e tem seis medalhas olímpicas.
+1|Rayssa Leal, a Fadinha, compete em qual esporte?|Skate|Surfe|Patinação|Tênis|Ganhou a primeira medalha olímpica com 13 anos.
+1|Gabriel Medina é tricampeão mundial de quê?|Surfe|Skate|Vôlei|Judô|Ele é de Maresias, no litoral paulista.
+1|Ayrton Senna foi campeão mundial de Fórmula 1 quantas vezes?|3|4|5|7|1988, 1990 e 1991.
+1|Quantos anéis tem o símbolo das Olimpíadas?|5|6|7|8|Eles representam os cinco continentes.
+1|No basquete, a cesta de longe vale quantos pontos?|3|2|1|4|E o lance livre vale só um.
+1|Quantos jogadores cada time de vôlei tem em quadra?|6|7|8|9|Eles trocam de posição a cada vez que recuperam o saque.
+1|No xadrez, qual peça anda em L?|Cavalo|Torre|Bispo|Rainha|É a única que pode pular por cima das outras.
+1|Qual luta brasileira tem berimbau e roda?|Capoeira|Judô|Jiu-jítsu|Huka-huka|A roda de capoeira é patrimônio cultural da humanidade.
+1|Quanto tempo o peão precisa aguentar em cima do touro?|8 segundos|5 segundos|15 segundos|1 minuto|Só vale se ele segurar com uma mão só.
+1|Qual cidade paulista faz a Festa do Peão mais famosa do país?|Barretos|Americana|Jaguariúna|Botucatu|A festa existe desde 1956.
+1|Três gols do mesmo jogador num jogo têm qual nome?|Hat-trick|Bicicleta|Golaço|Dobradinha|O nome vem do críquete: quem conseguia ganhava um chapéu.
+1|No judô, qual é a cor da primeira faixa?|Branca|Preta|Amarela|Azul|O judô nasceu no Japão. Judô quer dizer "caminho suave".
+1|Quem correu 100 metros em 9,58 segundos?|Usain Bolt|Carl Lewis|Michael Johnson|Tyson Gay|Foi em Berlim, em 2009. Ele é da Jamaica.
+2|Quem fez o gol do título na final da Copa de 2026?|Ferran Torres|Lamine Yamal|Rodri|Messi|Saiu logo no começo do segundo tempo da prorrogação.
+2|Qual goleiro passou dos 100 gols na carreira?|Rogério Ceni|Marcos|Dida|Taffarel|Ele jogou 25 anos no São Paulo.
+2|Quantas vezes Marta foi eleita a melhor do mundo?|6|3|4|5|Ela nasceu em Dois Riachos, Alagoas.
+2|Quantos quilômetros tem uma maratona, mais ou menos?|42|10|21|30|São 42.195 metros.
+2|Em que ano o Brasil ganhou a primeira Copa?|1958|1962|1966|1970|Foi na Suécia, com Pelé de 17 anos.
+2|Onde foi a Copa de 2002, a do penta?|Japão e Coreia do Sul|Estados Unidos e Canadá|França|Alemanha|Foi a primeira Copa em dois países.
+2|Quem foi o artilheiro da Copa de 2002, com 8 gols?|Ronaldo|Rivaldo|Ronaldinho|Klose|Ele fez os dois gols da final, com aquele cabelo de Cascão.
+2|Quem errou o pênalti que deu o tetra ao Brasil em 1994?|Roberto Baggio|Paolo Maldini|Franco Baresi|Del Piero|A bola passou por cima do gol de Taffarel.
+2|Quem ganhou do Brasil no Maracanã em 1950?|Uruguai|Itália|Argentina|Espanha|O jogo ficou conhecido como Maracanaço.
+2|Quem é o único jogador com três títulos de Copa do Mundo?|Pelé|Garrincha|Ronaldo|Maradona|1958, 1962 e 1970.
+2|Em qual estádio Pelé fez o gol mil?|Maracanã|Vila Belmiro|Pacaembu|Morumbi|Foi de pênalti, contra o Vasco, em 1969.
+2|Guga ganhou Roland Garros quantas vezes?|3|4|5|6|1997, 2000 e 2001. Ele desenhou um coração na quadra.
+2|Oscar Schmidt, o Mão Santa, era de qual esporte?|Basquete|Vôlei|Handebol|Tênis|Ele passou dos 49 mil pontos na carreira.
+2|João Fonseca é destaque em qual esporte?|Tênis|Surfe|Judô|Natação|Ele é carioca e usa uma direita que assusta.
+2|Hugo Calderano joga o quê?|Tênis de mesa|Badminton|Squash|Golfe|Em 2025 ele ganhou a Copa do Mundo do esporte.
+2|Quantas casas tem um tabuleiro de xadrez?|64|32|48|56|São 8 por 8, igual ao de damas mais comum.
+2|Qual é a distância da marca do pênalti até o gol?|11 metros|7 metros|9 metros|10 metros|A bola chega ao gol em menos de meio segundo.
+2|Em qual esporte existe o líbero?|Vôlei|Basquete|Handebol|Polo aquático|Ele usa camisa de cor diferente e só joga no fundo da quadra.
+2|Michael Phelps é o maior medalhista olímpico. Qual é o esporte dele?|Natação|Ginástica|Atletismo|Remo|São 28 medalhas, 23 de ouro.
+2|Isaquias Queiroz ganhou medalhas olímpicas em qual esporte?|Canoagem|Remo|Vela|Boxe|Ele é baiano, de Ubaitaba.
+2|Onde vão ser as Olimpíadas de 2028?|Los Angeles|Paris|Tóquio|Brisbane|Brisbane, na Austrália, recebe a de 2032.
+2|Michael Jordan foi seis vezes campeão por qual time?|Chicago Bulls|Los Angeles Lakers|Boston Celtics|Miami Heat|A camisa dele era a 23.
+2|Qual destes times caiu para a Série B em 2026?|Botafogo|Santos|Bahia|Vasco|Também caíram Internacional, Remo e Chapecoense.
+2|Quem ganhou o primeiro ouro olímpico do surfe, em Tóquio?|Italo Ferreira|Gabriel Medina|Filipe Toledo|Kelly Slater|Ele aprendeu a surfar em tampa de isopor, no Rio Grande do Norte.
+2|No tênis, depois do 30 vem qual ponto?|40|45|35|50|Dizem que a conta vem dos ponteiros de um relógio.
+3|Quem ficou em 3º lugar na Copa de 2026?|Inglaterra|França|Brasil|Portugal|Foi um jogão: 6 a 4 na França.
+3|Adhemar Ferreira da Silva foi bicampeão olímpico em qual prova?|Salto triplo|Maratona|100 metros|Salto com vara|Foi em 1952 e 1956. Duas estrelas do escudo do São Paulo são por causa dele.
+3|Qual foi o primeiro time brasileiro a ganhar a Libertadores?|Santos|Palmeiras|Cruzeiro|São Paulo|Foi em 1962, com Pelé, Coutinho e Pepe.
+3|Quem foi o primeiro brasileiro campeão de Fórmula 1?|Emerson Fittipaldi|Ayrton Senna|Nelson Piquet|José Carlos Pace|Foi em 1972, pela Lotus.
+3|Em qual Olimpíada o Brasil ganhou o primeiro ouro no vôlei?|Barcelona 1992|Atenas 2004|Los Angeles 1984|Seul 1988|O time tinha Tande, Giovane, Marcelo Negrão e Maurício.
+3|Quem participou de quatro títulos do Brasil em Copas?|Zagallo|Pelé|Cafu|Parreira|Duas como jogador, uma como técnico e uma como coordenador.
+3|Formiga jogou quantas Copas do Mundo?|7|4|5|6|De 1995 até 2019, com 41 anos.
+3|Qual lutador tinha o apelido de "Galo de Ouro"?|Éder Jofre|Popó|Maguila|Anderson Silva|Ele é considerado o maior boxeador brasileiro.
+3|Quantos minutos tem cada quarto de um jogo da NBA?|12|6|8|10|No basquete das Olimpíadas são 10.
+3|Qual país criou o tênis de mesa?|Inglaterra|China|Japão|Coreia do Sul|No começo, usavam rolha de champanhe como bolinha.
+3|Qual prova do atletismo tem obstáculos e um fosso com água?|3.000 m com obstáculos|110 m com barreiras|Decatlo|Maratona|Ela nasceu de corridas entre uma igreja e outra.
+2|Quem ganhou mais vezes a Bola de Ouro?|Messi|Cristiano Ronaldo|Cruyff|Zidane|São oito. Cristiano Ronaldo tem cinco.
+3|No primeiro jogo de basquete, o que servia de cesta?|Cesto de pêssegos|Balde de leite|Rede de pesca|Chapéu|Foi em 1891. Alguém subia numa escada para pegar a bola de volta.
+3|No futebol americano, quantos pontos vale o touchdown?|6|7|8|10|O chute extra, logo depois, vale mais um.
+3|Quem foi a primeira brasileira com ouro olímpico individual?|Maurren Maggi|Rebeca Andrade|Sarah Menezes|Ketleyn Quadros|Foi no salto em distância, em Pequim 2008.
+3|Desde que ano as mulheres correm a maratona olímpica?|1984|1936|1960|1972|Antes achavam que a prova era longa demais para elas.
+[roca]
+1|O curau é feito de quê?|Milho verde|Mandioca|Arroz|Batata-doce|No Nordeste ele se chama canjica.
+1|A pamonha é embrulhada em quê?|Palha de milho|Folha de bananeira|Papel-alumínio|Folha de couve|Da espiga se aproveita quase tudo.
+1|Qual é o feijão da feijoada mais famosa?|Preto|Branco|Fradinho|Verde|O fradinho é o do acarajé.
+1|O pão de queijo é típico de qual estado?|Minas Gerais|São Paulo|Goiás|Bahia|O segredo é o polvilho, que vem da mandioca.
+1|O fubá é feito de qual grão?|Milho|Trigo|Arroz|Aveia|É ele que faz a polenta e o bolo de fubá.
+1|Quantas pernas tem o Saci?|1|2|3|Nenhuma|Ele usa gorro vermelho e viaja no redemoinho.
+1|O que o Curupira tem de diferente nos pés?|São virados para trás|São cascos de cavalo|São feitos de ferro|Ele não tem pés|Assim o caçador segue o rastro para o lado errado.
+1|O que sai do pescoço da Mula sem Cabeça?|Fogo|Água|Fumaça de cachimbo|Vaga-lumes|Dizem que ela corre na noite de quinta para sexta.
+1|Onde vive a Iara?|Nos rios|Nas nuvens|Nas cavernas|No telhado|Ela também é chamada de Mãe-d'Água.
+1|Qual santo casamenteiro é festejado em 13 de junho?|Santo Antônio|São João|São Pedro|São José|São João é dia 24, e São Pedro é dia 29.
+1|Na quadrilha, depois de "Olha a cobra!", o povo grita o quê?|É mentira!|Socorro!|Viva São João!|Pega ela!|A quadrilha veio dos salões da França.
+1|Como se chama o filhote da vaca?|Bezerro|Potro|Cabrito|Leitão|Potro é o filhote da égua, e leitão é o da porca.
+1|Como se chama o filhote da égua?|Potro|Bezerro|Cordeiro|Pinto|Ele fica em pé menos de duas horas depois de nascer.
+1|Quantos dias leva para chocar um ovo de galinha?|21|28|35|45|No Quiz da Coruja é bem mais rápido!
+1|A rapadura é feita de quê?|Cana-de-açúcar|Milho|Mandioca|Beterraba|É o caldo da cana fervido até endurecer.
+1|Qual ferramenta se usa para capinar a horta?|Enxada|Machado|Serrote|Martelo|O cabo dela costuma ser de guatambu, uma madeira leve e forte.
+1|Qual ave parece gritar "tô fraco"?|Galinha-d'angola|Quero-quero|Bem-te-vi|Marreco|Ela é ótima para comer carrapato e avisar de bicho estranho.
+1|O doce Romeu e Julieta junta queijo com quê?|Goiabada|Doce de leite|Mel|Banana|O nome pegou com uma propaganda antiga do Mauricio de Sousa.
+1|A paçoca é feita de quê?|Amendoim|Castanha|Coco|Gergelim|A paçoca salgada, do Nordeste, leva carne-seca.
+1|O que faz a massa do pão crescer?|Fermento|Sal|Manteiga|Açúcar|São fungos bem pequenos que soltam gás dentro da massa.
+1|Onde a jabuticaba nasce?|Grudada no tronco|Na ponta do galho|Debaixo da terra|Na raiz|Ela é brasileira e começa a fermentar um ou dois dias depois de colhida.
+1|Aipim e macaxeira são outros nomes de quê?|Mandioca|Batata-doce|Inhame|Abóbora|Ela já era a base da comida indígena antes de Cabral.
+1|Jerimum é outro nome de quê?|Abóbora|Melancia|Chuchu|Pepino|É assim que se fala no Nordeste.
+1|Mexerica e bergamota são nomes de qual fruta?|Tangerina|Laranja|Limão|Lichia|No Paraná muita gente chama de mimosa.
+1|Complete: "De grão em grão, a galinha…"|enche o papo|vira patrão|fica cansada|choca o ovo|Quer dizer que juntando aos poucos a gente chega lá.
+1|Complete: "Água mole em pedra dura, tanto bate até que…"|fura|seca|cansa|molha|É o ditado de quem não desiste.
+1|Complete: "Em casa de ferreiro, o espeto é de…"|pau|ferro|prata|churrasco|Vale para quem faz pros outros e não faz pra si.
+1|Complete: "A cavalo dado não se olha…"|os dentes|o preço|a sela|o rabo|É pelos dentes que se sabe a idade do cavalo.
+1|Complete: "Quem não tem cão caça com…"|gato|galinha|pau|rede|Tem quem diga que o certo era "caça como gato": sozinho.
+1|Qual árvore deu nome ao Brasil?|Pau-brasil|Ipê|Jequitibá|Seringueira|Da madeira saía uma tinta vermelha, cor de brasa.
+1|No interior, o que é "dar uma prosa"?|Conversar|Dormir|Brigar|Correr|De preferência com café passado na hora.
+1|Se alguém fala que o peixe era "um bitelo", ele era…|Grande|Pequeno|Estragado|Colorido|História de pescador sempre tem um bitelo.
+2|Qual planta dá o polvilho e a tapioca?|Mandioca|Milho|Trigo|Batata|A mandioca-brava precisa ser bem preparada para tirar o veneno.
+2|A mula é filha de qual cruzamento?|Jumento com égua|Cavalo com vaca|Cavalo com zebra|Burro com cabra|Quase sempre ela é estéril e não tem filhotes.
+2|Qual doce tem esse nome por causa de um candidato a presidente?|Brigadeiro|Quindim|Beijinho|Cajuzinho|Era o brigadeiro Eduardo Gomes, na eleição de 1945.
+2|Qual é o coletivo de porcos?|Vara|Matilha|Cardume|Alcateia|Matilha é de cães, e alcateia é de lobos.
+2|Qual é o coletivo de peixes?|Cardume|Enxame|Boiada|Bando|Enxame é de abelhas.
+2|Qual estado produz mais café no Brasil?|Minas Gerais|São Paulo|Espírito Santo|Bahia|E o Brasil é o maior produtor do mundo.
+2|Quantos quilos tem uma arroba de boi?|15|20|30|60|É por arroba que o gado é vendido.
+2|Qual raça branca de cupim é a mais comum no gado de corte do Brasil?|Nelore|Holandesa|Angus|Jersey|Ela veio da Índia e aguenta bem o calor.
+2|A vaca malhada de preto e branco, boa de leite, é de qual raça?|Holandesa|Nelore|Gir|Brahman|As manchas são como impressão digital: nenhuma é igual à outra.
+2|Para que serve o monjolo?|Socar grãos|Tirar leite|Cortar lenha|Assar pão|A água do córrego enche uma ponta, e a outra desce batendo.
+2|Qual assombração pisa na barriga de quem dorme de estômago cheio?|Pisadeira|Cuca|Iara|Boitatá|Ela vive nos telhados do interior paulista e de Minas.
+2|Qual assombração é de alguém tão ruim que nem a terra quis?|Corpo-Seco|Saci|Lobisomem|Curupira|O causo é dos mais contados no interior de São Paulo.
+2|O Boitatá é uma cobra de quê?|Fogo|Água|Ouro|Pedra|Ele protege os campos de quem põe fogo no mato.
+2|Segundo a crença, qual filho homem vira lobisomem?|O sétimo|O primeiro|O terceiro|O caçula de dois|Ele se transforma em noite de lua cheia, numa encruzilhada.
+2|No Sítio do Picapau Amarelo, a Cuca tem corpo de quê?|Jacaré|Cobra|Onça|Coruja|No folclore antigo, ela era só uma velha feia que levava criança.
+2|Em dia de semana, qual prato o boteco paulista serve na segunda?|Virado à paulista|Feijoada completa|Macarronada|Peixe frito|Feijoada é quarta e sábado, e peixe é na sexta.
+2|Em que dia termina a Folia de Reis?|6 de janeiro|25 de dezembro|2 de fevereiro|24 de junho|É o dia em que os Reis Magos teriam chegado.
+2|Quantas cordas tem a viola caipira?|10|5|6|8|São cinco pares, e tem dezenas de jeitos de afinar.
+2|No truco paulista, qual é a manilha mais forte?|Zap (paus)|Copas|Espadilha (espadas)|Pica-fumo (ouros)|Depois do zap vêm copas, espadas e ouros.
+2|De qual árvore vem o pinhão?|Araucária|Eucalipto|Pinus|Pau-brasil|A gralha-azul enterra os pinhões e ajuda a plantar a mata.
+2|O Brasil é o maior exportador do mundo de qual suco?|Laranja|Uva|Maçã|Abacaxi|A maior parte sai do interior de São Paulo.
+2|Qual tempero amarelo é chamado de açafrão-da-terra?|Cúrcuma|Colorau|Páprica|Mostarda|Ele é uma raiz, parente do gengibre.
+2|Complete: "Macaco velho não põe a mão em…"|cumbuca|fogo|banana verde|galho seco|A armadilha era uma cabaça com fruta dentro: a mão cheia não saía.
+2|Complete: "Cobra que não anda…"|não engole sapo|não troca de pele|não assusta ninguém|não faz ninho|É o ditado de quem corre atrás.
+2|O que é o "cafundó do Judas"?|Um lugar muito longe|Um tipo de queijo|Uma festa|Um remédio|Também dizem "onde o Judas perdeu as botas".
+2|A música "O Menino da Porteira" fala da estrada de qual cidade mineira?|Ouro Fino|Uberaba|Poços de Caldas|Varginha|A cidade tem até um monumento ao menino.
+1|Qual é o bicho que canta de madrugada para anunciar o dia?|Galo|Pato|Coruja|Bem-te-vi|Ele tem um relógio interno e canta mesmo no escuro.
+3|Quantos metros quadrados tem um alqueire paulista?|24.200|10.000|48.400|12.100|O alqueire mineiro é o dobro: 48.400.
+3|Por que o carro de boi "canta"?|O eixo de madeira esfrega|Tem um sino preso embaixo|As rodas são ocas por dentro|O boi usa guizo|Cada carro tem um canto, e o dono reconhece de longe.
+3|Qual é o coletivo de camelos?|Cáfila|Récua|Vara|Fato|Récua é de mulas e burros, e fato é de cabras.
+3|O bolinho caipira é tradição de qual região paulista?|Vale do Paraíba|Litoral Sul|Alta Mogiana|Grande ABC|Ele é de farinha de milho, frito e recheado de carne ou linguiça.
+3|Qual lenda do Sul ajuda a achar coisas perdidas?|Negrinho do Pastoreio|Loira do Banheiro|Boto-cor-de-rosa|Caipora|A pessoa acende uma vela para ele e sai procurando.
+3|Quem nasce do cruzamento de cavalo com jumenta?|Bardoto|Mula|Potranca|Garrote|É bem mais raro que a mula.
+3|O sagu de vinho é feito com bolinhas de quê?|Mandioca|Milho|Arroz|Gelatina|O sagu original, da Ásia, vem de uma palmeira.
+3|Complete: "Boi lerdo bebe água…"|suja|fria|doce|de noite|Quem chega por último fica com o resto.
+3|Qual planta o Brasil usa para fazer o etanol dos carros?|Cana e milho|Soja e trigo|Café e cacau|Mamona e coco|O de milho cresceu muito nos últimos anos.
+2|O queijo Canastra é de qual estado?|Minas Gerais|Goiás|Paraná|Santa Catarina|O jeito de fazer é patrimônio cultural do Brasil.
+2|Qual planta se usa para fazer o chimarrão?|Erva-mate|Capim-santo|Hortelã|Guaraná|Os indígenas guaranis já tomavam muito antes da chegada dos europeus.
+2|Que parte do boi é o cupim?|A corcova|O rabo|A costela|A língua|Só as raças indianas, como o Nelore, têm esse calombo.
+3|Quanto é uma légua, mais ou menos?|6 km|600 metros|1 km|60 km|Era mais ou menos o que se andava a pé em uma hora puxada.
+3|Um cavalo tordilho é de que cor?|Cinza|Preto|Amarelo|Vermelho|Muitos nascem escuros e vão clareando com a idade.
+3|Qual festa tem mastro, bandeira vermelha e uma pomba?|Festa do Divino|Folia de Reis|Festa Junina|Congada|A pomba representa o Espírito Santo.
+3|O quindim brasileiro trocou a amêndoa da receita portuguesa por quê?|Coco|Amendoim|Milho|Castanha|A receita foi adaptada com o que tinha por aqui.
+[angatuba]
+1|Em que dia Angatuba faz aniversário?|11 de março|7 de setembro|25 de janeiro|13 de junho|A data é de 1872, quando nasceu a freguesia.
+1|Angatuba fica em qual região do estado?|Sudoeste paulista|Litoral norte|Vale do Paraíba|Alta Mogiana|A uns 200 km da capital.
+1|Qual rodovia leva de São Paulo até Angatuba?|Raposo Tavares|Anhanguera|Dutra|Anchieta|É a SP-270, que segue até o Mato Grosso do Sul.
+1|Qual é o DDD de Angatuba?|15|11|12|14|É o mesmo de Sorocaba e Itapetininga.
+1|Pelo Censo de 2022, quantas pessoas moram em Angatuba?|24 mil|40 mil|60 mil|90 mil|O número exato é 24.022.
+1|Quem nasce em Angatuba é…|Angatubense|Angatubeiro|Angatubês|Angatubino|O IBGE também registra "angatubano".
+1|Qual igreja marca o centro de Angatuba?|Igreja Matriz|Catedral da Sé|Igreja do Bonfim|Basílica de Aparecida|É ela que aparece no fundo do AngatubaON, de dia e de noite.
+1|Combinou de encontrar a turma no centro. Qual é o ponto de referência?|A praça da Matriz|A estação do metrô|A beira da praia|O aeroporto|Se marcar no metrô, vai esperar bastante.
+1|O amigo de fora pergunta da praia de Angatuba. O que você responde?|Que o mar é longe, mas tem cachoeira|Que fica atrás da igreja Matriz|Que fecha às segundas-feiras|Que só abre de manhã, no verão|Represa, rio e cachoeira a região tem de sobra.
+1|Qual destes bairros existe de verdade em Angatuba?|Bairro das Corujas|Bairro dos Pinguins|Bairro das Girafas|Bairro dos Dragões|A coruja do AngatubaON aprovou o nome.
+1|Qual grande cidade vizinha fica a uns 40 km de Angatuba?|Itapetininga|Campinas|Santos|Bauru|Angatuba já foi parte dela.
+2|Qual era o nome antigo de Angatuba?|Espírito Santo da Boa Vista|São João do Campo|Vila Nova Paulista|Santo Antônio da Serra|O nome mudou por lei estadual em 1908.
+2|De qual município Angatuba se separou?|Itapetininga|Botucatu|Sorocaba|Avaré|Foi em 1885, quando virou vila.
+2|Em tupi-guarani, um dos sentidos de "Angatuba" é…|Mansão dos espíritos|Terra das águas|Morro do vento|Onça brava|O outro sentido é bem mais doce: "fruto doce".
+2|Qual cidade era distrito de Angatuba e virou município em 1991?|Campina do Monte Alegre|Bom Retiro da Esperança|Guareí|Paranapanema|Ela era distrito desde 1959.
+2|Qual destes é um distrito de Angatuba?|Bom Retiro da Esperança|Vitória do Oeste|Santa Cruz da Serra|Boa Morte|Ele foi criado em 1985.
+2|Qual primata raro vive na Estação Ecológica de Angatuba?|Mico-leão-preto|Mico-leão-dourado|Macaco-prego-galego|Chimpanzé|Ele só existe no estado de São Paulo e já foi dado como extinto.
+2|Qual plantação ajudou a formar as fazendas de onde nasceu Angatuba?|Algodão|Cacau|Seringueira|Uva|O trem da Sorocabana levava a produção embora.
+2|Qual destas cidades faz divisa com Angatuba?|Guareí|Sorocaba|Tatuí|Avaré|Buri, Itatinga, Bofete e Paranapanema também fazem.
+2|Qual destas cidades NÃO faz divisa com Angatuba?|Sorocaba|Guareí|Itapetininga|Buri|Até Sorocaba são mais de 100 km de estrada.
+2|Qual grande rio passa pela região de Angatuba?|Paranapanema|Tietê|São Francisco|Paraíba do Sul|Lá na frente ele vira a divisa com o Paraná.
+2|Qual linha imaginária cruza o município de Angatuba?|Trópico de Capricórnio|Linha do Equador|Trópico de Câncer|Meridiano de Greenwich|Ela passa a poucos quilômetros do centro.
+2|Qual cachoeira é a mais conhecida de Angatuba?|Dos Mineiros|Da Fumaça|Do Tabuleiro|Véu da Noiva|A cidade também tem um bairro dos Mineiros.
+2|Para que serve a Estação Ecológica de Angatuba?|Proteger a mata e os bichos|Guardar locomotivas antigas|Tratar o esgoto da cidade|Produzir energia|Ela protege bicho ameaçado, como o mico-leão-preto.
+2|Qual destes é o nome de um bairro de Angatuba?|Derradeiro Pouso|Penúltima Curva|Morro do Adeus|Porteira Fechada|Tem também Corvo Branco, Portão Preto e Bom Bom.
+2|Qual estrada de ferro trouxe movimento para a região de Angatuba?|Sorocabana|Mogiana|Noroeste|Central do Brasil|Ela nasceu em Sorocaba para carregar algodão.
+3|Em que ano a cidade passou a se chamar Angatuba?|1908|1822|1872|1885|Antes era Espírito Santo da Boa Vista.
+3|Em que ano foi criada a Estação Ecológica de Angatuba?|1985|1995|2005|2015|A Floresta Estadual, em volta dela, é de 1965.
+3|A Estação Ecológica de Angatuba também pega um pedaço de qual cidade?|Guareí|Itapetininga|Buri|Itatinga|São 1.394 hectares protegidos por decreto.
+3|Em território, Angatuba é maior que qual destas capitais?|Curitiba|Manaus|Porto Velho|Rio Branco|Angatuba tem 1.028 km². Curitiba tem só 435.
+3|O CEP de Angatuba começa com qual número?|18240|01000|13000|19800|Os CEPs que começam com 18 são da região de Sorocaba.
+3|Em que ano nasceu a freguesia que deu origem a Angatuba?|1872|1822|1908|1500|Foi por uma lei provincial de 11 de março.

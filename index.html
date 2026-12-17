@@ -333,6 +333,7 @@
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <img src="/webp/owl-badge.webp" alt="Abrir Jogos da Coruja" class="owl-badge-anim" role="button" tabindex="0" aria-label="Abrir Jogos da Coruja" onclick="if(typeof _aprenderAberto==='function'&&_aprenderAberto())_fecharAprender();if(typeof _abrirGamesHub==='function')_abrirGamesHub();" onkeydown="if((event.key==='Enter'||event.key===' ')&&typeof _abrirGamesHub==='function'){event.preventDefault();if(typeof _aprenderAberto==='function'&&_aprenderAberto())_fecharAprender();_abrirGamesHub();}" onerror="if(!this.dataset.failed){this.dataset.failed='1';this.style.display='none';}" />
+        <span class="owl-badge-ovo" aria-hidden="true"></span>
         <div id="cli-account-slot"></div>
         <button class="theme-toggle-btn" id="theme-toggle-btn" onclick="toggleTheme()" aria-label="Alternar tema">
           <i class="fa fa-moon" id="theme-toggle-icon"></i>
@@ -696,12 +697,12 @@
 
       <!-- MENU: grade de jogos -->
       <div id="games-menu">
-        <button type="button" class="game-card gc-quiz" data-cat="puzzle" data-nome="quiz da coruja" data-desc="5 perguntas por dia sobre angatuba" onclick="_abrirJogo('quiz')">
+        <button type="button" class="game-card gc-quiz" data-cat="puzzle" data-nome="quiz da coruja" data-desc="show de perguntas, ovos que chocam, album de corujas, sino da matriz, liga da semana, modo relampago, conhecimentos gerais e angatuba" onclick="_abrirJogo('quiz')">
           <span class="gc-fav" data-jogo="quiz" role="button" tabindex="0" aria-label="Favoritar" onclick="event.stopPropagation(); _gamesFavToggleUI(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();event.stopPropagation();_gamesFavToggleUI(this);}"><i class="fa fa-star"></i></span>
-          <div class="gc-media"><img src="/Jogos/assets/card-quiz-v2.webp" alt="" loading="lazy" class="gc-hero-img"></div>
+          <div class="gc-media"><img src="/Jogos/assets/card-quiz-v2.webp" alt="" loading="lazy" class="gc-hero-img"><span class="gc-selo" id="gc-selo-quiz" style="display:none;"></span></div>
           <div class="gc-body">
             <div class="gc-title">Quiz da Coruja</div>
-            <div class="gc-desc">5 perguntas por dia sobre Angatuba.</div>
+            <div class="gc-desc">Responda, ganhe ovos e choque 64 corujas.</div>
             <span class="gc-cta">Jogar</span>
           </div>
         </button>
@@ -934,140 +935,14 @@
         <div class="games-empty-sub">Tenta outra busca ou categoria.</div>
       </div>
 
-      <!-- TELA: Quiz da Coruja -->
+      <!-- TELA: Quiz da Coruja — tudo é montado em #quiz-root por Jogos/quiz.js -->
       <div id="jogo-quiz" class="jogo-tela" style="display:none;">
         <button type="button" class="jogo-voltar" onclick="_voltarAoMenu()"><i class="fa fa-chevron-left"></i> Voltar aos jogos</button>
-        <div id="quiz-coruja" class="quiz-coruja" style="display:none;">
-          <div class="quiz-inner">
-            <div id="quiz-fase-perguntas">
-              <img loading="lazy" id="quiz-owl-live" class="quiz-owl-live" src="/webp/owl-idea.webp" alt="" onerror="this.style.display='none'">
-              <div class="quiz-head">
-                <span class="quiz-head-txt">Quiz da Coruja 🦉</span>
-                <span class="quiz-progresso" id="quiz-progresso">1/5</span>
-              </div>
-              <div class="quiz-barra"><div class="quiz-barra-fill" id="quiz-barra-fill"></div></div>
-              <div class="quiz-corpo">
-                <div class="quiz-pergunta" id="quiz-pergunta"></div>
-                <div class="quiz-opcoes" id="quiz-opcoes"></div>
-                <div class="quiz-explicacao" id="quiz-explicacao"></div>
-              </div>
-            </div>
-            <div class="quiz-placar" id="quiz-placar">
-              <img id="quiz-placar-img" src="" alt="" onerror="this.style.display='none'">
-              <div class="quiz-placar-nota" id="quiz-placar-nota"></div>
-              <div class="quiz-placar-msg" id="quiz-placar-msg"></div>
-              <div class="quiz-placar-sub">Volta amanhã pra um novo quiz! 🦉</div>
-              <button type="button" class="quiz-relampago-btn" onclick="_rlAbrir()">⚡ Treinar no Modo Relâmpago</button>
-              <button type="button" class="quiz-relampago-btn qt-cta-btn" onclick="_qtAbrirEscolha()">🎯 O quanto você conhece de...?</button>
-            </div>
-          </div>
-        </div>
-        <div id="games-loading" style="text-align:center;padding:30px 20px;color:var(--muted);">
-          <img loading="lazy" src="/webp/owl-search.webp" alt="" style="width:56px;height:56px;object-fit:contain;opacity:.7;" onerror="this.style.display='none'">
-          <div style="margin-top:8px;font-size:13px;">Carregando o quiz…</div>
-        </div>
-      </div>
-
-      <!-- TELA: "O quanto você conhece de..." — escolha de tema -->
-      <div id="jogo-tema-escolha" class="jogo-tela" style="display:none;">
-        <button type="button" class="jogo-voltar" onclick="_voltarAoMenu()"><i class="fa fa-chevron-left"></i> Voltar aos jogos</button>
-        <div class="qt-escolha-card">
-          <div class="qt-escolha-head">
-            <span class="qt-escolha-emoji">🎯</span>
-            <div class="qt-escolha-titulo">O quanto você conhece?</div>
-            <div class="qt-escolha-sub">Escolha um tema e responda 15 perguntas</div>
-          </div>
-          <div class="qt-escolha-grid">
-            <button type="button" class="qt-tema-card" onclick="_qtEscolherTema('futebol')">
-              <span class="qt-tema-emoji">⚽</span>
-              <span class="qt-tema-nome">Futebol</span>
-            </button>
-            <button type="button" class="qt-tema-card" onclick="_qtEscolherTema('musica')">
-              <span class="qt-tema-emoji">🎵</span>
-              <span class="qt-tema-nome">Música</span>
-            </button>
-            <button type="button" class="qt-tema-card" onclick="_qtEscolherTema('series_filmes')">
-              <span class="qt-tema-emoji">🎬</span>
-              <span class="qt-tema-nome">Séries e filmes</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- TELA: "O quanto você conhece de..." — perguntas + placar -->
-      <div id="jogo-tema-quiz" class="jogo-tela" style="display:none;">
-        <button type="button" class="jogo-voltar" onclick="_qtVoltarEscolha()"><i class="fa fa-chevron-left"></i> Escolher outro tema</button>
-        <div id="qt-card" class="quiz-coruja qz-neutro" style="display:none;">
-          <div class="quiz-inner">
-            <div id="qt-fase-perguntas">
-              <img loading="lazy" id="qt-owl-live" class="quiz-owl-live" src="/webp/owl-idea.webp" alt="" onerror="this.style.display='none'">
-              <div class="quiz-head">
-                <span class="quiz-head-txt" id="qt-head-txt">🎯 Quanto você conhece</span>
-                <span class="quiz-progresso" id="qt-progresso">1/15</span>
-              </div>
-              <div class="quiz-barra"><div class="quiz-barra-fill" id="qt-barra-fill"></div></div>
-              <div class="quiz-corpo">
-                <div class="quiz-pergunta" id="qt-pergunta"></div>
-                <div class="quiz-opcoes" id="qt-opcoes"></div>
-                <div class="quiz-explicacao" id="qt-explicacao"></div>
-              </div>
-            </div>
-            <div class="quiz-placar" id="qt-placar">
-              <img id="qt-placar-img" src="" alt="" onerror="this.style.display='none'">
-              <div class="quiz-placar-nota" id="qt-placar-nota"></div>
-              <div class="quiz-placar-msg" id="qt-placar-msg"></div>
-              <div class="qt-placar-botoes">
-                <button type="button" class="quiz-relampago-btn" onclick="_qtJogarDeNovo()">🔁 Jogar de novo</button>
-                <button type="button" class="quiz-relampago-btn qt-cta-btn" onclick="_qtVoltarEscolha()">🎯 Trocar de tema</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div id="qt-loading" style="text-align:center;padding:30px 20px;color:var(--muted);display:none;">
-          <img loading="lazy" src="/webp/owl-search.webp" alt="" style="width:56px;height:56px;object-fit:contain;opacity:.7;" onerror="this.style.display='none'">
-          <div style="margin-top:8px;font-size:13px;">Carregando perguntas…</div>
-        </div>
-      </div>
-
-      <!-- TELA: Modo Relâmpago (quiz de treino com timer) -->
-      <div id="jogo-relampago" class="jogo-tela" style="display:none;">
-        <button type="button" class="jogo-voltar" onclick="_voltarAoMenu()"><i class="fa fa-chevron-left"></i> Voltar aos jogos</button>
-        <div class="rl-card">
-          <div class="rl-hud">
-            <div class="rl-hud-item"><span class="rl-hud-label">Pontos</span><span class="rl-hud-valor" id="rl-pontos">0</span></div>
-            <div class="rl-hud-item"><span class="rl-hud-label">Acertos</span><span class="rl-hud-valor" id="rl-acertos">0</span></div>
-            <div class="rl-hud-item"><span class="rl-hud-label">Recorde</span><span class="rl-hud-valor" id="rl-recorde">0</span></div>
-          </div>
-          <!-- barra de tempo por pergunta -->
-          <div class="rl-timer-wrap"><div class="rl-timer-fill" id="rl-timer-fill"></div></div>
-          <div class="rl-fase" id="rl-fase">
-            <div class="rl-pergunta" id="rl-pergunta"></div>
-            <div class="rl-opcoes" id="rl-opcoes"></div>
-          </div>
-          <!-- Tela inicial -->
-          <div class="rl-overlay" id="rl-inicio">
-            <div class="rl-overlay-corpo">
-              <img loading="lazy" src="/webp/owl-idea.webp" alt="" class="rl-overlay-owl" onerror="this.style.display='none'">
-              <div class="rl-overlay-titulo">⚡ Modo Relâmpago</div>
-              <div class="rl-overlay-desc">Responda o mais rápido que conseguir! Quanto mais rápido acertar, mais pontos. Erro ou tempo esgotado encerra o jogo.</div>
-              <button type="button" class="rl-play" onclick="_rlComecar()">Começar</button>
-            </div>
-          </div>
-          <!-- Tela de fim -->
-          <div class="rl-overlay" id="rl-fim" style="display:none;">
-            <div class="rl-overlay-corpo">
-              <img src="" alt="" class="rl-overlay-owl" id="rl-fim-owl" onerror="this.style.display='none'">
-              <div class="rl-overlay-titulo" id="rl-fim-titulo">Fim!</div>
-              <div class="rl-overlay-desc" id="rl-fim-msg"></div>
-              <!-- Os 20 raios da partida: acesos nos acertos, o vermelho é onde parou -->
-              <div class="rl-fim-raios" id="rl-fim-raios" aria-hidden="true"></div>
-              <!-- A pergunta que encerrou, com a resposta certa -->
-              <div class="rl-fim-pegou" id="rl-fim-pegou"></div>
-              <button type="button" class="rl-play" onclick="_rlComecar()">Jogar de novo</button>
-              <div class="rank-slot" id="rl-rank-slot" style="display:none;"></div>
-            </div>
-          </div>
-        </div>
+        <!-- O aviso abaixo só aparece para quem ainda está com o hub antigo em cache (some quando o jogo monta) -->
+        <div id="quiz-root"><div style="margin:auto;padding:24px;text-align:center;max-width:320px;animation:qzFade .3s ease 3s both;">
+          <p style="font-size:15px;margin-bottom:14px;">O Quiz da Coruja está com uma versão nova.</p>
+          <button type="button" onclick="location.reload()" style="padding:12px 24px;border:none;border-radius:12px;background:#ffc933;color:#3a2300;font-size:15px;font-weight:700;cursor:pointer;">Atualizar</button>
+        </div></div>
       </div>
 
       <!-- TELA: Pega a Coruja (Speed Tap) -->

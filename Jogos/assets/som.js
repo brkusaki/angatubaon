@@ -171,7 +171,8 @@
     'blocos-encaixar-1': 'blocos/sfx/encaixar-1', 'blocos-encaixar-2': 'blocos/sfx/encaixar-2',
     'blocos-linha': 'blocos/sfx/linha', 'blocos-linha-dupla': 'blocos/sfx/linha-dupla',
     'blocos-pecas': 'blocos/sfx/pecas', 'blocos-sem-espaco': 'blocos/sfx/sem-espaco',
-    'piano-erro': 'piano/sfx/erro', 'piano-acelerou': 'piano/sfx/acelerou'
+    'piano-erro': 'piano/sfx/erro', 'piano-acelerou': 'piano/sfx/acelerou',
+    'quiz-certa': 'maquina/sfx/acerto-1', 'quiz-errada': 'maquina/sfx/erro-1', 'quiz-coracao': 'corrida/sfx/coracao-1', 'quiz-plateia': 'quiz/sfx/plateia-1'
   };
   var _GANHO_ARQ = 2.0;     // arquivos já vêm nivelados; compensa o master conservador da síntese
   var _bufs = {};           // nome → AudioBuffer decodificado
@@ -343,6 +344,40 @@
   // Moeda ganha (fim de partida, loja). Gravado; reserva = bônus.
   function moeda() { tocar('moeda', bonus, 0.7); }
 
+  // Sino da Matriz (Quiz): duas badaladas. Sino = parciais fora da série
+  // harmônica, cada uma morrendo no seu tempo.
+  function sino() {
+    for (var b = 0; b < 2; b++) {
+      [[0.5, 2.6, 0.2], [1, 2.2, 0.34], [1.19, 1.7, 0.2], [1.5, 1.2, 0.12], [2, 1.5, 0.18], [2.74, 0.8, 0.08], [4.07, 0.4, 0.05]].forEach(function (p) {
+        _voz({ tipo: 'sine', freq: 440 * p[0], dur: p[1], vol: p[2] * 0.62, ataque: 0.004, release: p[1] * 0.97, atraso: b * 0.95 });
+      });
+    }
+  }
+
+  // Batida surda do relógio do Quiz, uma por segundo, alternando o tom.
+  function pulso(alto) {
+    _voz({ tipo: 'triangle', freq: alto ? 196 : 165, freqFim: alto ? 180 : 150, dur: 0.17, vol: 0.2, ataque: 0.008, release: 0.14 });
+  }
+
+  // Rufar de caixa crescendo por `seg` segundos (suspense do Quiz).
+  function rufar(seg) {
+    if (!_ligado || !_destravado) return;
+    var ctx = _garantirCtx();
+    if (!ctx || !_master) return;
+    var sr = ctx.sampleRate || 44100, n = Math.floor(sr * Math.max(0.2, Math.min(3, seg || 1)));
+    var buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
+    for (var i = 0; i < n; i++) {
+      var t = i / sr, p = i / n;
+      var batida = Math.pow(1 - (t * 24) % 1, 3);               // ~24 toques por segundo
+      d[i] = (Math.random() * 2 - 1) * (0.25 + 0.75 * batida) * (0.25 + 0.75 * p) * Math.min(1, (1 - p) * 30);
+    }
+    var src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 0.5; g.gain.value = 1.2;
+    src.connect(f); f.connect(g); g.connect(_master);
+    src.start();
+    src.onended = function () { try { src.disconnect(); f.disconnect(); g.disconnect(); } catch (e) {} };
+  }
+
   // Fim de jogo. vitoria=true (novo recorde) → fanfarra; false → descida.
   function fim(vitoria) {
     // gravados: jingle de vitória / "wah-wah" de fim de jogo
@@ -394,6 +429,9 @@
     nivelUp: nivelUp,
     pulo: pulo,
     mola: mola,
+    sino: sino,
+    pulso: pulso,
+    rufar: rufar,
     fim: fim,
     // controle de mudo
     ativo: ativo,

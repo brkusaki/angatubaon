@@ -3828,6 +3828,20 @@
     _abrirGamesHub();
   });
 
+  // Ovo do Quiz da Coruja pronto pra chocar: mostra um ovinho no botão Jogos
+  // e na coruja do topo (CSS: body.quiz-ovo-pronto). O Quiz guarda a hora de
+  // cada ovo em angatuba_quiz_ninho (ver Jogos/quiz.js); aqui só lê o
+  // aparelho, sem rede.
+  function _quizAvisoNav() {
+    let n = null;
+    try { n = JSON.parse(localStorage.getItem('angatuba_quiz_ninho') || 'null'); } catch (e) {}
+    const pronto = !!n && Array.isArray(n.ovos) && n.ovos.some(o => o && o.p <= Date.now());
+    document.body.classList.toggle('quiz-ovo-pronto', pronto);
+  }
+  _quizAvisoNav();
+  setInterval(_quizAvisoNav, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) _quizAvisoNav(); });
+
   document.getElementById('nav-aprender').addEventListener('click', () => {
     if (typeof _gamesHubAberto === 'function' && _gamesHubAberto()) { _fecharGamesHub(); }
     _abrirAprender();

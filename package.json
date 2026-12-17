@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "testar": "playwright test",
     "servir": "http-server -p 4173 -c-1 .",
+    "quiz:conferir": "node ferramentas/quiz-conferir.mjs",
     "regras:firestore": "firebase deploy --only firestore:rules",
     "regras:realtime": "firebase deploy --only database",
     "gas:publicar": "powershell -ExecutionPolicy Bypass -File ferramentas/gas-publicar.ps1"

@@ -2,13 +2,9 @@
    PEGA A CORUJA (Speed Tap) — estilos do jogo (lazy-loaded)
    Injetado sob demanda pelo _jogoLoader ao abrir o jogo.
    Mantém aqui só o CSS específico do jogo. As regras de tela cheia
-   (body.games-fs-open .st-card etc.) e keyframes compartilhados com
-   outros jogos (ex.: stGlow, usado pelo Modo Relâmpago) permanecem
-   em styles.css. qzBounce é duplicado abaixo porque .st-fim-owl o
-   usa e o dono (Quiz) segue inline no app.
+   (body.games-fs-open .st-card etc.) permanecem em styles.css.
    ═══════════════════════════════════════════════════════════════ */
 
-/* qzBounce (cópia local — dono é o Quiz, que fica inline no app). */
 @keyframes qzBounce {
   0%,100% { transform: translateY(0) rotate(0); }
   25% { transform: translateY(-8px) rotate(-6deg); }

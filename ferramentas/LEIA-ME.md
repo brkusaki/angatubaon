@@ -27,6 +27,7 @@ powershell -ExecutionPolicy Bypass -File ferramentas\gas-configurar.ps1
 | `npm run build:checar` | Só confere, sem gravar (o GitHub Actions roda isso a cada push). |
 | `npm run lint` | ESLint: pega chave duplicada, código inalcançável, atribuição a const etc. Variável não declarada aparece só como aviso. |
 | `npm run testar` | Sobe o site local e testa num celular simulado: carga sem erro de JS, service worker ativo, arquivos essenciais respondendo. |
+| `npm run quiz:conferir` | Confere o banco de perguntas do Quiz da Coruja (`Jogos/assets/quiz/perguntas-v1.txt`): formato, repetidas e tamanho. |
 | `npm run servir` | Sobe o site em http://localhost:4173 para testar à mão. |
 | `npm run gas:publicar` | Envia `ferramentas\gas\` para o Apps Script e cria nova versão na mesma implantação (a URL não muda). |
 | `npm run regras:firestore` | Publica o `firestore.rules`. |

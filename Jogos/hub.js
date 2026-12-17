@@ -9,10 +9,9 @@
    "Joguinhos" — quem só quer ver o cardápio nunca baixa isto.
 
    Escopo: menu/filtro do hub, tela cheia, ofensiva (streak), som e
-   efeitos compartilhados, quiz da coruja (diário/relâmpago/tema),
-   loader dos jogos externos (/Jogos/<nome>.min.js), ranking
-   (Firestore) e a ponte window.AngatubaGames usada pelos módulos
-   de cada jogo.
+   efeitos compartilhados, loader dos jogos (/Jogos/<nome>.min.js),
+   ranking (Firestore) e a ponte window.AngatubaGames usada pelos
+   módulos de cada jogo.
 
    Roda no MESMO escopo global do app.js (script clássico, sem
    módulo/IIFE) — os dois se enxergam por identificador direto,
@@ -21,626 +20,6 @@
    rodado antes (login/conta, _injetarScript/_injetarCSS,
    _carregarFirebaseAuthCore) — nunca é carregado sozinho.
 ══════════════════════════════════════════════════════════════ */
-
-  /* ── Quiz da Coruja — mini-quiz diário (5 perguntas + placar) ──
-     Carrega o banco de perguntas ativas e monta um bloco de 5 por dia
-     (rotação determinística por data). O usuário responde as 5 em sequência
-     e vê o placar (ex: 4/5). Trava o dia todo (localStorage). Fundo do card
-     acompanha a Igreja Matriz dia/noite. Falha silenciosa. */
-
-  var _QUIZ_POR_DIA = 5; // quantas perguntas no mini-quiz de cada dia.
-  var _quizEstado = null; // estado da sessão atual (perguntas do dia, índice, acertos).
-  var _quizBancoCompleto = []; // banco inteiro de perguntas (reusado pelo Relâmpago).
-
-  // Corujas por faixa de acerto no placar (caminho real: /webp/ com hífen).
-  var _QUIZ_OWL = {
-    otimo:    '/webp/owl-celebrate-pro.webp', // 4-5 acertos
-    bom:      '/webp/owl-thumbsup.webp',      // 2-3 acertos
-    fraco:    '/webp/owl-idea.webp',          // 0-1 acerto
-    perfeito: '/webp/owl-tada.webp'           // acertou todas (placar do diário)
-  };
-
-  // Coruja reativa ao lado das perguntas (diário e tema reaproveitam pelo id da img).
-  var _QUIZ_OWL_LIVE = {
-    idea:   '/webp/owl-idea.webp',      // ao mostrar a pergunta
-    acerto: '/webp/owl-thumbsup.webp',  // ao acertar
-    erro:   '/webp/owl-surprised.webp'  // ao errar
-  };
-  function _quizOwlReact(imgId, estado) {
-    var img = document.getElementById(imgId);
-    if (!img) return;
-    img.src = _QUIZ_OWL_LIVE[estado] || _QUIZ_OWL_LIVE.idea;
-    img.classList.remove('qz-owl-pop'); void img.offsetWidth; img.classList.add('qz-owl-pop');
-  }
-
-  // Explicação opcional da pergunta: só aparece se o campo vier do banco.
-  function _quizExplicacaoMostrar(elId, pergunta) {
-    var el = document.getElementById(elId);
-    if (!el) return;
-    var txt = pergunta && pergunta.explicacao;
-    if (typeof txt === 'string' && txt.trim()) {
-      el.textContent = txt;
-      el.classList.add('show');
-    }
-  }
-  function _quizExplicacaoLimpar(elId) {
-    var el = document.getElementById(elId);
-    if (!el) return;
-    el.textContent = '';
-    el.classList.remove('show');
-  }
-
-  function _quizChaveDia() { return 'angatuba_quiz_' + Math.floor(Date.now() / 86400000); }
-
-  // Tema dia/noite do card, igual ao header-top.
-  function _quizAplicarTema(card) {
-    var h = new Date().getHours();
-    var ehDia = (h >= 5 && h < 18), ehNoite = (h >= 22 || h < 5);
-    card.classList.toggle('qz-dia', ehDia);
-    card.classList.toggle('qz-noite', ehNoite);
-    card.classList.toggle('qz-neutro', !ehDia && !ehNoite);
-  }
-
-  // Seleciona o bloco de 5 perguntas do dia. Começa num offset que roda por
-  // dia, pegando 5 consecutivas (com wrap-around se chegar ao fim do banco).
-  function _quizBlocoDoDia(banco) {
-    var n = banco.length;
-    var qtd = Math.min(_QUIZ_POR_DIA, n);
-    var diaEpoch = Math.floor(Date.now() / 86400000);
-    // Offset avança de 'qtd' em 'qtd' por dia, pra não repetir o mesmo bloco.
-    var inicio = (diaEpoch * qtd) % n;
-    var bloco = [];
-    for (var i = 0; i < qtd; i++) { bloco.push(banco[(inicio + i) % n]); }
-    return bloco;
-  }
-
-  // Renderiza a pergunta atual do estado.
-  function _quizRenderPergunta() {
-    if (!_quizEstado) return;
-    var idx = _quizEstado.idx;
-    var total = _quizEstado.perguntas.length;
-    var pergunta = _quizEstado.perguntas[idx];
-    var perguntaEl = document.getElementById('quiz-pergunta');
-    var opcoesEl = document.getElementById('quiz-opcoes');
-    var progEl = document.getElementById('quiz-progresso');
-    var barraEl = document.getElementById('quiz-barra-fill');
-    if (!perguntaEl || !opcoesEl) return;
-    _quizOwlReact('quiz-owl-live', 'idea');
-    _quizExplicacaoLimpar('quiz-explicacao');
-    if (progEl) progEl.textContent = (idx + 1) + '/' + total;
-    if (barraEl) barraEl.style.width = Math.round((idx / total) * 100) + '%';
-    perguntaEl.textContent = pergunta.pergunta;
-    perguntaEl.classList.remove('quiz-fade'); void perguntaEl.offsetWidth; perguntaEl.classList.add('quiz-fade');
-    var letras = ['A','B','C'];
-    opcoesEl.innerHTML = '';
-    for (var i = 0; i < 3; i++) {
-      (function(li){
-        var btn = document.createElement('button');
-        btn.className = 'quiz-opt'; btn.type = 'button';
-        var span = document.createElement('span');
-        span.className = 'quiz-opt-letra'; span.textContent = letras[li];
-        var txt = document.createElement('span');
-        txt.textContent = pergunta.opcoes[li];
-        btn.appendChild(span); btn.appendChild(txt);
-        btn.addEventListener('click', function(){ _quizResponder(letras[li]); });
-        opcoesEl.appendChild(btn);
-      })(i);
-    }
-  }
-
-  // Trata a resposta de UMA pergunta: marca visual, conta acerto, avança.
-  function _quizResponder(escolha) {
-    if (!_quizEstado || _quizEstado.travado) return;
-    _quizEstado.travado = true; // evita duplo-clique enquanto anima
-    var pergunta = _quizEstado.perguntas[_quizEstado.idx];
-    var acertou = (escolha === pergunta.correta);
-    if (acertou) _quizEstado.acertos++;
-    var opcoesEl = document.getElementById('quiz-opcoes');
-    var botoes = opcoesEl ? opcoesEl.querySelectorAll('.quiz-opt') : [];
-    var letras = ['A','B','C'];
-    for (var i = 0; i < botoes.length; i++) {
-      botoes[i].disabled = true;
-      if (letras[i] === pergunta.correta) botoes[i].classList.add('qz-certa');
-      else if (letras[i] === escolha) botoes[i].classList.add('qz-errada');
-    }
-    if (acertou) {
-      AngatubaGames.som.acerto();
-      if (navigator.vibrate) { try { navigator.vibrate(35); } catch(e) {} }
-    } else {
-      AngatubaGames.som.erro();
-      if (navigator.vibrate) { try { navigator.vibrate(100); } catch(e) {} }
-    }
-    _quizOwlReact('quiz-owl-live', acertou ? 'acerto' : 'erro');
-    _quizExplicacaoMostrar('quiz-explicacao', pergunta);
-    // Aguarda 1.1s pra pessoa ver o resultado, depois avança.
-    setTimeout(function(){
-      _quizEstado.idx++;
-      _quizEstado.travado = false;
-      if (_quizEstado.idx >= _quizEstado.perguntas.length) { _quizMostrarPlacar(); }
-      else { _quizRenderPergunta(); }
-    }, 1100);
-  }
-
-  // Mostra a tela de placar final e salva conclusão no localStorage.
-  function _quizMostrarPlacar() {
-    var acertos = _quizEstado.acertos;
-    var total = _quizEstado.perguntas.length;
-    // Trava o dia: guarda que completou (não refaz hoje).
-    try { localStorage.setItem(_quizChaveDia(), String(acertos)); } catch(e) {}
-    AngatubaGames.som.fim(acertos >= 4);
-    var faseEl = document.getElementById('quiz-fase-perguntas');
-    var placarEl = document.getElementById('quiz-placar');
-    var imgEl = document.getElementById('quiz-placar-img');
-    var notaEl = document.getElementById('quiz-placar-nota');
-    var msgEl = document.getElementById('quiz-placar-msg');
-    if (faseEl) faseEl.style.display = 'none';
-    if (!placarEl || !imgEl || !notaEl || !msgEl) return;
-    // Coruja + mensagem conforme desempenho (gabaritou é um caso especial
-    // dentro da faixa "ótimo" — as 3 faixas de sempre continuam as mesmas).
-    var owl, msg;
-    var pct = acertos / total;
-    if (acertos === total)  { owl = _QUIZ_OWL.perfeito; msg = 'Gabaritou! A coruja se orgulha de você! 🏆'; }
-    else if (pct >= 0.8)    { owl = _QUIZ_OWL.otimo; msg = 'Você manja MUITO de Angatuba! 🏆'; }
-    else if (pct >= 0.4)    { owl = _QUIZ_OWL.bom;   msg = 'Mandou bem! Dá pra melhorar amanhã! 😉'; }
-    else                    { owl = _QUIZ_OWL.fraco; msg = 'Bora estudar a cidade e voltar amanhã! 🦉'; }
-    imgEl.src = owl; imgEl.style.display = '';
-    notaEl.innerHTML = 'Você acertou <b>' + acertos + '</b> de ' + total + '!';
-    msgEl.textContent = msg;
-    placarEl.classList.add('show');
-  }
-
-  // _tentativa: 0 na primeira. Em falha (timeout/rede), 1 retry após 3s.
-  async function _carregarQuizCoruja(_tentativa) {
-    _tentativa = _tentativa || 0;
-    var card = document.getElementById('quiz-coruja');
-    if (!card) return;
-    try {
-      var params = new URLSearchParams();
-      // tema:'angatuba' garante que o desafio diário e o Relâmpago (que reusa
-      // este banco) fiquem só com perguntas da cidade, mesmo com outros temas
-      // ativos na mesma aba Quiz.
-      params.append('payload', JSON.stringify({ action: 'quizCoruja', tema: 'angatuba' }));
-      var resp = await fetch(APPS_SCRIPT_URL, { method: 'POST', body: params, signal: AbortSignal.timeout(8000) });
-      var json = await resp.json();
-      var banco = (json && json.status === 'ok' && Array.isArray(json.data)) ? json.data : [];
-      if (!banco.length) return; // sem perguntas: card escondido
-      _quizBancoCompleto = banco; // guarda pra o Modo Relâmpago reutilizar
-      _quizAplicarTema(card);
-      var bloco = _quizBlocoDoDia(banco);
-      _quizEstado = { perguntas: bloco, idx: 0, acertos: 0, travado: false };
-      // Limpa o display inline em vez de forçar 'block' — só assim a regra
-      // "body.games-fs-open .quiz-coruja { display:flex; flex:1 }" consegue
-      // valer (estilo inline sempre vence regra de classe). Mesmo motivo do
-      // fix já aplicado em _abrirJogo().
-      card.style.display = '';
-      // Carregou com sucesso: esconde o "Carregando o quiz…" na hora, em vez
-      // de depender só do setTimeout de segurança em _abrirJogo().
-      var ld = document.getElementById('games-loading');
-      if (ld) ld.style.display = 'none';
-      // Já jogou hoje? Mostra o placar salvo direto (não deixa refazer).
-      var jaJogou = null;
-      try { jaJogou = localStorage.getItem(_quizChaveDia()); } catch(e) {}
-      if (jaJogou !== null && jaJogou !== '') {
-        _quizEstado.acertos = Number(jaJogou) || 0;
-        _quizEstado.idx = bloco.length;
-        _quizMostrarPlacar();
-      } else {
-        _quizRenderPergunta();
-      }
-    } catch(e) {
-      if (_tentativa < 1) setTimeout(function(){ _carregarQuizCoruja(_tentativa + 1); }, 3000);
-    }
-  }
-
-
-  /* -- Modo Relâmpago: quiz de treino com timer por pergunta -- */
-  var _RL_TEMPO = 6000;   // ms por pergunta
-  var _RL_MAX = 20;       // máx de perguntas por partida (pra não ser infinito)
-  var _rlFila = [];       // perguntas embaralhadas da partida
-  var _rlIdx = 0;
-  var _rlPontos = 0, _rlAcertos = 0;
-  var _rlTravado = false;
-  var _rlTimerBarra = null, _rlTimerFim = null, _rlInicioPergunta = 0;
-  var _rlTempoSoma = 0;   // ms somados das respostas certas (média na tela de fim)
-  var _rlParou = null;    // { pergunta, escolha } — a que encerrou (escolha null = tempo)
-
-  function _rlRecordeGet() {
-    try { return Number(localStorage.getItem('angatuba_relampago_rec')) || 0; } catch(e) { return 0; }
-  }
-  function _rlRecordeSet(v) {
-    try { localStorage.setItem('angatuba_relampago_rec', String(v)); } catch(e) {}
-  }
-
-  function _rlLimparTimers() {
-    if (_rlTimerBarra) { clearInterval(_rlTimerBarra); _rlTimerBarra = null; }
-    if (_rlTimerFim)   { clearTimeout(_rlTimerFim);    _rlTimerFim = null; }
-  }
-
-  // Embaralha uma cópia do array (Fisher-Yates).
-  function _rlEmbaralhar(arr) {
-    var a = arr.slice();
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = a[i]; a[i] = a[j]; a[j] = t;
-    }
-    return a;
-  }
-
-  // Abre a tela do Relâmpago (a partir do botão no placar do quiz).
-  function _rlAbrir() {
-    // Precisa do banco carregado (vem do quiz). Se vazio, tenta usar o que houver.
-    if (!_quizBancoCompleto || !_quizBancoCompleto.length) {
-      alert('O banco de perguntas ainda está carregando. Abra o Quiz da Coruja primeiro. 🦉');
-      return;
-    }
-    var menu = document.getElementById('games-menu');
-    if (menu) menu.style.display = 'none';
-    var telas = document.querySelectorAll('.jogo-tela');
-    for (var i = 0; i < telas.length; i++) telas[i].style.display = 'none';
-    var tela = document.getElementById('jogo-relampago');
-    // Limpa o inline em vez de 'block' — mesmo motivo do fix em _abrirJogo():
-    // "body.games-fs-open .jogo-tela { display:flex }" só vale sem inline.
-    if (tela) tela.style.display = '';
-    _rlPreparar();
-    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch(e) {}
-  }
-
-  function _rlPreparar() {
-    _rlLimparTimers();
-    _rlTravado = false;
-    var pEl = document.getElementById('rl-pontos'); if (pEl) pEl.textContent = '0';
-    var aEl = document.getElementById('rl-acertos'); if (aEl) aEl.textContent = '0';
-    var recEl = document.getElementById('rl-recorde'); if (recEl) recEl.textContent = _rlRecordeGet();
-    var fill = document.getElementById('rl-timer-fill'); if (fill) fill.style.width = '100%';
-    var inicio = document.getElementById('rl-inicio'); if (inicio) inicio.style.display = 'flex';
-    var fim = document.getElementById('rl-fim'); if (fim) fim.style.display = 'none';
-  }
-
-  function _rlComecar() {
-    _rlLimparTimers();
-    _rlFila = _rlEmbaralhar(_quizBancoCompleto).slice(0, _RL_MAX);
-    _rlIdx = 0; _rlPontos = 0; _rlAcertos = 0; _rlTravado = false;
-    _rlTempoSoma = 0; _rlParou = null;
-    var pEl = document.getElementById('rl-pontos'); if (pEl) pEl.textContent = '0';
-    var aEl = document.getElementById('rl-acertos'); if (aEl) aEl.textContent = '0';
-    var recEl = document.getElementById('rl-recorde'); if (recEl) { recEl.textContent = _rlRecordeGet(); recEl.classList.remove('rl-recorde-novo'); }
-    var inicio = document.getElementById('rl-inicio'); if (inicio) inicio.style.display = 'none';
-    var fim = document.getElementById('rl-fim'); if (fim) fim.style.display = 'none';
-    _rlRenderPergunta();
-  }
-
-  function _rlRenderPergunta() {
-    if (_rlIdx >= _rlFila.length) { _rlFim(true); return; } // acabou o banco: vitória
-    _rlTravado = false;
-    var pergunta = _rlFila[_rlIdx];
-    var pergEl = document.getElementById('rl-pergunta');
-    var opcoesEl = document.getElementById('rl-opcoes');
-    if (!pergEl || !opcoesEl) return;
-    pergEl.textContent = pergunta.pergunta;
-    pergEl.classList.remove('rl-fade'); void pergEl.offsetWidth; pergEl.classList.add('rl-fade');
-    var letras = ['A','B','C'];
-    opcoesEl.innerHTML = '';
-    for (var i = 0; i < 3; i++) {
-      (function(li){
-        var btn = document.createElement('button');
-        btn.className = 'rl-opt'; btn.type = 'button';
-        var span = document.createElement('span');
-        span.className = 'rl-opt-letra'; span.textContent = letras[li];
-        var txt = document.createElement('span');
-        txt.textContent = pergunta.opcoes[li];
-        btn.appendChild(span); btn.appendChild(txt);
-        btn.addEventListener('click', function(){ _rlResponder(letras[li]); });
-        opcoesEl.appendChild(btn);
-      })(i);
-    }
-    _rlIniciarTimer();
-  }
-
-  // Barra de tempo regressiva + timeout que encerra por tempo esgotado.
-  function _rlIniciarTimer() {
-    _rlLimparTimers();
-    _rlInicioPergunta = Date.now();
-    var fill = document.getElementById('rl-timer-fill');
-    if (fill) { fill.style.width = '100%'; }
-    _rlTimerBarra = setInterval(function(){
-      var passou = Date.now() - _rlInicioPergunta;
-      var restante = Math.max(0, 1 - passou / _RL_TEMPO);
-      if (fill) fill.style.width = (restante * 100) + '%';
-      if (fill) fill.classList.toggle('rl-timer-critico', restante < 0.3);
-    }, 60);
-    _rlTimerFim = setTimeout(function(){
-      if (_rlTravado) return;
-      _rlTravado = true;
-      _rlRevelarErro(null); // ninguém respondeu: mostra a certa e encerra
-    }, _RL_TEMPO);
-  }
-
-  function _rlResponder(escolha) {
-    if (_rlTravado) return;
-    _rlTravado = true;
-    _rlLimparTimers();
-    var pergunta = _rlFila[_rlIdx];
-    var acertou = (escolha === pergunta.correta);
-    var opcoesEl = document.getElementById('rl-opcoes');
-    var botoes = opcoesEl ? opcoesEl.querySelectorAll('.rl-opt') : [];
-    var letras = ['A','B','C'];
-    for (var i = 0; i < botoes.length; i++) {
-      botoes[i].disabled = true;
-      if (letras[i] === pergunta.correta) botoes[i].classList.add('rl-certa');
-      else if (letras[i] === escolha) botoes[i].classList.add('rl-errada');
-    }
-    if (acertou) {
-      // Pontos por rapidez: 100 base + até 100 de bônus pelo tempo restante.
-      var passou = Date.now() - _rlInicioPergunta;
-      var restante = Math.max(0, 1 - passou / _RL_TEMPO);
-      var ganho = 100 + Math.round(restante * 100);
-      _rlTempoSoma += passou;
-      _rlPontos += ganho;
-      _rlAcertos++;
-      var pEl = document.getElementById('rl-pontos'); if (pEl) pEl.textContent = _rlPontos;
-      var aEl = document.getElementById('rl-acertos'); if (aEl) aEl.textContent = _rlAcertos;
-      AngatubaGames.som.acerto();
-      if (navigator.vibrate) { try { navigator.vibrate(30); } catch(e) {} }
-      setTimeout(function(){ _rlIdx++; _rlRenderPergunta(); }, 700);
-    } else {
-      _rlParou = { pergunta: pergunta, escolha: escolha };
-      AngatubaGames.som.erro();
-      if (navigator.vibrate) { try { navigator.vibrate(150); } catch(e) {} }
-      setTimeout(function(){ _rlFim(false); }, 900);
-    }
-  }
-
-  // Chamado no timeout (sem resposta): revela a certa e encerra.
-  function _rlRevelarErro() {
-    var pergunta = _rlFila[_rlIdx];
-    _rlParou = { pergunta: pergunta, escolha: null };
-    var opcoesEl = document.getElementById('rl-opcoes');
-    var botoes = opcoesEl ? opcoesEl.querySelectorAll('.rl-opt') : [];
-    var letras = ['A','B','C'];
-    for (var i = 0; i < botoes.length; i++) {
-      botoes[i].disabled = true;
-      if (letras[i] === pergunta.correta) botoes[i].classList.add('rl-certa');
-    }
-    AngatubaGames.som.erro();
-    if (navigator.vibrate) { try { navigator.vibrate(150); } catch(e) {} }
-    setTimeout(function(){ _rlFim(false); }, 900);
-  }
-
-  function _rlFim(venceuBanco) {
-    _rlLimparTimers();
-    _rlTravado = true;
-    var rec = _rlRecordeGet();
-    var bateu = _rlPontos > rec;
-    if (bateu) _rlRecordeSet(_rlPontos);
-    AngatubaGames.som.fim(bateu || venceuBanco);
-    if (typeof rankSubmeter === 'function') rankSubmeter('relampago', _rlPontos);
-    var recEl = document.getElementById('rl-recorde'); if (recEl) recEl.textContent = _rlRecordeGet();
-    var fim = document.getElementById('rl-fim');
-    var fimOwl = document.getElementById('rl-fim-owl');
-    var fimTit = document.getElementById('rl-fim-titulo');
-    var fimMsg = document.getElementById('rl-fim-msg');
-    if (fimOwl) { fimOwl.src = bateu ? '/webp/owl-celebrate-pro.webp' : '/webp/owl-thumbsup.webp'; fimOwl.style.display = ''; }
-    if (fimTit) fimTit.textContent = bateu ? 'Novo recorde!' : (venceuBanco ? 'Zerou as ' + _RL_MAX + ' perguntas!' : _rlPontos + ' pontos');
-    if (fimMsg) {
-      var media = _rlAcertos ? (_rlTempoSoma / _rlAcertos / 1000).toFixed(1).replace('.', ',') : '';
-      fimMsg.innerHTML = '<b>' + _rlAcertos + '</b> ' + (_rlAcertos === 1 ? 'acerto' : 'acertos') +
-        (media ? ' · média de <b>' + media + ' s</b> por resposta' : '') +
-        (bateu ? '' : (rec > 0 ? '<br>Recorde: ' + rec + ' pontos' : ''));
-    }
-    // Os raios da partida: um por pergunta possível, acesos até onde foi.
-    var raios = document.getElementById('rl-fim-raios');
-    if (raios) {
-      var hr = '';
-      for (var ri = 0; ri < _rlFila.length; ri++) hr += '<i class="' + (ri < _rlAcertos ? 'rl-raio-ok' : (ri === _rlAcertos && !venceuBanco ? 'rl-raio-parou' : '')) + '">⚡</i>';
-      raios.innerHTML = hr;
-    }
-    // A pergunta que encerrou: o enunciado e a resposta certa (e a escolhida).
-    var pegou = document.getElementById('rl-fim-pegou');
-    if (pegou) {
-      var pp = _rlParou && _rlParou.pergunta, idxL = { A: 0, B: 1, C: 2 };
-      if (pp && !venceuBanco) {
-        var certaTxt = pp.opcoes[idxL[pp.correta]];
-        pegou.innerHTML = '<span>' + (_rlParou.escolha ? 'A pergunta que te pegou' : 'O tempo acabou nesta') + '</span>' +
-          '<p></p><div class="rl-fim-resp"><em>' + pp.correta + '</em><b></b></div>';
-        pegou.querySelector('p').textContent = pp.pergunta;
-        pegou.querySelector('.rl-fim-resp b').textContent = certaTxt;
-        pegou.style.display = '';
-      } else { pegou.innerHTML = ''; pegou.style.display = 'none'; }
-    }
-    if (bateu && recEl) recEl.classList.add('rl-recorde-novo');
-    if (fim) fim.style.display = 'flex';
-    if (typeof rankFimDeJogo === 'function') rankFimDeJogo('relampago', 'rl-rank-slot', _rlPontos);
-  }
-
-  window._rlAbrir = _rlAbrir;
-  window._rlComecar = _rlComecar;
-
-  /* -- "Quanto você conhece de..." — quiz temático (15 perguntas, sem timer) --
-     Reaproveita o motor de perguntas do Quiz da Coruja (opções A/B/C, placar
-     com coruja, _rlEmbaralhar pra sortear) só que com o banco filtrado por
-     tema (futebol, música, séries e filmes) e nota em %. Sem trava de dia —
-     dá pra jogar de novo na hora. Tela própria (#jogo-tema-escolha e
-     #jogo-tema-quiz) pra não disputar elementos com o desafio diário. */
-  var _QT_TEMAS = {
-    futebol:       { label: 'Futebol',        emoji: '⚽',
-                      iniciante: 'Só de passagem no futebol ⚽', manja: 'Manja bem de futebol! 👏', expert: 'Lenda da bola! 🏆' },
-    musica:        { label: 'Música',         emoji: '🎵',
-                      iniciante: 'Só ouve no rádio 📻',          manja: 'Manja de música! 🎧',      expert: 'DJ dos hits! 🎤' },
-    series_filmes: { label: 'Séries e Filmes', emoji: '🎬',
-                      iniciante: 'Só vê o trailer 🍿',            manja: 'Manja de cinema! 🎥',      expert: 'Crítico de Hollywood! 🏆' }
-  };
-  var _QT_POR_TEMA = 15; // perguntas por rodada (ou todas, se o banco do tema tiver menos)
-
-  var _qtEstado = null;    // { perguntas, idx, acertos, travado }
-  var _qtTemaAtual = null; // chave do tema em jogo agora (ex.: 'futebol')
-
-  // Abre a tela de escolha de tema (botão no placar do desafio diário).
-  function _qtAbrirEscolha() {
-    var menu = document.getElementById('games-menu');
-    if (menu) menu.style.display = 'none';
-    var telas = document.querySelectorAll('.jogo-tela');
-    for (var i = 0; i < telas.length; i++) telas[i].style.display = 'none';
-    var tela = document.getElementById('jogo-tema-escolha');
-    // Limpa o inline em vez de 'block' — mesmo motivo do fix em _abrirJogo().
-    if (tela) tela.style.display = '';
-    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch(e) {}
-  }
-  window._qtAbrirEscolha = _qtAbrirEscolha;
-
-  // Da tela de perguntas/placar, volta pra escolha de tema (sem sair do hub).
-  function _qtVoltarEscolha() {
-    var telas = document.querySelectorAll('.jogo-tela');
-    for (var i = 0; i < telas.length; i++) telas[i].style.display = 'none';
-    var tela = document.getElementById('jogo-tema-escolha');
-    if (tela) tela.style.display = '';
-  }
-  window._qtVoltarEscolha = _qtVoltarEscolha;
-
-  // Usuário escolheu um tema: busca o banco daquele tema e começa a rodada.
-  async function _qtEscolherTema(tema) {
-    var cfg = _QT_TEMAS[tema];
-    if (!cfg) return;
-    _qtTemaAtual = tema;
-    var telas = document.querySelectorAll('.jogo-tela');
-    for (var i = 0; i < telas.length; i++) telas[i].style.display = 'none';
-    var tela = document.getElementById('jogo-tema-quiz');
-    // Limpa o inline em vez de 'block' — mesmo motivo do fix em _abrirJogo().
-    if (tela) tela.style.display = '';
-    var card = document.getElementById('qt-card');
-    var fase = document.getElementById('qt-fase-perguntas');
-    var placar = document.getElementById('qt-placar');
-    var loading = document.getElementById('qt-loading');
-    var headTxt = document.getElementById('qt-head-txt');
-    if (placar) placar.classList.remove('show');
-    if (fase) fase.style.display = 'none';
-    if (card) card.style.display = 'none';
-    if (loading) loading.style.display = 'block';
-    if (headTxt) headTxt.textContent = cfg.emoji + ' ' + cfg.label;
-    try {
-      var params = new URLSearchParams();
-      params.append('payload', JSON.stringify({ action: 'quizCoruja', tema: tema }));
-      var resp = await fetch(APPS_SCRIPT_URL, { method: 'POST', body: params, signal: AbortSignal.timeout(8000) });
-      var json = await resp.json();
-      var banco = (json && json.status === 'ok' && Array.isArray(json.data)) ? json.data : [];
-      if (loading) loading.style.display = 'none';
-      if (!banco.length) {
-        alert('Não encontrei perguntas desse tema ainda. Volta mais tarde! 🦉');
-        _qtVoltarEscolha();
-        return;
-      }
-      // Idem: '' em vez de 'block' — #qt-card usa a mesma classe .quiz-coruja
-      // que precisa de display:flex no fullscreen (ver _carregarQuizCoruja).
-      card && (card.style.display = '');
-      var qtd = Math.min(_QT_POR_TEMA, banco.length);
-      var perguntas = _rlEmbaralhar(banco).slice(0, qtd);
-      _qtEstado = { perguntas: perguntas, idx: 0, acertos: 0, travado: false };
-      if (fase) fase.style.display = '';
-      _qtRenderPergunta();
-    } catch(e) {
-      if (loading) loading.style.display = 'none';
-      alert('Não deu pra carregar as perguntas agora. Tenta de novo. 🦉');
-      _qtVoltarEscolha();
-    }
-  }
-  window._qtEscolherTema = _qtEscolherTema;
-
-  // Joga de novo o mesmo tema (novo sorteio das perguntas já carregadas).
-  function _qtJogarDeNovo() {
-    if (!_qtTemaAtual) { _qtVoltarEscolha(); return; }
-    _qtEscolherTema(_qtTemaAtual);
-  }
-  window._qtJogarDeNovo = _qtJogarDeNovo;
-
-  // Renderiza a pergunta atual do tema (mesmo padrão do _quizRenderPergunta).
-  function _qtRenderPergunta() {
-    if (!_qtEstado) return;
-    var idx = _qtEstado.idx;
-    var total = _qtEstado.perguntas.length;
-    var pergunta = _qtEstado.perguntas[idx];
-    var perguntaEl = document.getElementById('qt-pergunta');
-    var opcoesEl = document.getElementById('qt-opcoes');
-    var progEl = document.getElementById('qt-progresso');
-    var barraEl = document.getElementById('qt-barra-fill');
-    if (!perguntaEl || !opcoesEl) return;
-    _quizOwlReact('qt-owl-live', 'idea');
-    _quizExplicacaoLimpar('qt-explicacao');
-    if (progEl) progEl.textContent = (idx + 1) + '/' + total;
-    if (barraEl) barraEl.style.width = Math.round((idx / total) * 100) + '%';
-    perguntaEl.textContent = pergunta.pergunta;
-    perguntaEl.classList.remove('quiz-fade'); void perguntaEl.offsetWidth; perguntaEl.classList.add('quiz-fade');
-    var letras = ['A','B','C'];
-    opcoesEl.innerHTML = '';
-    for (var i = 0; i < 3; i++) {
-      (function(li){
-        var btn = document.createElement('button');
-        btn.className = 'quiz-opt'; btn.type = 'button';
-        var span = document.createElement('span');
-        span.className = 'quiz-opt-letra'; span.textContent = letras[li];
-        var txt = document.createElement('span');
-        txt.textContent = pergunta.opcoes[li];
-        btn.appendChild(span); btn.appendChild(txt);
-        btn.addEventListener('click', function(){ _qtResponder(letras[li]); });
-        opcoesEl.appendChild(btn);
-      })(i);
-    }
-  }
-
-  // Trata a resposta de UMA pergunta do tema (mesmo padrão do _quizResponder).
-  function _qtResponder(escolha) {
-    if (!_qtEstado || _qtEstado.travado) return;
-    _qtEstado.travado = true;
-    var pergunta = _qtEstado.perguntas[_qtEstado.idx];
-    var acertou = (escolha === pergunta.correta);
-    if (acertou) _qtEstado.acertos++;
-    var opcoesEl = document.getElementById('qt-opcoes');
-    var botoes = opcoesEl ? opcoesEl.querySelectorAll('.quiz-opt') : [];
-    var letras = ['A','B','C'];
-    for (var i = 0; i < botoes.length; i++) {
-      botoes[i].disabled = true;
-      if (letras[i] === pergunta.correta) botoes[i].classList.add('qz-certa');
-      else if (letras[i] === escolha) botoes[i].classList.add('qz-errada');
-    }
-    if (acertou) {
-      AngatubaGames.som.acerto();
-      if (navigator.vibrate) { try { navigator.vibrate(35); } catch(e) {} }
-    } else {
-      AngatubaGames.som.erro();
-      if (navigator.vibrate) { try { navigator.vibrate(100); } catch(e) {} }
-    }
-    _quizOwlReact('qt-owl-live', acertou ? 'acerto' : 'erro');
-    _quizExplicacaoMostrar('qt-explicacao', pergunta);
-    setTimeout(function(){
-      _qtEstado.idx++;
-      _qtEstado.travado = false;
-      if (_qtEstado.idx >= _qtEstado.perguntas.length) { _qtMostrarPlacar(); }
-      else { _qtRenderPergunta(); }
-    }, 1100);
-  }
-
-  // Mostra o placar final em % + título de acordo com a faixa de acerto:
-  // 0–40% iniciante, 41–70% manja do assunto, 71–100% expert/lenda.
-  function _qtMostrarPlacar() {
-    var acertos = _qtEstado.acertos;
-    var total = _qtEstado.perguntas.length;
-    var pct = total ? Math.round((acertos / total) * 100) : 0;
-    AngatubaGames.som.fim(pct >= 71);
-    var cfg = _QT_TEMAS[_qtTemaAtual] || { label: 'isso', iniciante: 'Só de passagem', manja: 'Manja do assunto!', expert: 'Expert!' };
-    var faseEl = document.getElementById('qt-fase-perguntas');
-    var placarEl = document.getElementById('qt-placar');
-    var imgEl = document.getElementById('qt-placar-img');
-    var notaEl = document.getElementById('qt-placar-nota');
-    var msgEl = document.getElementById('qt-placar-msg');
-    if (faseEl) faseEl.style.display = 'none';
-    if (!placarEl || !imgEl || !notaEl || !msgEl) return;
-    var owl, titulo;
-    if (pct >= 71)      { owl = _QUIZ_OWL.otimo; titulo = cfg.expert; }
-    else if (pct >= 41) { owl = _QUIZ_OWL.bom;   titulo = cfg.manja; }
-    else                { owl = _QUIZ_OWL.fraco; titulo = cfg.iniciante; }
-    imgEl.src = owl; imgEl.style.display = '';
-    notaEl.innerHTML = 'Você acertou <b>' + acertos + '</b> de ' + total + '!';
-    msgEl.textContent = 'Você conhece ' + pct + '% de ' + cfg.label + ' — ' + titulo;
-    placarEl.classList.add('show');
-  }
 
   /* ── Ofensiva (streak diário) ───────────
      Conta dias seguidos em que a pessoa jogou QUALQUER jogo. 100% local.
@@ -980,7 +359,6 @@
     if (window.AngatubaSom && typeof window.AngatubaSom._suspender === 'function') window.AngatubaSom._suspender();
     if (window.PianoGame && typeof window.PianoGame.suspenderAudio === 'function') window.PianoGame.suspenderAudio();
     _sairTelaCheia();      // garante sair da tela cheia nativa
-    if (typeof _rlLimparTimers === 'function') _rlLimparTimers();
     var hub = document.getElementById('games-hub');
     if (!hub) return;
     hub.style.display = 'none';
@@ -1037,7 +415,7 @@
     ritmo: 'Ritmo da Coruja', hexarena: 'Hex Arena', sinalbranco: 'Sinal Branco',
     naopare: 'Não Pare', cacafolclore: 'Guardiões do Folclore', abduzida: 'Abduzida'
   };
-  var JOGO_ICOS = { pingpong: '🏓', tanques: '💥', hoquei: '🏒', ritmo: '🎵', hexarena: '⬡' };
+  var JOGO_ICOS = { quiz: '🥚', pingpong: '🏓', tanques: '💥', hoquei: '🏒', ritmo: '🎵', hexarena: '⬡' };
 
   // nome = id do jogo aberto, ou null pra limpar. Só mexe na atividade
   // de origem 'jogo' — não apaga um "Na Biblioteca" de outra origem.
@@ -1052,6 +430,7 @@
     // Toda saída de jogo passa por aqui (voltar ao menu, fechar o hub,
     // abrir perfil/ranking/loja) — é o ponto único pra tirar o "Jogando".
     _presencaJogo(null);
+    if (window.QuizGame      && typeof window.QuizGame.parar      === 'function') window.QuizGame.parar();
     if (window.SpeedTapGame  && typeof window.SpeedTapGame.parar  === 'function') window.SpeedTapGame.parar();
     if (window.SequenciaGame && typeof window.SequenciaGame.parar === 'function') window.SequenciaGame.parar();
     if (window.VooGame       && typeof window.VooGame.parar       === 'function') window.VooGame.parar();
@@ -1092,7 +471,6 @@
   }
 
   /* -- Roteador de jogos: menu <-> tela de cada jogo -- */
-  var _quizJaCarregadoNaTela = false; // lazy-load do quiz só quando abre a tela dele
 
   // Avatar do header do hub (abre Meu Perfil). Mesmo avatar do Ranking/
   // Perfil: foto se logado, senão iniciais com cor derivada do uid.
@@ -1125,7 +503,6 @@
     // Volta a mostrar o cabeçalho/ranking do hub (sai do estado "jogo ativo").
     var hubEl = document.getElementById('games-hub');
     if (hubEl) hubEl.classList.remove('jogo-ativo');
-    if (typeof _rlLimparTimers === 'function') _rlLimparTimers();
     var menu = document.getElementById('games-menu');
     var telas = document.querySelectorAll('.jogo-tela');
     for (var i = 0; i < telas.length; i++) telas[i].style.display = 'none';
@@ -1136,12 +513,36 @@
     _streakAtualizarFaixa(_streakAumentouAgora);
     _streakAumentouAgora = false;
     _ghAvatarAtualizar(); // avatar do header (reflete login feito no Ranking/Perfil)
+    _quizAvisar();        // ovo pronto / sino tocando no card do Quiz
     // Fix A1.15: desfaz o pushState({modal:'jogo'}) de _abrirJogo ao sair do
     // jogo por qualquer caminho que não seja o botão "voltar" do Android
     // (que já consumiu a entrada sozinho) — mesmo padrão dos outros modais.
     if (history.state?.modal === 'jogo') { _popstateNosso = true; history.back(); }
     else if (_saiuDaLojaJogo && history.state?.modal === 'lojajogo') { _popstateNosso = true; history.go(-2); }
   }
+
+  /* ── Ovo do Quiz pronto e sino tocando ─────────────────────────
+     O ninho do Quiz da Coruja (Jogos/quiz.js) choca no tempo real. Com o
+     hub aberto, o card do Quiz ganha um selo quando tem ovo pronto ou
+     pergunta do Sino esperando, e um toast avisa quando um ovo fica
+     pronto (no meio de outro jogo, espera voltar pro menu). */
+  var _quizOvosVistos = null;
+  function _quizAvisar() {
+    var selo = document.getElementById('gc-selo-quiz'), hub = document.getElementById('games-hub');
+    if (!selo || !hub || hub.style.display === 'none' || hub.classList.contains('jogo-ativo')) return;
+    var n = null, agora = new Date(), h = agora.getHours();
+    try { n = JSON.parse(localStorage.getItem('angatuba_quiz_ninho') || 'null'); } catch (e) {}
+    var ovos = ((n && n.ovos) || []).filter(function (o) { return o && o.p <= agora.getTime(); }).length;
+    var sino = n && h >= 7 && h <= 22 && (!n.sino || n.sino.h !== _diaLocal() + 'T' + ('0' + h).slice(-2));
+    var txt = !n ? 'Novo!' : ovos ? (ovos > 1 ? ovos + ' ovos prontos' : 'Ovo pronto!') : sino ? 'Sino tocando' : '';
+    selo.textContent = txt;
+    selo.style.display = txt ? '' : 'none';
+    if (_quizOvosVistos !== null && ovos > _quizOvosVistos && typeof showToastSimples === 'function') {
+      showToastSimples('Um ovo do Quiz está pronto para chocar!', '/Jogos/assets/quiz/ovos/comum-angatuba.webp');
+    }
+    _quizOvosVistos = ovos;
+  }
+  setInterval(_quizAvisar, 10000);
 
   /* ══════════════════════════════════════════════════════════════
      BUSCA + FILTRO DE CATEGORIA (grid de jogos redesenhado)
@@ -1282,6 +683,10 @@
   ══════════════════════════════════════════════════════════════ */
   var JOGOS_EXTERNOS = {
     voo: { js: '/Jogos/voo.min.js', css: '/Jogos/voo.css', global: 'VooGame' },
+    // Quiz da Coruja (v2, dez/2026): Show na Praça, ovos que chocam com o
+    // tempo, álbum, sino de hora em hora, liga, Relâmpago e treino. Monta
+    // tudo em #quiz-root; perguntas em /Jogos/assets/quiz/perguntas-v1.txt.
+    quiz: { js: '/Jogos/quiz.min.js', css: '/Jogos/quiz.css', global: 'QuizGame' },
     speedtap: { js: '/Jogos/speedtap.min.js', css: '/Jogos/speedtap.css', global: 'SpeedTapGame' },
     sequencia: { js: '/Jogos/sequencia.min.js', css: '/Jogos/sequencia.css', global: 'SequenciaGame' },
     corrida: { js: '/Jogos/corrida.min.js', css: '/Jogos/corrida.css', global: 'CorridaGame' },
@@ -1370,11 +775,44 @@
      Lista, por jogo, os arquivos pesados (sprites, sons, músicas,
      vídeos) que vivem em /Jogos/assets/<jogo>/ (+ o js/css do próprio
      jogo e o multiplayer.min.js quando o jogo usa AngatubaMP). Jogos
-     sem assets pesados (piano = Web Audio, speedtap, sequencia, quiz,
+     sem assets pesados (piano = Web Audio, speedtap, sequencia,
      2048, truco, uno...) não precisam de entrada aqui — o SW já
      cacheia js/css deles no cache principal via stale-while-revalidate.
      Quem consome esta lista é o _jogosCacheAssets logo abaixo. */
   var JOGOS_ASSETS = {
+    quiz: [
+      '/Jogos/quiz.min.js', '/Jogos/quiz.css',
+      '/Jogos/assets/quiz/perguntas-v1.txt', '/Jogos/assets/quiz/lilita-one.woff2',
+      '/Jogos/assets/quiz/sfx/plateia-1.mp3',
+      '/Jogos/assets/quiz/ovos/ninho.webp', '/Jogos/assets/quiz/ovos/dourado.webp',
+      '/Jogos/assets/negocios/centro-angatuba.webp', '/Jogos/assets/negocios/obj-escritura-v2.webp',
+      '/Jogos/assets/voo/d-balao-coruja.webp', '/Jogos/assets/voo/d-foguete-azul.webp',
+      '/Jogos/assets/voo/ceu-2-por-do-sol.webp', '/Jogos/assets/voo/ceu-4-espaco.webp',
+      '/Jogos/assets/blocos/cenario-5.webp', '/Jogos/assets/pingpong/cenario-arena.webp',
+      '/Jogos/assets/piano/palco-jazz.webp', '/Jogos/assets/piano/sala-concerto.webp',
+      '/Jogos/assets/piano/palco-praca.webp',
+      '/Jogos/assets/corujinha/sim-estrela-v2.webp', '/Jogos/assets/corujinha/sim-milho-v2.webp',
+      '/Jogos/assets/corujinha/sim-igreja-v2.webp', '/Jogos/assets/corujinha/sim-moeda-v2.webp',
+      '/Jogos/assets/corujinha/sim-livro-v2.webp', '/Jogos/assets/corujinha/sim-coruja-v2.webp',
+      '/Jogos/assets/medalhas/badge-musica.webp', '/Jogos/assets/medalhas/badge-coracao.webp',
+      '/Jogos/assets/medalhas/badge-pena.webp', '/Jogos/assets/medalhas/badge-diamante.webp',
+      '/Jogos/assets/medalhas/trofeu.webp', '/Jogos/assets/medalhas/fogo.webp', '/Jogos/assets/medalhas/raio.webp',
+      '/Jogos/assets/medalhas/bronze.webp', '/Jogos/assets/medalhas/prata.webp', '/Jogos/assets/medalhas/ouro.webp',
+      '/Jogos/assets/medalhas/coroa.webp', '/img/cosmeticos/bg-festa-junina.jpg'
+    ].concat(
+      'mundo historia ciencia arte telinha esporte roca angatuba'.split(' ').reduce(function (l, c) {
+        return l.concat(['/Jogos/assets/quiz/ovos/comum-' + c + '.webp', '/Jogos/assets/quiz/ovos/pintado-' + c + '.webp']);
+      }, []),
+      ('entregador motorista sushiman italiana mochileira pirata cauboi polar ' +
+       'advogada corretor chaveiro contadora detetive mosqueteiro baronesa rei ' +
+       'farmaceutica veterinaria medico oculista cientista ufologa astronauta galaxia ' +
+       'pintora costureira fotografo grafico tatuadora leitora roqueira fantasma ' +
+       'nerd disfarcada festeira tecnica coringa bruxa heroina supercoruja ' +
+       'personal ciclista nutricionista caminhante mesatenista piloto campea chama ' +
+       'feirante padeira jardineira pizzaiolo sitiante barista caipira dourada ' +
+       'professora pedreiro cabeleireira lojista florista eletricista formanda rainha'
+      ).split(' ').map(function (c) { return '/Jogos/assets/quiz/corujas/' + c + '.webp'; })
+    ),
     sinalbranco: [
       '/Jogos/sinalbranco.min.js', '/Jogos/sinalbranco.css',
       '/Jogos/assets/sinalbranco/heliponto-v1.webp',
@@ -2027,19 +1465,7 @@
     // faz o cartão do jogo esticar pra tela toda) consegue valer, já que
     // estilo inline sempre vence regra de classe.
     if (tela) tela.style.display = '';
-    if (nome === 'quiz') {
-      // Lazy-load do quiz na primeira abertura da tela.
-      if (!_quizJaCarregadoNaTela) {
-        _quizJaCarregadoNaTela = true;
-        _carregarQuizCoruja();
-        setTimeout(function(){
-          var ld = document.getElementById('games-loading');
-          var qz = document.getElementById('quiz-coruja');
-          if (ld && qz && qz.style.display !== 'none') ld.style.display = 'none';
-        }, 1200);
-        setTimeout(function(){ var ld = document.getElementById('games-loading'); if (ld) ld.style.display = 'none'; }, 12000);
-      }
-    } else if (JOGOS_EXTERNOS[nome]) {
+    if (JOGOS_EXTERNOS[nome]) {
       // Fix A1.17: antes a lista vinha duplicada à mão aqui — quem
       // adicionasse um jogo novo em JOGOS_EXTERNOS e esquecesse esta linha
       // abria uma tela vazia sem nenhum erro. Puff/Ervilhas não têm tela
@@ -2304,8 +1730,7 @@
      Sequência da Coruja→ /Jogos/sequencia.js  (window.SequenciaGame)
      Cada jogo é um módulo carregado sob demanda pelo _jogoLoader
      quando o usuário abre a tela. Fala com o app só via a ponte
-     window.AngatubaGames. Quiz e Modo Relâmpago seguem inline
-     abaixo (compartilham o banco de perguntas do dia).
+     window.AngatubaGames.
   */
   /* ── Recordes dos jogos ─────────────────────
      Mostra a melhor pontuação de cada jogo, mas só os que a pessoa já
@@ -3046,7 +2471,6 @@
       if (typeof _abrirGamesHub === 'function') _abrirGamesHub();
     }
     if (typeof _pararJogosExternos === 'function') _pararJogosExternos();
-    if (typeof _rlLimparTimers === 'function') _rlLimparTimers();
 
     // Esconde o menu e as telas de jogo; só o ranking fica visível.
     var menu = document.getElementById('games-menu');
@@ -3424,7 +2848,7 @@
                   TITULOS_KEY_DESBLOQUEADOS, TITULOS_KEY_EQUIPADOS, 'angatuba_streak',
                   HIST_KEY, TITULOS_KEY_DESTAQUE, 'angatuba_ritmo_recordes', 'angatuba_corrida_missoes',
                   'angatuba_corrida_melhorias', LOJA_KEY_DIARIO_CONTA,
-                  'angatuba_abduzida_save1'];
+                  'angatuba_abduzida_save1', 'angatuba_quiz_prog', 'angatuba_quiz_ninho'];
     Object.keys(RANK_REC_LOCAL).forEach(function (k) { chaves.push(RANK_REC_LOCAL[k]); });
     return chaves;
   }
@@ -3505,6 +2929,9 @@
   // Abduzida: o save é um ponto no mapa (sala, x, y…); mesclar campo a
   // campo misturaria dois saves. Vale o lado preferido inteiro.
   NUVEM_CHAVES_PREFERIDO['angatuba_abduzida_save1'] = true;
+  // Quiz: ovos, sino, dia e liga são um estado só (juntar duplicaria ovo já
+  // chocado). O álbum (angatuba_quiz_prog) junta pelo maior valor, como stats.
+  NUVEM_CHAVES_PREFERIDO['angatuba_quiz_ninho'] = true;
   var _nuvemTimer = null;
   var _nuvemSincronizando = null;
   var _nuvemPuxadoUid = null;      // uid que já fez a 1ª sincronia nesta sessão
@@ -6863,6 +6290,9 @@
         loop:    function (n, v)   { return chamar('loop', [n, v]) || { parar: function () {}, volume: function () {} }; },
         precarregar: function (l)  { return chamar('precarregar', [l]); },
         moeda:   function ()   { return chamar('moeda', []); },
+        sino:    function ()   { return chamar('sino', []); },      // badalada da Matriz (Quiz)
+        pulso:   function (v)  { return chamar('pulso', [v]); },    // batida do relógio (Quiz)
+        rufar:   function (s)  { return chamar('rufar', [s]); },    // rufar de caixa por s segundos (Quiz)
         ativo:   function ()   { var S = window.AngatubaSom; return S ? S.ativo() : false; }
       };
     })(),

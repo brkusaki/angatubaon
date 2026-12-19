@@ -384,6 +384,19 @@
     </div>
   </div>
 
+  <!-- Mapa das lojas (abre pela pill Bairro; Leaflet carregado sob demanda) -->
+  <div class="mapa-lojas" id="mapa-lojas" role="dialog" aria-modal="true" aria-label="Mapa das lojas" aria-hidden="true">
+    <div class="mapa-lojas-head">
+      <div class="mapa-lojas-title"><i class="fa fa-map-marker-alt"></i> Lojas no mapa</div>
+      <button class="mapa-lojas-lista" id="mapa-lojas-lista" type="button"><i class="fa fa-list"></i> Por bairro</button>
+      <button class="bairro-sheet-close" id="mapa-lojas-close" type="button" aria-label="Fechar"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="mapa-lojas-mapa" id="mapa-lojas-mapa"></div>
+    <button class="mapa-lojas-gps" id="mapa-lojas-gps" type="button" aria-label="Minha localização"><i class="fa fa-crosshairs"></i></button>
+    <div class="mapa-lojas-aviso" id="mapa-lojas-aviso" role="status"></div>
+    <div class="mapa-lojas-card" id="mapa-lojas-card"></div>
+  </div>
+
   <!-- ════════════════════════════════ MAIN -->
   <main class="main">
     <!-- ═══ CARROSSEL HORIZONTAL DA HOME: Página 1 (Lojas) / Página 2 (Utilidades) ══ -->

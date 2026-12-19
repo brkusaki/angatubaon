@@ -4572,8 +4572,13 @@
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (overlay.classList.contains('open')) fecharSheet();
+      // Sem bairro filtrado: abre o mapa das lojas (initMapaLojas, logo abaixo).
+      // Com bairro filtrado a pill abre a lista, para trocar ou limpar o filtro.
+      else if (!activeBairro && window._mapaLojas) window._mapaLojas.abrir();
       else abrirSheet();
     });
+    // O botão "Por bairro" do mapa abre a lista antiga.
+    window._abrirSheetBairro = abrirSheet;
 
     search.addEventListener('input', () => renderBairroChips(search.value));
 
@@ -4610,6 +4615,258 @@
       }, { passive: true });
       el.addEventListener('touchend', onEnd, { passive: true });
     });
+  })();
+
+  /* ── Mapa das lojas (pill Bairro) ─────────────────────────────
+     Mapa visto de cima com um pino por loja; tocar no pino mostra a foto
+     da loja (capa) e o botão de abrir. O Leaflet (vendor/leaflet) só
+     carrega quando o mapa abre. Posição de cada loja, em ordem:
+       1) loja.lat / loja.lng (colunas "Lat" e "Lng" da planilha, se o GAS devolver);
+       2) coordenada achada pelo endereço (Nominatim) e guardada no aparelho
+          (localStorage 'angatuba_geo_v1'): 1 consulta por endereço, 1 por segundo.
+     Loja sem posição fica fora do mapa (o aviso do rodapé conta quantas). */
+  (function initMapaLojas() {
+    const ov      = document.getElementById('mapa-lojas');
+    const elMapa  = document.getElementById('mapa-lojas-mapa');
+    const elCard  = document.getElementById('mapa-lojas-card');
+    const elAviso = document.getElementById('mapa-lojas-aviso');
+    const pill    = document.getElementById('pill-bairro-btn');
+    if (!ov || !elMapa) return;
+
+    const CENTRO  = [-23.4886, -48.4159];                 // Angatuba
+    const VIEWBOX = '-48.55,-23.38,-48.28,-23.60';        // esq,topo,dir,base (só acha endereço na região)
+    const GEO_KEY = 'angatuba_geo_v1';
+    let mapa = null, camada = null, meuPonto = null, libPromessa = null;
+    let geoRodando = false, mexeu = false, cardLoja = null;
+
+    const esperar = ms => new Promise(r => setTimeout(r, ms));
+    const geoLer = () => { try { return JSON.parse(localStorage.getItem(GEO_KEY) || '{}') || {}; } catch (e) { return {}; } };
+    const geoGravar = c => { try { localStorage.setItem(GEO_KEY, JSON.stringify(c)); } catch (e) {} };
+    const chaveEnd = loja => normBairro((loja.endereco || '') + '|' + (loja.bairro || ''));
+
+    function carregarLeaflet() {
+      if (window.L) return Promise.resolve();
+      if (!libPromessa) {
+        _injetarCSS('/vendor/leaflet/leaflet.css');
+        libPromessa = _injetarScript('/vendor/leaflet/leaflet.min.js').catch(e => { libPromessa = null; throw e; });
+      }
+      return libPromessa;
+    }
+
+    function posDaLoja(loja, cache) {
+      const la = parseFloat(String(loja.lat).replace(',', '.'));
+      const lo = parseFloat(String(loja.lng).replace(',', '.'));
+      if (isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo)) return [la, lo];
+      const c = cache[chaveEnd(loja)];
+      return (Array.isArray(c) && c.length === 2) ? c : null;
+    }
+
+    // Nominatim: [lat, lng] se achou, 0 se o endereço não existe, lança erro se a rede falhou
+    async function nominatim(params) {
+      const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br' +
+        '&bounded=1&viewbox=' + VIEWBOX + '&accept-language=pt-BR&' + params;
+      const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const d = await resp.json();
+      return d.length ? [+(+d[0].lat).toFixed(6), +(+d[0].lon).toFixed(6)] : 0;
+    }
+
+    // endereço da loja vem como "Rua X, 123": tenta com o número e cai para a rua
+    async function geocodificar(loja) {
+      const partes = String(loja.endereco || '').split(',').map(s => s.trim());
+      const rua = partes[0];
+      if (!rua) return 0;
+      const mNum = partes.slice(1).join(' ').match(/\b\d{1,5}\b/);
+      const base = '&city=Angatuba&state=' + encodeURIComponent('São Paulo') + '&country=Brasil';
+      try {
+        if (mNum) {
+          const r = await nominatim('street=' + encodeURIComponent(mNum[0] + ' ' + rua) + base);
+          if (r) return r;
+          await esperar(1100);
+        }
+        return await nominatim('street=' + encodeURIComponent(rua) + base);
+      } catch (e) { return null; }
+    }
+
+    function iconeLoja(loja) {
+      const st  = calcStatusInfo(loja).status;
+      const cls = st === 'open' ? 'aberta' : (st === 'zap' ? 'zap' : 'fechada');
+      const pro = (loja.plano || '').toUpperCase() === 'PRO' ? ' mapa-pin-pro' : '';
+      return L.divIcon({
+        className: 'mapa-pin-wrap',
+        html: '<div class="mapa-pin mapa-pin-' + cls + pro + '"><span>' + escHTML(emojiLoja(loja)) + '</span></div>',
+        iconSize: [40, 48], iconAnchor: [20, 46],
+      });
+    }
+
+    function desenhar(ajustar) {
+      if (!mapa) return;
+      camada.clearLayers();
+      const cache = geoLer();
+      const usados = {};
+      const pontos = [];
+      LOJAS.forEach(loja => {
+        const p = posDaLoja(loja, cache);
+        if (!p) return;
+        // lojas na mesma rua/endereço: abre num círculo pequeno (~25 m) para os pinos não ficarem empilhados
+        const k = p[0].toFixed(5) + ',' + p[1].toFixed(5);
+        const n = usados[k] = (usados[k] || 0) + 1;
+        let lat = p[0], lng = p[1];
+        if (n > 1) {
+          const ang = (n - 2) * (Math.PI / 3), raio = 0.00025 * (1 + Math.floor((n - 2) / 6));
+          lat += Math.sin(ang) * raio; lng += Math.cos(ang) * raio;
+        }
+        pontos.push([lat, lng]);
+        L.marker([lat, lng], { icon: iconeLoja(loja), title: loja.nome })
+          .bindTooltip(escHTML(loja.nome), { permanent: true, direction: 'bottom', offset: [0, 2], className: 'mapa-tip' })
+          .on('click', () => abrirCard(loja))
+          .addTo(camada);
+      });
+      if (ajustar && pontos.length && !mexeu) mapa.fitBounds(pontos, { padding: [48, 48], maxZoom: 17 });
+      return pontos.length;
+    }
+
+    function avisar(txt) {
+      elAviso.textContent = txt || '';
+      elAviso.classList.toggle('show', !!txt);
+    }
+
+    async function localizarFaltantes() {
+      if (geoRodando) return;
+      geoRodando = true;
+      try {
+        const cache = geoLer();
+        const vistos = new Set();
+        const fila = LOJAS.filter(l => {
+          const k = chaveEnd(l);
+          if (!String(l.endereco || '').trim() || posDaLoja(l, cache) || cache[k] === 0 || vistos.has(k)) return false;
+          vistos.add(k); return true;
+        });
+        for (let i = 0; i < fila.length; i++) {
+          if (!ov.classList.contains('open')) break;
+          avisar('Localizando lojas… ' + (i + 1) + '/' + fila.length);
+          const r = await geocodificar(fila[i]);
+          if (r === null) break; // sem rede: tenta de novo na próxima vez que o mapa abrir
+          cache[chaveEnd(fila[i])] = r;
+          geoGravar(cache);
+          if (r) desenhar(false);
+          await esperar(1100);
+        }
+      } finally { geoRodando = false; }
+      if (!ov.classList.contains('open')) return;
+      desenhar(true);
+      const cache2 = geoLer();
+      const sem = LOJAS.filter(l => !posDaLoja(l, cache2)).length;
+      avisar(sem ? sem + (sem === 1 ? ' loja ainda sem localização no mapa' : ' lojas ainda sem localização no mapa') : '');
+      if (sem) setTimeout(() => avisar(''), 6000);
+    }
+
+    /* Cartão da loja: foto da frente (capa) no topo, depois nome, status e botões */
+    function abrirCard(loja) {
+      cardLoja = loja;
+      const st = calcStatusInfo(loja);
+      const stTxt = st.status === 'open' ? 'Aberto agora' + (st.fechaStr ? ' · até ' + st.fechaStr : '')
+        : st.status === 'zap' ? (st.agendado ? 'Sob agendamento' : 'Chame no WhatsApp') : 'Fechado agora';
+      const foto = (loja.foto && loja.foto.trim()) ? loja.foto : ((loja.logo && loja.logo.trim()) ? loja.logo : '');
+      const uni  = CORUJA_UNIFORME[loja.categoria];
+      const imgHTML = foto
+        ? `<img src="${escAttr(cldMini(foto, 720))}" alt="Foto ${escAttr(loja.nome)}" decoding="async"${fotoPosCss(loja) ? ` style="object-position:${fotoPosCss(loja)}"` : ''} onerror="this.parentNode.classList.add('sem-foto');this.remove()" />`
+        : (uni ? `<img class="uni" src="/webp/uniforme/${escAttr(uni)}.webp" alt="" onerror="this.remove()" />` : '');
+      const pos = posDaLoja(loja, geoLer());
+      const rota = pos ? 'https://www.google.com/maps/dir/?api=1&destination=' + pos[0] + ',' + pos[1] : '';
+      elCard.innerHTML =
+        `<button class="mapa-card-x" type="button" aria-label="Fechar"><i class="fa fa-times"></i></button>
+         <div class="mapa-card-foto${imgHTML ? '' : ' sem-foto'}">${imgHTML}<span class="mapa-card-emoji">${escHTML(emojiLoja(loja))}</span></div>
+         <div class="mapa-card-info">
+           <div class="mapa-card-nome">${escHTML(loja.nome)}</div>
+           <div class="mapa-card-sub">${escHTML(loja.bairro || '')}${loja.bairro && loja.endereco ? ' · ' : ''}${escHTML(loja.endereco || '')}</div>
+           <div class="mapa-card-status st-${escAttr(st.status)}">${escHTML(stTxt)}</div>
+           <div class="mapa-card-acoes">
+             <button type="button" class="mapa-card-ver">Ver loja</button>
+             ${rota ? `<a class="mapa-card-rota" href="${escAttr(rota)}" target="_blank" rel="noopener"><i class="fa fa-location-arrow"></i> Como chegar</a>` : ''}
+           </div>
+         </div>`;
+      elCard.classList.add('show');
+      elCard.querySelector('.mapa-card-x').addEventListener('click', fecharCard);
+      elCard.querySelector('.mapa-card-ver').addEventListener('click', () => {
+        const idx = LOJAS.indexOf(loja);
+        if (idx >= 0) abrirDetalhes(idx); // o detalhe abre por cima do mapa; "voltar" fecha só ele
+      });
+    }
+
+    function fecharCard() {
+      cardLoja = null;
+      elCard.classList.remove('show');
+    }
+
+    function minhaLocalizacao() {
+      if (!navigator.geolocation || !mapa) { showToastSimples('Localização indisponível neste aparelho'); return; }
+      navigator.geolocation.getCurrentPosition(pos => {
+        const p = [pos.coords.latitude, pos.coords.longitude];
+        if (meuPonto) meuPonto.setLatLng(p);
+        else meuPonto = L.circleMarker(p, { radius: 8, color: '#fff', weight: 3, fillColor: '#3b82f6', fillOpacity: 1, interactive: false }).addTo(mapa);
+        mexeu = true;
+        mapa.setView(p, Math.max(mapa.getZoom(), 16));
+      }, () => showToastSimples('Não consegui pegar sua localização'),
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    }
+
+    function iniciarMapa() {
+      if (mapa) { mapa.invalidateSize(); return; }
+      mapa = L.map(elMapa, { zoomControl: false, attributionControl: true }).setView(CENTRO, 15);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
+      L.control.zoom({ position: 'bottomleft' }).addTo(mapa);
+      camada = L.layerGroup().addTo(mapa);
+      mapa.on('click', fecharCard);
+      mapa.on('dragstart', () => { mexeu = true; });
+      // o nome da loja aparece embaixo do pino só com o mapa mais perto
+      mapa.on('zoomend', () => ov.classList.toggle('zoom-perto', mapa.getZoom() >= 17));
+    }
+
+    async function abrir() {
+      if (ov.classList.contains('open')) return;
+      if (typeof _gamesHubAberto === 'function' && _gamesHubAberto()) _fecharGamesHub();
+      if (typeof _aprenderAberto === 'function' && _aprenderAberto()) _fecharAprender();
+      history.pushState({ modal: 'mapa' }, '');
+      ov.classList.add('open');
+      ov.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      if (pill) pill.classList.add('active');
+      mexeu = false;
+      avisar('Carregando mapa…');
+      try { await carregarLeaflet(); }
+      catch (e) { avisar('Não deu para carregar o mapa. Verifique a conexão.'); return; }
+      if (!ov.classList.contains('open')) return;
+      iniciarMapa();
+      avisar('');
+      desenhar(true);
+      localizarFaltantes();
+    }
+
+    // viaPopstate: o "voltar" do aparelho já consumiu a entrada do histórico
+    function fechar(viaPopstate) {
+      if (!ov.classList.contains('open')) return;
+      ov.classList.remove('open');
+      ov.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      fecharCard();
+      if (pill && !activeBairro) pill.classList.remove('active');
+      if (!viaPopstate && history.state && history.state.modal === 'mapa') { _popstateNosso = true; history.back(); }
+    }
+
+    document.getElementById('mapa-lojas-close').addEventListener('click', () => fechar());
+    document.getElementById('mapa-lojas-gps').addEventListener('click', minhaLocalizacao);
+    document.getElementById('mapa-lojas-lista').addEventListener('click', () => {
+      fechar();
+      if (typeof window._abrirSheetBairro === 'function') window._abrirSheetBairro();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !ov.classList.contains('open')) return;
+      if (document.getElementById('modal-detalhes')?.classList.contains('open')) return;
+      if (cardLoja) fecharCard(); else fechar();
+    });
+
+    window._mapaLojas = { abrir, fechar, aberto: () => ov.classList.contains('open') };
   })();
 
   /* ── Autocomplete de bairro no formulário de cadastro ─────── */
@@ -7980,6 +8237,8 @@
       if (location.hash) history.replaceState(null, '', location.pathname + location.search);
       return;
     }
+    // Mapa das lojas (pill Bairro): fica por baixo do detalhe, então sai depois dele
+    if (window._mapaLojas && window._mapaLojas.aberto()) { window._mapaLojas.fechar(true); return; }
     // Fecha painel Minha Loja
     if (document.getElementById('modal-minha-loja')?.classList.contains('open')) {
       fecharMinhaLoja(true); return;

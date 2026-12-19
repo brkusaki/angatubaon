@@ -4363,9 +4363,10 @@
 }
 .mapa-lojas-title {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
-  font-family: var(--font-h); font-size: 1.1rem; font-weight: 800; color: var(--text);
+  font-family: var(--font-h); font-size: 0.95rem; font-weight: 800; color: var(--text);
 }
-.mapa-lojas-title i { color: #63b3ed; font-size: 1rem; }
+.mapa-lojas-title i { color: #63b3ed; font-size: 1rem; flex-shrink: 0; }
+.mapa-lojas-title-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mapa-lojas-lista {
   height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--border);
   background: var(--surface2); color: var(--text); font-size: 12px; font-weight: 700;
@@ -4407,13 +4408,14 @@
 .mapa-pin-zap::after { border-top-color: #f59e0b; }
 .mapa-pin-fechada { filter: grayscale(0.7); }
 .mapa-pin-pro { box-shadow: 0 0 0 3px rgba(245,158,11,0.55), 0 2px 6px rgba(0,0,0,0.4); }
-.mapa-tip {
+/* .leaflet-tooltip junto: o leaflet.css carrega depois e senão vence na ordem */
+.leaflet-tooltip.mapa-tip {
   background: rgba(0,0,0,0.78); color: #fff; border: none; box-shadow: none;
   font-size: 11px; font-weight: 700; padding: 2px 7px; max-width: 140px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.mapa-tip::before { display: none; }
-.mapa-lojas:not(.zoom-perto) .mapa-tip { display: none; }
+.leaflet-tooltip.mapa-tip::before { display: none; }
+.mapa-lojas:not(.zoom-perto) .leaflet-tooltip.mapa-tip { display: none; }
 
 /* Cartão da loja (foto da frente em cima) */
 .mapa-lojas-card {

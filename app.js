@@ -4493,9 +4493,15 @@
     function fecharSheet() {
       overlay.classList.remove('open');
       overlay.setAttribute('aria-hidden', 'true');
-      document.body.style.overflow = '';
-      // Se nenhum bairro está ativo, tira o destaque da pill
-      if (!activeBairro) btn.classList.remove('active');
+      const mapaAberto = !!(window._mapaLojas && window._mapaLojas.aberto());
+      document.body.style.overflow = mapaAberto ? 'hidden' : '';
+      // Se nenhum bairro está ativo (e o mapa não está aberto), tira o destaque da pill
+      if (!activeBairro && !mapaAberto) btn.classList.remove('active');
+    }
+
+    // O mapa fica aberto por baixo da lista de bairros: ao escolher (ou limpar), ele refaz os pinos.
+    function atualizarMapa() {
+      if (window._mapaLojas && window._mapaLojas.aberto()) window._mapaLojas.atualizar();
     }
 
     function aplicarBairro(b) {
@@ -4506,6 +4512,7 @@
       activePillFilter = 'all';
       renderLojas();
       fecharSheet();
+      atualizarMapa();
     }
 
     function limparBairro() {
@@ -4515,6 +4522,7 @@
       activePillFilter = 'all';
       renderLojas();
       fecharSheet();
+      atualizarMapa();
     }
 
     function renderBairroChips(query) {
@@ -4572,12 +4580,12 @@
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (overlay.classList.contains('open')) fecharSheet();
-      // Sem bairro filtrado: abre o mapa das lojas (initMapaLojas, logo abaixo).
-      // Com bairro filtrado a pill abre a lista, para trocar ou limpar o filtro.
-      else if (!activeBairro && window._mapaLojas) window._mapaLojas.abrir();
+      // Abre o mapa das lojas (initMapaLojas, logo abaixo); com bairro filtrado, o mapa mostra só ele.
+      // A lista de bairros abre pelo botão "Por bairro" do mapa.
+      else if (window._mapaLojas) window._mapaLojas.abrir();
       else abrirSheet();
     });
-    // O botão "Por bairro" do mapa abre a lista antiga.
+    // O botão "Por bairro" do mapa abre a lista de bairros por cima dele.
     window._abrirSheetBairro = abrirSheet;
 
     search.addEventListener('input', () => renderBairroChips(search.value));
@@ -4653,6 +4661,14 @@
       return libPromessa;
     }
 
+    // lojas que entram no mapa: todas, ou só as do bairro escolhido
+    const lojasDoMapa = () => activeBairro ? LOJAS.filter(l => lojaEhDoBairro(l, activeBairro)) : LOJAS;
+
+    function atualizarTitulo() {
+      const t = ov.querySelector('.mapa-lojas-title');
+      if (t) t.innerHTML = '<i class="fa fa-map-marker-alt"></i><span class="mapa-lojas-title-txt">' + (activeBairro ? 'Lojas · ' + escHTML(activeBairro) : 'Lojas no mapa') + '</span>';
+    }
+
     function posDaLoja(loja, cache) {
       const la = parseFloat(String(loja.lat).replace(',', '.'));
       const lo = parseFloat(String(loja.lng).replace(',', '.'));
@@ -4705,7 +4721,7 @@
       const cache = geoLer();
       const usados = {};
       const pontos = [];
-      LOJAS.forEach(loja => {
+      lojasDoMapa().forEach(loja => {
         const p = posDaLoja(loja, cache);
         if (!p) return;
         // lojas na mesma rua/endereço: abre num círculo pequeno (~25 m) para os pinos não ficarem empilhados
@@ -4734,20 +4750,27 @@
     async function localizarFaltantes() {
       if (geoRodando) return;
       geoRodando = true;
-      try {
-        const cache = geoLer();
-        const vistos = new Set();
-        const fila = LOJAS.filter(l => {
+      const tentados = new Set();
+      // próximas lojas do mapa (do bairro escolhido, se houver) com endereço ainda sem posição;
+      // refeito a cada volta, então trocar de bairro no meio da busca já vale para a próxima
+      const pendentes = () => {
+        const cache = geoLer(), vistos = new Set();
+        return lojasDoMapa().filter(l => {
           const k = chaveEnd(l);
-          if (!String(l.endereco || '').trim() || posDaLoja(l, cache) || cache[k] === 0 || vistos.has(k)) return false;
+          if (!String(l.endereco || '').trim() || posDaLoja(l, cache) || cache[k] === 0 || tentados.has(k) || vistos.has(k)) return false;
           vistos.add(k); return true;
         });
-        for (let i = 0; i < fila.length; i++) {
-          if (!ov.classList.contains('open')) break;
-          avisar('Localizando lojas… ' + (i + 1) + '/' + fila.length);
-          const r = await geocodificar(fila[i]);
+      };
+      try {
+        let fila;
+        while (ov.classList.contains('open') && (fila = pendentes()).length) {
+          avisar('Localizando lojas… ' + fila.length + (fila.length === 1 ? ' restante' : ' restantes'));
+          const loja = fila[0], k = chaveEnd(loja);
+          tentados.add(k);
+          const r = await geocodificar(loja);
           if (r === null) break; // sem rede: tenta de novo na próxima vez que o mapa abrir
-          cache[chaveEnd(fila[i])] = r;
+          const cache = geoLer();
+          cache[k] = r;
           geoGravar(cache);
           if (r) desenhar(false);
           await esperar(1100);
@@ -4756,7 +4779,7 @@
       if (!ov.classList.contains('open')) return;
       desenhar(true);
       const cache2 = geoLer();
-      const sem = LOJAS.filter(l => !posDaLoja(l, cache2)).length;
+      const sem = lojasDoMapa().filter(l => !posDaLoja(l, cache2)).length;
       avisar(sem ? sem + (sem === 1 ? ' loja ainda sem localização no mapa' : ' lojas ainda sem localização no mapa') : '');
       if (sem) setTimeout(() => avisar(''), 6000);
     }
@@ -4833,6 +4856,7 @@
       document.body.style.overflow = 'hidden';
       if (pill) pill.classList.add('active');
       mexeu = false;
+      atualizarTitulo();
       avisar('Carregando mapa…');
       try { await carregarLeaflet(); }
       catch (e) { avisar('Não deu para carregar o mapa. Verifique a conexão.'); return; }
@@ -4856,17 +4880,31 @@
 
     document.getElementById('mapa-lojas-close').addEventListener('click', () => fechar());
     document.getElementById('mapa-lojas-gps').addEventListener('click', minhaLocalizacao);
+    // a lista de bairros abre por cima do mapa; ao escolher, o initBairroFilter chama atualizar()
     document.getElementById('mapa-lojas-lista').addEventListener('click', () => {
-      fechar();
       if (typeof window._abrirSheetBairro === 'function') window._abrirSheetBairro();
     });
+    // captura (true): roda antes do Esc da lista de bairros, que ainda está aberta e fica com o Esc
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !ov.classList.contains('open')) return;
+      if (document.getElementById('bairro-sheet-overlay')?.classList.contains('open')) return;
       if (document.getElementById('modal-detalhes')?.classList.contains('open')) return;
       if (cardLoja) fecharCard(); else fechar();
-    });
+    }, true);
 
-    window._mapaLojas = { abrir, fechar, aberto: () => ov.classList.contains('open') };
+    // bairro escolhido (ou limpo): troca o título, refaz os pinos e enquadra nas lojas do bairro
+    function atualizar() {
+      if (!mapa) return;
+      fecharCard();
+      mexeu = false;
+      atualizarTitulo();
+      avisar('');
+      const n = desenhar(true);
+      if (!n && activeBairro) avisar('Procurando as lojas de ' + activeBairro + '…');
+      localizarFaltantes();
+    }
+
+    window._mapaLojas = { abrir, fechar, atualizar, aberto: () => ov.classList.contains('open') };
   })();
 
   /* ── Autocomplete de bairro no formulário de cadastro ─────── */

@@ -2875,6 +2875,8 @@
 
   /* ── Renderiza lista principal ───────────────────────────── */
   function renderLojas() {
+    // Mapa das lojas aberto acompanha a lista: lojas que chegaram depois, aberto/fechado
+    if (window._mapaLojas) window._mapaLojas.redesenhar();
     const listEl   = document.getElementById('store-list');
     const emptyEl  = document.getElementById('empty-state');
     const titleEl  = document.getElementById('list-title');
@@ -3970,8 +3972,8 @@
       sel: '#pill-bairro-btn',
       owl: '/webp/owl-tip.webp',
       icon: '📍',
-      titulo: 'Filtre pelo seu bairro',
-      texto: 'Quer ver só quem é mais perto de você? Filtre por <strong>bairro</strong> aqui.'
+      titulo: 'As lojas no mapa',
+      texto: 'Toque aqui pra ver as lojas <strong>no mapa</strong> e escolher o seu <strong>bairro</strong>.'
     },
     {
       sel: '#home-dots',
@@ -4585,8 +4587,10 @@
       else if (window._mapaLojas) window._mapaLojas.abrir();
       else abrirSheet();
     });
-    // O botão "Por bairro" do mapa abre a lista de bairros por cima dele.
+    // O botão "Por bairro" do mapa abre a lista de bairros por cima dele (e o "voltar" do
+    // aparelho, tratado no initMapaLojas, fecha só a lista).
     window._abrirSheetBairro = abrirSheet;
+    window._fecharSheetBairro = fecharSheet;
 
     search.addEventListener('input', () => renderBairroChips(search.value));
 
@@ -4644,8 +4648,10 @@
     const CENTRO  = [-23.4886, -48.4159];                 // Angatuba
     const VIEWBOX = '-48.55,-23.38,-48.28,-23.60';        // esq,topo,dir,base (só acha endereço na região)
     const GEO_KEY = 'angatuba_geo_v1';
-    let mapa = null, camada = null, meuPonto = null, libPromessa = null;
-    let geoRodando = false, mexeu = false, cardLoja = null;
+    const LEAFLET_JS = '/vendor/leaflet/leaflet.min.js', LEAFLET_CSS = '/vendor/leaflet/leaflet.css';
+    let L = null; // o window.L do Leaflet, guardado quando o script carrega
+    let mapa = null, camada = null, meuPonto = null, libPromessa = null, avisoTimer = null;
+    let geoRodando = false, mexeu = false, cardLoja = null, temGrupos = false;
 
     const esperar = ms => new Promise(r => setTimeout(r, ms));
     const geoLer = () => { try { return JSON.parse(localStorage.getItem(GEO_KEY) || '{}') || {}; } catch (e) { return {}; } };
@@ -4653,10 +4659,21 @@
     const chaveEnd = loja => normBairro((loja.endereco || '') + '|' + (loja.bairro || ''));
 
     function carregarLeaflet() {
-      if (window.L) return Promise.resolve();
+      if (window.L) { L = window.L; return Promise.resolve(); }
       if (!libPromessa) {
-        _injetarCSS('/vendor/leaflet/leaflet.css');
-        libPromessa = _injetarScript('/vendor/leaflet/leaflet.min.js').catch(e => { libPromessa = null; throw e; });
+        _injetarCSS(LEAFLET_CSS);
+        libPromessa = _injetarScript(LEAFLET_JS).then(() => {
+          if (!window.L) throw new Error('Leaflet não carregou');
+          L = window.L;
+        }).catch(e => {
+          // Tira as tags que falharam: com elas no DOM, _injetarScript/_injetarCSS
+          // davam a próxima tentativa como "já carregado" e o mapa travava.
+          libPromessa = null;
+          document.querySelector('script[data-jogo-src="' + LEAFLET_JS + '"]')?.remove();
+          const css = document.querySelector('link[data-jogo-css="' + LEAFLET_CSS + '"]');
+          if (css && !css.sheet) css.remove();
+          throw e;
+        });
       }
       return libPromessa;
     }
@@ -4692,7 +4709,8 @@
       const partes = String(loja.endereco || '').split(',').map(s => s.trim());
       const rua = partes[0];
       if (!rua) return 0;
-      const mNum = partes.slice(1).join(' ').match(/\b\d{1,5}\b/);
+      // número da casa: o primeiro número depois da 1ª vírgula ("1.250" vira 1250)
+      const mNum = partes.slice(1).join(' ').replace(/(\d)\.(\d{3})\b/g, '$1$2').match(/\b\d{1,5}\b/);
       const base = '&city=Angatuba&state=' + encodeURIComponent('São Paulo') + '&country=Brasil';
       try {
         if (mNum) {
@@ -4704,47 +4722,66 @@
       } catch (e) { return null; }
     }
 
-    function iconeLoja(loja) {
-      const st  = calcStatusInfo(loja).status;
+    function iconeLoja(loja, st) {
       const cls = st === 'open' ? 'aberta' : (st === 'zap' ? 'zap' : 'fechada');
       const pro = (loja.plano || '').toUpperCase() === 'PRO' ? ' mapa-pin-pro' : '';
       return L.divIcon({
         className: 'mapa-pin-wrap',
         html: '<div class="mapa-pin mapa-pin-' + cls + pro + '"><span>' + escHTML(emojiLoja(loja)) + '</span></div>',
-        iconSize: [40, 48], iconAnchor: [20, 46],
+        iconSize: [38, 47], iconAnchor: [19, 47], // círculo de 38 px + ponta de 9 px: a ponta marca o lugar
       });
     }
 
     function desenhar(ajustar) {
-      if (!mapa) return;
+      if (!mapa) return 0;
       camada.clearLayers();
       const cache = geoLer();
       const usados = {};
-      const pontos = [];
+      const reais = [];
+      const z = mapa.getZoom();
+      temGrupos = false;
       lojasDoMapa().forEach(loja => {
         const p = posDaLoja(loja, cache);
         if (!p) return;
-        // lojas na mesma rua/endereço: abre num círculo pequeno (~25 m) para os pinos não ficarem empilhados
+        reais.push(p);
+        // Lojas no mesmo ponto (comum: mesma rua sem o número no OpenStreetMap) ficam num
+        // círculo de ~28 px em volta dele, refeito a cada zoom (ver 'zoomend'): os pinos
+        // nunca ficam um em cima do outro e todos dá para tocar.
         const k = p[0].toFixed(5) + ',' + p[1].toFixed(5);
         const n = usados[k] = (usados[k] || 0) + 1;
-        let lat = p[0], lng = p[1];
+        let ll = L.latLng(p[0], p[1]);
         if (n > 1) {
-          const ang = (n - 2) * (Math.PI / 3), raio = 0.00025 * (1 + Math.floor((n - 2) / 6));
-          lat += Math.sin(ang) * raio; lng += Math.cos(ang) * raio;
+          temGrupos = true;
+          const ang = (n - 2) * (Math.PI / 3), r = 28 * (1 + Math.floor((n - 2) / 6));
+          ll = mapa.unproject(mapa.project(ll, z).add([Math.cos(ang) * r, Math.sin(ang) * r]), z);
         }
-        pontos.push([lat, lng]);
-        L.marker([lat, lng], { icon: iconeLoja(loja), title: loja.nome })
+        const st = calcStatusInfo(loja).status;
+        const plano = (loja.plano || '').toUpperCase();
+        L.marker(ll, {
+          icon: iconeLoja(loja, st), title: loja.nome,
+          // quando encosta em outro, o pino de loja paga (e aberta) fica por cima
+          zIndexOffset: (plano === 'PRO' ? 2000 : plano === 'PLUS' ? 1000 : 0) + (st === 'open' ? 500 : 0),
+        })
           .bindTooltip(escHTML(loja.nome), { permanent: true, direction: 'bottom', offset: [0, 2], className: 'mapa-tip' })
           .on('click', () => abrirCard(loja))
           .addTo(camada);
       });
-      if (ajustar && pontos.length && !mexeu) mapa.fitBounds(pontos, { padding: [48, 48], maxZoom: 17 });
-      return pontos.length;
+      if (ajustar && reais.length && !mexeu) {
+        // Todas as lojas: enquadra a cidade (pino da zona rural, longe do centro, não afasta
+        // o zoom; ele fica fora da tela até a pessoa afastar). Bairro: todos os pinos dele.
+        const perto = activeBairro ? reais
+          : reais.filter(p => Math.abs(p[0] - CENTRO[0]) < 0.03 && Math.abs(p[1] - CENTRO[1]) < 0.03);
+        mapa.fitBounds(perto.length ? perto : reais, { padding: [48, 48], maxZoom: 17 });
+      }
+      return reais.length;
     }
 
-    function avisar(txt) {
+    // ms: o aviso some sozinho depois desse tempo (um aviso novo cancela o tempo do anterior)
+    function avisar(txt, ms) {
+      clearTimeout(avisoTimer);
       elAviso.textContent = txt || '';
       elAviso.classList.toggle('show', !!txt);
+      if (txt && ms) avisoTimer = setTimeout(() => avisar(''), ms);
     }
 
     async function localizarFaltantes() {
@@ -4772,47 +4809,65 @@
           const cache = geoLer();
           cache[k] = r;
           geoGravar(cache);
-          if (r) desenhar(false);
+          // 1º pino que aparece (ex.: bairro escolhido sem nenhum ainda): enquadra nele
+          if (r) desenhar(!camada.getLayers().length);
           await esperar(1100);
         }
       } finally { geoRodando = false; }
       if (!ov.classList.contains('open')) return;
       desenhar(true);
-      const cache2 = geoLer();
-      const sem = lojasDoMapa().filter(l => !posDaLoja(l, cache2)).length;
-      avisar(sem ? sem + (sem === 1 ? ' loja ainda sem localização no mapa' : ' lojas ainda sem localização no mapa') : '');
-      if (sem) setTimeout(() => avisar(''), 6000);
+      const doMapa = lojasDoMapa(), cache2 = geoLer();
+      const sem = doMapa.filter(l => !posDaLoja(l, cache2)).length;
+      if (!LOJAS.length) avisar('Carregando as lojas…'); // o redesenhar() continua quando elas chegarem
+      else if (!doMapa.length) avisar('Nenhuma loja neste bairro', 6000);
+      else avisar(sem ? sem + (sem === 1 ? ' loja ainda sem localização no mapa' : ' lojas ainda sem localização no mapa') : '', 6000);
+    }
+
+    // "Como chegar": nunca pela posição achada no Nominatim (muitas vezes é só o meio da rua,
+    // longe da porta). Usa o link do Google Maps da loja (o mesmo do detalhe), as coordenadas
+    // da planilha ou o endereço por escrito, que o Google acha pelo número.
+    function rotaDaLoja(loja) {
+      const m = String(loja.maps || '').trim();
+      if (m.startsWith('https://')) return m;
+      const p = posDaLoja(loja, {}); // cache vazio: só Lat/Lng da planilha
+      if (p) return 'https://www.google.com/maps/dir/?api=1&destination=' + p[0] + ',' + p[1];
+      const end = String(loja.endereco || '').trim();
+      return end ? 'https://www.google.com/maps/dir/?api=1&destination=' +
+        encodeURIComponent(end + ', ' + (loja.bairro ? loja.bairro + ', ' : '') + 'Angatuba - SP') : '';
     }
 
     /* Cartão da loja: foto da frente (capa) no topo, depois nome, status e botões */
     function abrirCard(loja) {
       cardLoja = loja;
       const st = calcStatusInfo(loja);
-      const stTxt = st.status === 'open' ? 'Aberto agora' + (st.fechaStr ? ' · até ' + st.fechaStr : '')
-        : st.status === 'zap' ? (st.agendado ? 'Sob agendamento' : 'Chame no WhatsApp') : 'Fechado agora';
-      const foto = (loja.foto && loja.foto.trim()) ? loja.foto : ((loja.logo && loja.logo.trim()) ? loja.logo : '');
+      const pago = ['PRO', 'PLUS'].includes((loja.plano || '').toUpperCase());
+      // capa da loja; sem ela, o logo (só de plano pago, como no detalhe) ou a coruja de uniforme
+      const foto = (loja.foto && loja.foto.trim()) ? loja.foto : ((pago && loja.logo && loja.logo.trim()) ? loja.logo : '');
       const uni  = CORUJA_UNIFORME[loja.categoria];
       const imgHTML = foto
         ? `<img src="${escAttr(cldMini(foto, 720))}" alt="Foto ${escAttr(loja.nome)}" decoding="async"${fotoPosCss(loja) ? ` style="object-position:${fotoPosCss(loja)}"` : ''} onerror="this.parentNode.classList.add('sem-foto');this.remove()" />`
         : (uni ? `<img class="uni" src="/webp/uniforme/${escAttr(uni)}.webp" alt="" onerror="this.remove()" />` : '');
-      const pos = posDaLoja(loja, geoLer());
-      const rota = pos ? 'https://www.google.com/maps/dir/?api=1&destination=' + pos[0] + ',' + pos[1] : '';
+      const rota = rotaDaLoja(loja);
+      const temContato = (loja.wpp && loja.wpp !== 'PREENCHER') || loja.tel;
       elCard.innerHTML =
         `<button class="mapa-card-x" type="button" aria-label="Fechar"><i class="fa fa-times"></i></button>
          <div class="mapa-card-foto${imgHTML ? '' : ' sem-foto'}">${imgHTML}<span class="mapa-card-emoji">${escHTML(emojiLoja(loja))}</span></div>
          <div class="mapa-card-info">
            <div class="mapa-card-nome">${escHTML(loja.nome)}</div>
            <div class="mapa-card-sub">${escHTML(loja.bairro || '')}${loja.bairro && loja.endereco ? ' · ' : ''}${escHTML(loja.endereco || '')}</div>
-           <div class="mapa-card-status st-${escAttr(st.status)}">${escHTML(stTxt)}</div>
+           <div class="mapa-card-status">${badgeHTML(st.status, st.fechaStr || '', !!st.agendado)}</div>
            <div class="mapa-card-acoes">
              <button type="button" class="mapa-card-ver">Ver loja</button>
              ${rota ? `<a class="mapa-card-rota" href="${escAttr(rota)}" target="_blank" rel="noopener"><i class="fa fa-location-arrow"></i> Como chegar</a>` : ''}
+             ${temContato ? contatoHTML(loja, st.status) : ''}
            </div>
          </div>`;
       elCard.classList.add('show');
       elCard.querySelector('.mapa-card-x').addEventListener('click', fecharCard);
       elCard.querySelector('.mapa-card-ver').addEventListener('click', () => {
-        const idx = LOJAS.indexOf(loja);
+        // a lista pode ter sido recarregada depois que o cartão abriu: acha a loja pelo id / WhatsApp
+        let idx = LOJAS.indexOf(loja);
+        if (idx < 0) idx = LOJAS.findIndex(l => (loja.id && l.id === loja.id) || (l.wpp === loja.wpp && l.nome === loja.nome));
         if (idx >= 0) abrirDetalhes(idx); // o detalhe abre por cima do mapa; "voltar" fecha só ele
       });
     }
@@ -4841,16 +4896,24 @@
       L.control.zoom({ position: 'bottomleft' }).addTo(mapa);
       camada = L.layerGroup().addTo(mapa);
       mapa.on('click', fecharCard);
-      mapa.on('dragstart', () => { mexeu = true; });
-      // o nome da loja aparece embaixo do pino só com o mapa mais perto
-      mapa.on('zoomend', () => ov.classList.toggle('zoom-perto', mapa.getZoom() >= 17));
+      // A pessoa mexeu no mapa (arrastar, pinça, botões de zoom, roda do mouse, tocar num pino):
+      // daí em diante ele não se reenquadra sozinho. Antes só o arrastar contava, e um zoom
+      // pelos botões era desfeito quando a busca de endereços terminava.
+      ['pointerdown', 'wheel'].forEach(ev => elMapa.addEventListener(ev, () => { mexeu = true; }, { passive: true }));
+      mapa.on('zoomend', () => {
+        // o nome da loja aparece embaixo do pino só com o mapa mais perto
+        ov.classList.toggle('zoom-perto', mapa.getZoom() >= 17);
+        if (temGrupos) desenhar(false); // refaz o círculo dos pinos que dividem o mesmo ponto
+      });
     }
 
     async function abrir() {
       if (ov.classList.contains('open')) return;
       if (typeof _gamesHubAberto === 'function' && _gamesHubAberto()) _fecharGamesHub();
       if (typeof _aprenderAberto === 'function' && _aprenderAberto()) _fecharAprender();
-      history.pushState({ modal: 'mapa' }, '');
+      // entrada de um mapa antigo ainda no histórico (ex.: depois de recarregar): reaproveita
+      if (history.state && history.state.modal === 'mapa') history.replaceState({ modal: 'mapa' }, '');
+      else history.pushState({ modal: 'mapa' }, '');
       ov.classList.add('open');
       ov.setAttribute('aria-hidden', 'false');
       document.body.style.overflow = 'hidden';
@@ -4904,7 +4967,29 @@
       localizarFaltantes();
     }
 
-    window._mapaLojas = { abrir, fechar, atualizar, aberto: () => ov.classList.contains('open') };
+    // A lista de lojas mudou (chegou da internet depois do mapa abrir, mudou aberto/fechado):
+    // refaz os pinos sem tirar a pessoa de onde está. Chamado no começo do renderLojas().
+    function redesenhar() {
+      if (!mapa || !ov.classList.contains('open')) return;
+      desenhar(true); // só reenquadra se a pessoa ainda não mexeu no mapa
+      localizarFaltantes();
+    }
+
+    // "Voltar" do aparelho com o mapa aberto (o popstate já consumiu a entrada dele): fecha só
+    // o que está por cima (lista de bairros ou cartão da loja) e devolve a entrada; senão fecha o mapa.
+    function voltar() {
+      if (document.getElementById('bairro-sheet-overlay')?.classList.contains('open') && typeof window._fecharSheetBairro === 'function') {
+        window._fecharSheetBairro();
+      } else if (cardLoja) {
+        fecharCard();
+      } else {
+        fechar(true);
+        return;
+      }
+      history.pushState({ modal: 'mapa' }, '');
+    }
+
+    window._mapaLojas = { abrir, fechar, voltar, atualizar, redesenhar, aberto: () => ov.classList.contains('open') };
   })();
 
   /* ── Autocomplete de bairro no formulário de cadastro ─────── */
@@ -8275,8 +8360,9 @@
       if (location.hash) history.replaceState(null, '', location.pathname + location.search);
       return;
     }
-    // Mapa das lojas (pill Bairro): fica por baixo do detalhe, então sai depois dele
-    if (window._mapaLojas && window._mapaLojas.aberto()) { window._mapaLojas.fechar(true); return; }
+    // Mapa das lojas (pill Bairro): fica por baixo do detalhe, então sai depois dele.
+    // Com a lista de bairros ou o cartão de uma loja aberto, o "voltar" fecha só eles.
+    if (window._mapaLojas && window._mapaLojas.aberto()) { window._mapaLojas.voltar(); return; }
     // Fecha painel Minha Loja
     if (document.getElementById('modal-minha-loja')?.classList.contains('open')) {
       fecharMinhaLoja(true); return;

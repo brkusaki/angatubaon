@@ -1,5 +1,5 @@
 {
- "versaoSW": 735,
+ "versaoSW": 736,
  "hashes": {
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
@@ -70,7 +70,7 @@
   "Jogos/voo.css": "6698ecf86741edfb",
   "Jogos/voo.js": "0a17235a74e7064e",
   "admin.html": "6773cc5bbc4011ac",
-  "app.js": "0f58d6949217b31a",
+  "app.js": "7f64360dc99e3663",
   "fonts/icones/icones.css": "547b79b4c3a0f5a2",
   "futebol-teste/gameplayfootball.js": "5f9a73bf31b77f45",
   "futebol-teste/gameplayfootball.worker.js": "3cc01a02d848abe6",
@@ -81,7 +81,7 @@
   "offline.html": "b710016856bc3225",
   "privacidade.html": "be26a48acd997c2c",
   "social.js": "13e63d1900b1705f",
-  "styles.css": "b1adbb3752bd5283",
+  "styles.css": "9424ebaee01ce6bf",
   "termos.html": "d89a3d33d6264e38",
   "vendor/leaflet/leaflet.css": "340720efc35ef5dd"
  }

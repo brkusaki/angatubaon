@@ -4353,9 +4353,17 @@
   position: fixed; inset: 0; z-index: 2500;
   background: var(--surface);
   display: flex; flex-direction: column;
-  opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+  opacity: 0; pointer-events: none; visibility: hidden;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
 }
-.mapa-lojas.open { opacity: 1; pointer-events: auto; }
+.mapa-lojas.open { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity 0.25s ease; }
+/* Fechado, nada de dentro recebe toque nem foco. O leaflet.css põe pointer-events:auto
+   nos pinos, no zoom e nos links do rodapé, e eles continuavam pegando toques invisíveis
+   por cima da tela inicial (mesmo caso do .modal-overlay:not(.open) *). O visibility:hidden
+   (depois do fade) também tira os botões do Tab. */
+.mapa-lojas:not(.open) * { pointer-events: none !important; }
+/* zoom e créditos do mapa acima da barra de gestos do iPhone */
+.mapa-lojas .leaflet-bottom { bottom: env(safe-area-inset-bottom); }
 .mapa-lojas-head {
   display: flex; align-items: center; gap: 10px; flex-shrink: 0;
   padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
@@ -4446,10 +4454,10 @@
 .mapa-card-info { padding: 12px 14px 14px; }
 .mapa-card-nome { font-family: var(--font-h); font-size: 1.05rem; font-weight: 800; color: var(--text); }
 .mapa-card-sub { margin-top: 2px; font-size: 12px; color: var(--muted); }
-.mapa-card-status { margin-top: 6px; font-size: 12px; font-weight: 800; color: var(--muted); }
-.mapa-card-status.st-open { color: var(--green); }
-.mapa-card-status.st-zap { color: #f59e0b; }
+.mapa-card-status { margin-top: 6px; display: flex; } /* o badge é o mesmo da lista (badgeHTML) */
 .mapa-card-acoes { display: flex; gap: 8px; margin-top: 10px; }
+/* botão de WhatsApp/telefone da lista (contatoHTML), na altura dos outros dois */
+.mapa-card-acoes .btn-wpp, .mapa-card-acoes .btn-tel { width: 40px; height: 40px; min-width: 40px; border-radius: 12px; font-size: 1.15rem; }
 .mapa-card-acoes .mapa-card-ver, .mapa-card-acoes .mapa-card-rota {
   flex: 1; height: 40px; border-radius: 12px; border: 1px solid var(--border);
   font-size: 13px; font-weight: 800; cursor: pointer; text-decoration: none;

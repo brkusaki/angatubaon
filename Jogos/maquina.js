@@ -92,6 +92,7 @@
     // A: piso de aço · parede verde · concreto · borracha da esteira
     // B: grade · degrau da escada rolante · tábuas · papel de parede vinho
     // P: fornalha · armários · máquina de lanche · painel do olho da Máquina
+    corujaGiro: 'coruja-giro.webp', // a coruja em 8 ângulos (3×2: frente, ¾, perfil, ¾ costas, costas, andando), viradas pra esquerda
     asasFP: 'asas-fp.webp',         // asas da coruja em 1ª pessoa (3×3, ver maquina3d)
     tex3dA: '3d-tex-a.webp', tex3dB: '3d-tex-b.webp', tex3dP: '3d-paineis.webp'
   };
@@ -813,14 +814,31 @@
       o = o || {};
       if (M.fp && M.tres && !o.cor && !o.vis) return;      // 1ª pessoa: eu não me vejo
       if (!o.cor && !o.vis) o.vis = M.visEu;
+      if (M.fp && !o.morta && (o.alpha == null || o.alpha > 0.5)) vivosQ.push({ x: x, y: y, yaw: o.yaw, h: o.alt || 0 });
+      var rel = null;
       if (M.fp && M.tres && o.yaw != null && !o.morta) {
         // de costas quando o rival olha pra longe de mim
-        var aCam = Math.atan2(M.fp.cx - x, -(M.fp.cy - y)), dA = Math.abs(((aCam - o.yaw) % 6.283 + 9.425) % 6.283 - 3.1416);
-        if (dA > 1.9) { o.costas = true; o.passo = Math.floor(M.t * 6 + x) % 2 === 1 && (o.anda || 0) > 0.2; }
+        var aCam = Math.atan2(M.fp.cx - x, -(M.fp.cy - y));
+        rel = ((aCam - o.yaw) % 6.283 + 9.425) % 6.283 - 3.1416;   // 0 = de frente pra mim
+        if (Math.abs(rel) > 1.9) { o.costas = true; o.passo = Math.floor(M.t * 6 + x) % 2 === 1 && (o.anda || 0) > 0.2; }
       }
       if (!M.mundo3d) { _coruja(c, x, y, r, o); return; }
       // 3D: o mesmo quadro (com cor e skin) vira um sprite em pé no cenário
       var visO = o.vis ? _visParse(o.vis) : null, chaveF = visO ? _folhaDaSkin('coruja', visO) : 'coruja';
+      // 1ª pessoa: rival visto de lado/¾ pela folha de 8 ângulos (sem skin;
+      // de frente com cara de medo, vitória ou asa aberta usa a folha antiga)
+      var giro = rel != null && !(visO && visO.skin) ? _arte('corujaGiro') : null;
+      if (giro) {
+        var ar = Math.abs(rel), qg = ar < 0.39 ? 0 : ar < 1.18 ? 1 : ar < 1.96 ? 2 : ar < 2.75 ? 3 : 4;
+        var anda = (o.anda || 0) > 0.2, fase = Math.sin(M.t * 12 + x);
+        if (!(qg === 0 && (o.olhos || o.vitoria || o.pisca || (o.asa || 0) > 0.4))) {
+          if (qg === 0 && anda && fase > 0) qg = 5;
+          if (qg > 0 && qg < 5 && rel > 0) o.espelho = true;        // os quadros olham pra esquerda
+          if (anda) o.sy = (o.sy || 1) * (1 - Math.abs(fase) * 0.05);  // balanço do passo
+          M.tres.coruja(_recorte('corujaGiro', giro, qg, 3, r * 3.1 * dpr * M.s * 1.7, visO || o.cor, 2), x, y, r, o);
+          return;
+        }
+      }
       var sheet = _arte(chaveF);
       if (sheet) M.tres.coruja(_recorte(chaveF, sheet, _qCoruja(o), 3, r * 3.1 * dpr * M.s * 1.7, visO || o.cor), x, y, r, o);
       else if (M.tres.chao) _coruja(c, x, y, r, o);
@@ -844,6 +862,33 @@
     // Desenho em px na tela (HUD), depois da cena: fn(ctx, larguraPx, alturaPx).
     M.naTela = function (fn) { telaFns.push(fn); };
     var fpDedo = null, fpOlhar = null;
+    /* — ESPIAR DEPOIS DE MORRER (1ª pessoa) —
+       Morreu: em vez da câmera ficar presa onde caí, ela sai de trás de uma
+       coruja viva e segue ela (igual ao Machine Party). Toque, A, espaço ou
+       → trocam de coruja. Sem ninguém vivo, gira devagar em volta da arena.
+       Os rivais vivos de cada quadro vêm do próprio M.coruja (vivosQ). */
+    var vivosQ = [], esp = null, espIdx = 0;
+    function _espiar() {
+      var vivos = vivosQ; vivosQ = [];
+      if (!M.fp || !M.tres || M.estado !== 'morto' || !(jogo.fpAndar || jogo.fpEspiar)) { esp = null; return; }
+      if (performance.now() - fimEm < 1100) return;          // primeiro mostra a queda
+      var a = vivos.length ? vivos[((espIdx % vivos.length) + vivos.length) % vivos.length] : null;
+      var yaw = a ? (a.yaw != null ? a.yaw : (jogo.fpEspiar && jogo.fpEspiar.yaw) || 0) : M.t * 0.22;
+      var D = a ? 21 : 62, h = a ? 15 + a.h : 40;
+      var tx = a ? a.x : 45, ty = a ? a.y : 85;
+      var lado = a && jogo.fpEspiar && jogo.fpEspiar.frente ? -1 : 1;   // frente: filma de cara (Túnel: atrás é parede)
+      var cx = Math.max(-25, Math.min(115, tx - Math.sin(yaw) * D * lado));
+      var cy = Math.max(jogo.fpEspiar && jogo.fpEspiar.yMin || 4, Math.min(215, ty + Math.cos(yaw) * D * lado));
+      if (!esp) esp = { x: M.fp.cx, y: M.fp.cy, h: 11, yaw: M.fp.yaw };
+      var k = 0.07, dA = ((yaw - esp.yaw) % 6.283 + 9.425) % 6.283 - 3.1416;
+      esp.x += (cx - esp.x) * k; esp.y += (cy - esp.y) * k; esp.h += (h - esp.h) * k; esp.yaw += dA * k;
+      // olha pra coruja seguida (ou pro centro)
+      var vx = tx - esp.x, vy = ty - esp.y, dist = Math.sqrt(vx * vx + vy * vy) || 1;
+      var olhaYaw = Math.atan2(vx, -vy);
+      M.tres.olho(esp.x, esp.y, esp.h, olhaYaw, -Math.atan2(esp.h - (a ? 6 + a.h : 0), dist));
+      M.fp.cx = esp.x; M.fp.cy = esp.y;                          // frente/costas dos rivais
+      M.asas = -1;
+    }
     // Movimento no mundo pedido pelo jogador, já girado pela câmera.
     M.fpMover = function () {
       var f = M.fp, jx = f.tjx + f.pjx, jy = f.tjy + f.pjy;
@@ -1012,6 +1057,7 @@
     }
     var _onDown = function (e) {
       _audioDestravar();
+      if (esp) { espIdx++; return; }
       if (M.estado !== 'jogando') return;
       try { cv.setPointerCapture(e.pointerId); } catch (er) {}
       if (M.fp && jogo.fpAndar && (M.tres || jogo.andar2d)) { _fpToqueIni(e, cv.getBoundingClientRect()); e.preventDefault(); return; }
@@ -1031,6 +1077,7 @@
     cv.addEventListener('pointerup', _onUp);
     cv.addEventListener('pointercancel', _onUp);
     var _onKey = function (e) {
+      if (esp && e.type === 'keydown' && (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter')) { espIdx++; e.preventDefault(); return; }
       if (M.fp && jogo.fpAndar && e.key.indexOf('Arrow') === 0) { M.fpTeclas = M.fpTeclas || {}; M.fpTeclas[e.key] = e.type === 'keydown'; e.preventDefault(); return; }
       if (M.fp && (e.key === 'q' || e.key === 'e') && jogo.fpAndar) { if (e.type === 'keydown') M.fp.yaw += e.key === 'q' ? -0.25 : 0.25; return; }
       if (M.estado !== 'jogando' || !jogo.tecla) return;
@@ -1067,7 +1114,7 @@
       Object.keys(est).forEach(function (k) {
         if (!!est[k] === !!padAnt[k]) return;
         padAnt[k] = est[k];
-        if (est[k]) { root.classList.add('mq-pad'); _audioDestravar(); }
+        if (est[k]) { root.classList.add('mq-pad'); _audioDestravar(); if (esp && (k === 'a' || k === 'dir')) espIdx++; }
         if (M.estado !== 'jogando' || !jogo.tecla) return;
         var ks = PAD_TECLAS[k];
         for (var j = 0; j < ks.length; j++) if (jogo.tecla(ks[j], !!est[k])) break;
@@ -1155,10 +1202,12 @@
         _pxPorUnidade = K_CHAO;
         jogo.desenhar(ctxChao);
         _pxPorUnidade = dpr * M.s;
+        _espiar();
         M.tres.render(M.t, tx * 0.7, ty * 0.7);
       } else if (M.tres && !M.tres.palco) {
         M.tres.inicio();
         jogo.desenhar(ctx);
+        _espiar();
         M.tres.render(M.t, tx * 0.7, ty * 0.7);
       } else {
         if (M.tres) M.tres.render(M.t, tx * 0.7, ty * 0.7);
@@ -1617,6 +1666,7 @@
     return {
       chave: 'escada', titulo: 'Escada Errada', mundo: [W, H], modo: 'sobrevivencia', alinharBaixo: true, artes: ['prensa'],
       tres: { modo: 'chao', incl: 30, elev: 24, corte: 9, corrimao: true, hMax: 8, fp: true, fov: 70 },
+      fpEspiar: { yaw: 0, yMin: 14 },   // morreu: segue um rival subindo a escada
       iniciar: function () {
         var html = '';
         ['esq', 'baixo', 'cima', 'dir'].forEach(function (s) {
@@ -2225,6 +2275,17 @@
       M.texto(x, y, txt, '#ff6b6b', 4.6);
       if (erros >= MAX_ERROS) M.depois(250, function () { M.morrer('A MÁQUINA TRAVOU! 🔥', 'Três erros'); });
     }
+    // 3D: o item fica EM PÉ na esteira (placa com luz e sombra, igual às
+    // corujas; moeda vira a moeda 3D) em vez de pintado no chão.
+    function _itemEmPe(it, x, y, h) {
+      if (!M.tres || !M.tres.chao) return false;
+      if (it.t === 'moeda') { M.tres.moeda(x, y, 2.6, M.t + x * 0.1); return true; }
+      var folha = _arte('itens');
+      if (!folha) return false;
+      var qi = it.t === 'quadro' ? Math.max(0, CORES_QUADRO.indexOf(it.cor)) : 5 + Math.max(0, TIPOS_PECA.indexOf(it.p));
+      M.tres.figura(_recorte('itens', folha, qi, 3, 128), x, y + 2, 12, 12, h || 0.2);
+      return true;
+    }
     function _desenharItem(c, it, x, y, esc) {
       c.save(); c.translate(x, y); c.scale(esc, esc); c.rotate(it.rot || 0);
       var folha = (it.t === 'moeda') ? null : _arte('itens');
@@ -2379,8 +2440,11 @@
         c.fillStyle = 'rgba(134,239,172,.4)';
         c.beginPath(); c.moveTo(70, YE - 13); c.lineTo(76, YE - 10); c.lineTo(70, YE - 7); c.closePath(); c.fill();
         // itens na esteira
-        itens.forEach(function (it) { _desenharItem(c, it, it.x, it.y, 1); });
-        voando.forEach(function (f) { _desenharItem(c, { t: f.it.t, p: f.it.p, cor: f.it.cor, giro: f.it.giro, rot: f.rot }, f.x, f.y, 1 - f.k * 0.4); });
+        itens.forEach(function (it) { if (!_itemEmPe(it, it.x, it.y, 0)) _desenharItem(c, it, it.x, it.y, 1); });
+        voando.forEach(function (f) {
+          var iv = { t: f.it.t, p: f.it.p, cor: f.it.cor, giro: f.it.giro, rot: f.rot };
+          if (!_itemEmPe(iv, f.x, f.y, Math.sin(f.k * Math.PI) * 16)) _desenharItem(c, iv, f.x, f.y, 1 - f.k * 0.4);
+        });
         // luzes de erro no painel
         for (var e = 0; e < MAX_ERROS; e++) {
           var acesa = e < erros;
@@ -3026,6 +3090,7 @@
     return {
       chave: 'tunel', titulo: 'O Túnel', mundo: [W, H], modo: 'sobrevivencia', artes: ['props3d'],
       tres: { modo: 'chao', elev: 40, entorno: 'tunel', fp: true, fov: 78, nichos: NICHOS, luzes: 6 }, fpAndar: true, andar2d: true,
+      fpEspiar: { frente: true },
       iniciar: function () { M.dica('Entre num nicho VERDE antes do trem · um por nicho', 3200); },
       fundo: function (c) {
         c.fillStyle = '#16181c'; c.fillRect(0, 0, W, H);

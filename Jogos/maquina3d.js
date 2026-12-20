@@ -59,6 +59,21 @@
       g.fillStyle = 'rgba(40,20,0,.25)'; g.fillRect(0, 48, 64, 16);
     });
   }
+  // Lateral de tambor de óleo (vermelho enferrujado, dois aros e faixa de perigo).
+  function _barril() {
+    return _canvas(256, 128, function (g, w, h) {
+      g.fillStyle = '#7c2416'; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 160; i++) {
+        g.fillStyle = Math.random() < 0.6 ? 'rgba(30,10,0,.12)' : 'rgba(190,110,50,.12)';
+        g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 10, 0, 6.283); g.fill();
+      }
+      g.fillStyle = 'rgba(0,0,0,.35)'; [h * 0.3, h * 0.66].forEach(function (y) { g.fillRect(0, y, w, 6); });
+      g.fillStyle = 'rgba(255,190,140,.25)'; [h * 0.3, h * 0.66].forEach(function (y) { g.fillRect(0, y - 2, w, 2); });
+      g.fillStyle = '#d9a90f'; g.fillRect(0, h * 0.42, w, h * 0.14);
+      g.fillStyle = '#17171b';
+      for (var x = -20; x < w + 20; x += 20) { g.beginPath(); g.moveTo(x, h * 0.42); g.lineTo(x + 9, h * 0.42); g.lineTo(x + 18, h * 0.56); g.lineTo(x + 9, h * 0.56); g.closePath(); g.fill(); }
+    });
+  }
   function _bolha(centro, borda) {
     return _canvas(64, 64, function (g) {
       var r = g.createRadialGradient(32, 32, 2, 32, 32, 31);
@@ -210,6 +225,7 @@
       };
     }
 
+    var texPerigoC = _faixaPerigo();
     var texSombra = tex(_bolha('rgba(0,0,0,.62)', 'rgba(0,0,0,0)'));
     var geoChao = geo('PlaneGeometry', 1, 1);
     // sombras e anéis são filhos do plano: deitam junto (inclusive na rampa)
@@ -227,28 +243,65 @@
       a.material.color.set(cor); a.material.opacity = alpha == null ? 0.9 : alpha;
     }
 
+    /* Corujas e figuras: placas em pé que giram pra câmera (só no eixo
+       vertical), com luz de verdade (Lambert), relevo tirado do contorno
+       (bumpMap: a borda "afunda", o miolo fica estufado) e sombra projetada
+       no chão. Assim as luzes coloridas e a névoa pegam nelas como no
+       cenário, em vez de um recorte chapado por cima. */
+    var geoCor = geo('PlaneGeometry', 1, 1); geoCor.translate(0, 0.38, 0);   // pé a 12% da base
+    var geoFig = geo('PlaneGeometry', 1, 1); geoFig.translate(0, 0.5, 0);
+    var relevoCache = new Map();
+    function relevoDe(fonte) {
+      var t = relevoCache.get(fonte);
+      if (t) return t;
+      var w = fonte.width, h = fonte.height, b = Math.max(2, Math.round(w / 22));
+      // a silhueta borrada vira altura (preto fora, branco no miolo) e um
+      // pouco do próprio desenho entra por cima, pra marcar as penas
+      var sil = _canvas(w, h, function (g) { g.drawImage(fonte, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); });
+      var c = _canvas(w, h, function (g) {
+        g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+        g.filter = 'blur(' + b + 'px)'; g.drawImage(sil, 0, 0); g.filter = 'none';
+        g.globalAlpha = 0.35; g.drawImage(fonte, 0, 0);
+      });
+      t = tex(c); t.colorSpace = T.NoColorSpace || '';
+      relevoCache.set(fonte, t);
+      return t;
+    }
+    var vCam = new T.Vector3();
     var corujas = piscina(function () {
-      return new T.Sprite(mat('SpriteMaterial', { transparent: true, alphaTest: 0.08, side: T.DoubleSide }));
+      var m = new T.Mesh(geoCor, mat('MeshLambertMaterial', { transparent: true, alphaTest: 0.35, side: T.DoubleSide, bumpScale: 2.2, emissive: 0x262626 }));
+      m.rotation.order = 'YXZ'; m.castShadow = true;
+      return m;
     });
+    function placa(img, geoP) {
+      var s = corujas.pega(), m = s.material, t = texDe(img);
+      if (m.map !== t) {
+        if (!m.map) m.needsUpdate = true;
+        m.map = t; m.emissiveMap = t; m.bumpMap = relevoDe(img);
+      }
+      s.geometry = geoP;
+      return s;
+    }
+    // vira pra câmera (só em volta do eixo vertical) e inclina pelo "rot"
+    function praCamera(s, rot) {
+      vCam.copy(cam.position).sub(s.position);
+      s.rotation.set(0, Math.atan2(vCam.x, vCam.z), -(rot || 0));
+    }
     // Figura qualquer em pé (quadro já recortado): largura/altura no mundo,
     // h = altura do pé, espelhar = vira de lado.
     function figura(img, x, y, larg, alt, h, espelhar) {
-      var s = corujas.pega(), m = s.material, t = texDe(img);
-      if (m.map !== t) { if (!m.map) m.needsUpdate = true; m.map = t; }
-      m.opacity = 1; m.rotation = 0;
-      s.center.set(0.5, 0); P3(x, y, h || 0, s.position);
-      s.scale.set(larg * (espelhar ? -1 : 1), alt, 1);
+      var s = placa(img, geoFig);
+      s.material.opacity = 1; P3(x, y, h || 0, s.position);
+      s.scale.set(larg * (espelhar ? -1 : 1), alt, 1); praCamera(s, 0);
     }
     // img: canvas do quadro (já com cor/skin). o: as opções do _coruja 2D, mais alt (altura).
     function coruja(img, x, y, r, o) {
       // um pouco maior que no 2D: a câmera inclinada afasta a arena
-      var s = corujas.pega(), m = s.material, t = texDe(img), lado = r * 3.1 * 1.4, alt = o.alt || 0;
-      if (m.map !== t) { if (!m.map) m.needsUpdate = true; m.map = t; }
-      m.opacity = o.alpha == null ? 1 : o.alpha;
-      m.rotation = -(o.rot || 0);
-      s.center.set(0.5, 0.12);
+      var s = placa(img, geoCor), lado = r * 3.1 * 1.4, alt = o.alt || 0;
+      s.material.opacity = o.alpha == null ? 1 : o.alpha;
       P3(x, y, alt, s.position);
-      s.scale.set(lado * (o.sx || 1), lado * (o.sy || 1), 1);
+      s.scale.set(lado * (o.sx || 1) * (o.espelho ? -1 : 1), lado * (o.sy || 1), 1);
+      praCamera(s, o.rot);
       if (!o.semSombra && !alt && !(corte && y < corte)) {
         var so = sombras.pega();
         noPlano(so, x, y, 0.15); so.scale.set(r * 2.5, r * 1.9, 1);
@@ -271,15 +324,112 @@
       var so = sombras.pega(); noPlano(so, x, y, 0.15); so.scale.set(r * 2, r * 1.4, 1);
     }
 
-    // Adereço em pé, sempre de frente pra câmera: célula i da grade props3d
-    // (0 colheitadeira, 1 trem, 2 entulho, 3 pistão da prensa).
-    var propTex = {};
+    // Adereço: 0 colheitadeira e 1 trem são modelos 3D de verdade (montados
+    // abaixo, com as texturas do Gemini); os outros (2 entulho, 3 pistão)
+    // seguem como placa da grade props3d, de frente pra câmera.
+    // larg/alt: tamanho no mundo; h: altura do pé; vira: 1 = frente pra y maior.
+    var propTex = {}, modelos = {};
     var props = piscina(function () { return new T.Sprite(mat('SpriteMaterial', { transparent: true, alphaTest: 0.1 })); });
-    function prop(i, x, y, larg, alt, h) {
+    function prop(i, x, y, larg, alt, h, vira) {
+      if (i === 0 || i === 1) {
+        var md = modelos[i] || (modelos[i] = i === 1 ? _trem() : _colheitadeira());
+        md.visible = true; md.userData.usado = true;
+        P3(x, y, h || 0, md.position);
+        md.scale.set(larg / 60, alt / 50, larg / 60);
+        var dirZ = (vira == null ? (i === 1 ? 1 : -1) : vira) > 0 ? 1 : -1;
+        md.rotation.y = dirZ > 0 ? 0 : Math.PI;
+        // o ponto (x, y) é a FRENTE do modelo (onde ficava a placa): o resto vai pra trás
+        md.position.z -= md.userData.frente * md.scale.z * dirZ;
+        if (md.userData.facho) md.userData.facho.visible = y > 4;   // o facho só depois de entrar no túnel
+        if (md.userData.anima) md.userData.anima();
+        return;
+      }
       if (!propTex[i]) { var img = cfg.arte('props3d'); if (img) propTex[i] = tex(_quadro(img, i)); else return; }
       var sp = props.pega(), m = sp.material;
       if (m.map !== propTex[i]) { if (!m.map) m.needsUpdate = true; m.map = propTex[i]; }
       sp.center.set(0.5, 0.04); P3(x, y, h || 0, sp.position); sp.scale.set(larg, alt, 1);
+    }
+    function _cil(rt, rb, alt, lados, m, pai, x, y, z) {
+      var o = malha(geo('CylinderGeometry', rt, rb, alt, lados), m, x, y, z, pai); o.castShadow = o.receiveShadow = true; return o;
+    }
+    // Trem a vapor (frente pra +z): ~60 de largura, 50 de altura, 110 de comprido.
+    function _trem() {
+      var g = new T.Group(); cena.add(g);
+      var preto = mat('MeshStandardMaterial', { color: 0x1c1d21, metalness: 0.6, roughness: 0.45 });
+      comArte('tex3dA', function (img) { preto.map = tex(_quadro(img, 0), 3, 1); preto.color.set(0x3a3a3e); preto.needsUpdate = true; });
+      var verm = mat('MeshStandardMaterial', { color: 0x8e1d14, metalness: 0.4, roughness: 0.5 });
+      var latao = mat('MeshStandardMaterial', { color: 0xb8892e, metalness: 0.8, roughness: 0.3 });
+      // caldeira deitada + porta da fornalha na frente
+      var cald = _cil(17, 17, 70, 20, preto, g, 0, 27, -25); cald.rotation.x = Math.PI / 2;
+      var porta = _cil(15, 15, 3, 20, preto, g, 0, 27, 11); porta.rotation.x = Math.PI / 2;
+      [12, -8, -30, -52].forEach(function (z) { var an = _cil(17.6, 17.6, 1.6, 20, latao, g, 0, 27, z); an.rotation.x = Math.PI / 2; });
+      // farol: esfera acesa + luz que ilumina o túnel na frente
+      var farol = malha(geo('SphereGeometry', 4.6, 14, 10), mat('MeshBasicMaterial', { color: 0xfff1a8 }), 0, 32, 13, g);
+      var aro = _cil(6, 6, 3, 16, latao, g, 0, 32, 11.5); aro.rotation.x = Math.PI / 2;
+      // facho do farol (cone aditivo; luz de verdade aqui mudaria a contagem
+      // de luzes e recompilaria os shaders quando o trem aparece)
+      var facho = malha(geo('ConeGeometry', 26, 120, 20, 1, true), mat('MeshBasicMaterial', { color: 0xffe49a, transparent: true, opacity: 0.045, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }), 0, 32, 73, g);
+      facho.rotation.x = -Math.PI / 2; g.userData.facho = facho;
+      // chaminé, domo e cabine
+      _cil(5, 7, 18, 14, preto, g, 0, 50, -2); _cil(7.5, 5, 3, 14, preto, g, 0, 59.5, -2);
+      malha(geo('SphereGeometry', 6, 12, 8), latao, 0, 44, -24, g);
+      caixa(40, 34, 26, preto, 0, 34, -70, g); caixa(44, 3, 30, verm, 0, 52, -70, g);
+      var janela = mat('MeshBasicMaterial', { color: 0xffb648 });
+      [-12, 12].forEach(function (x) { malha(geo('PlaneGeometry', 9, 9), janela, x, 40, -56.9, g); });
+      // chassi, rodas vermelhas e limpa-trilhos em cunha
+      caixa(36, 6, 100, verm, 0, 8, -30, g);
+      var rodas = [];
+      [-1, 1].forEach(function (l) {
+        [0, -24, -48].forEach(function (z) {
+          var r = _cil(9, 9, 3, 16, verm, g, l * 19, 9, z); r.rotation.z = Math.PI / 2; rodas.push(r);
+          var cubo = _cil(2.5, 2.5, 3.6, 8, latao, g, l * 19, 9, z); cubo.rotation.z = Math.PI / 2; rodas.push(cubo);
+        });
+      });
+      var cunha = malha(geo('ConeGeometry', 20, 14, 4), verm, 0, 7, 16, g);
+      cunha.rotation.set(Math.PI / 2, Math.PI / 4, 0); cunha.scale.set(1, 1, 0.45); cunha.castShadow = true;
+      var t0 = performance.now();
+      g.userData.anima = function () {
+        var t = (performance.now() - t0) / 1000;
+        rodas.forEach(function (r) { r.rotation.x = -t * 9; });
+        farol.material.color.setHSL(0.14, 1, 0.78 + Math.sin(t * 20) * 0.04);
+      };
+      g.userData.frente = 12; g.visible = false; return g;
+    }
+    // Colheitadeira (frente pra +z, girada quando avança pra y menor).
+    function _colheitadeira() {
+      var g = new T.Group(); cena.add(g);
+      var verm = mat('MeshStandardMaterial', { color: 0x9c2618, metalness: 0.35, roughness: 0.6 });
+      comArte('tex3dA', function (img) { verm.map = tex(_quadro(img, 1), 2, 1); verm.color.set(0xc23a24); verm.needsUpdate = true; });
+      var ferro = mat('MeshStandardMaterial', { color: 0x3b3f45, metalness: 0.6, roughness: 0.5 });
+      var amarelo = mat('MeshLambertMaterial', { color: 0xd8a514 });
+      amarelo.map = tex(texPerigoC, 6, 1); amarelo.color.set(0xffffff);
+      caixa(46, 26, 50, verm, 0, 24, -26, g);                       // corpo
+      caixa(26, 22, 22, verm, 0, 48, -16, g);                       // cabine
+      var vidro = mat('MeshStandardMaterial', { color: 0x2a3b44, metalness: 0.9, roughness: 0.1, emissive: 0x0a1418 });
+      malha(geo('PlaneGeometry', 22, 15), vidro, 0, 50, -4.9, g);
+      [-17, 17].forEach(function (x) {                              // faróis
+        malha(geo('SphereGeometry', 2.4, 10, 8), mat('MeshBasicMaterial', { color: 0xfff4c0 }), x, 34, -0.6, g);
+      });
+      // pneus grandes
+      [-1, 1].forEach(function (l) {
+        var p = _cil(13, 13, 9, 18, ferro, g, l * 25, 13, -14); p.rotation.z = Math.PI / 2;
+        var p2 = _cil(8, 8, 7, 16, ferro, g, l * 22, 8, -44); p2.rotation.z = Math.PI / 2;
+      });
+      // plataforma de corte larga na frente, com o molinete girando
+      caixa(70, 6, 16, ferro, 0, 5, 8, g);
+      caixa(70, 3, 2, amarelo, 0, 9, 16.2, g);
+      var dentes = new T.Group(); dentes.position.set(0, 3, 17); g.add(dentes);
+      for (var i = -16; i <= 16; i++) caixa(1.2, 1.6, 5, ferro, i * 2.1, 0, 0, dentes);
+      var molinete = new T.Group(); molinete.position.set(0, 15, 10); g.add(molinete);
+      var eixo = _cil(1.2, 1.2, 68, 8, ferro, molinete, 0, 0, 0); eixo.rotation.z = Math.PI / 2;
+      for (var k = 0; k < 6; k++) {
+        var a = k / 6 * 6.283, barra = _cil(0.8, 0.8, 66, 6, amarelo, molinete, 0, Math.sin(a) * 8, Math.cos(a) * 8);
+        barra.rotation.z = Math.PI / 2;
+      }
+      _cil(2, 2, 22, 8, ferro, g, 18, 46, -38).rotation.x = 0.5;     // bica de descarga
+      var t0 = performance.now();
+      g.userData.anima = function () { molinete.rotation.x = (performance.now() - t0) / 1000 * 4; };
+      g.userData.frente = 19; g.visible = false; return g;
     }
     // Luzes coloridas fixas (criadas no começo: trocar a quantidade de luz
     // recompila os shaders e trava um quadro).
@@ -290,7 +440,8 @@
       l.color.set(cor); l.intensity = intens; P3(x, y, h, l.position);
     }
     // Entulho: caixa de madeira ou barril.
-    var matMadeira = mat('MeshLambertMaterial', { color: 0x8a5a2b }), matBarril = mat('MeshLambertMaterial', { color: 0x7a3b22 });
+    var matMadeira = matQ('tex3dB', 2, _chapaAco('#6b4524', '#2c1a0c'), 1, 1, { color: 0xc89a6a });
+    var matBarril = mat('MeshStandardMaterial', { map: tex(_barril()), metalness: 0.45, roughness: 0.55 });
     var geoCx = geo('BoxGeometry', 3.6, 3.6, 3.6), geoBr = geo('CylinderGeometry', 1.7, 1.7, 3.8, 10);
     var entulhos = piscina(function () {
       var g = new T.Group(), a = new T.Mesh(geoCx, matMadeira), b = new T.Mesh(geoBr, matBarril);
@@ -304,7 +455,7 @@
     var api = { coruja: coruja, figura: figura, moeda: moeda, anel: anel, prop: prop, luz: luz, entulho: entulho, palco: palcoM, chao: modo === 'chao' };
     var limites = null;
     var tick = function () {}, piscinasJogo = [];
-    var texPerigo = _faixaPerigo();
+    var texPerigo = texPerigoC;
     var resAco = _chapaAco('#4a505a', '#1c1f24'), resPiso = _chapaAco('#343a42', '#14161a');
     var resConc = _chapaAco('#55585c', '#3a3c40');
     var matFerro = mat('MeshStandardMaterial', { color: 0x59626d, metalness: 0.5, roughness: 0.5 });
@@ -763,13 +914,20 @@
     api.tamanho = function (w, h, dpr, leve) {
       Wpx = w; Hpx = h;
       sol.castShadow = !leve && !palcoM;
-      renderer.setPixelRatio(Math.min(dpr, leve ? 0.85 : 1.35));
+      // visual de PS1 (igual ao Machine Party): a cena 3D é desenhada em
+      // ~400 linhas e ampliada sem suavizar; textos e HUD (canvas 2D por
+      // cima) continuam nítidos. Isso também junta sprite e geometria num
+      // só "grão", em vez de recorte liso por cima do cenário.
+      var psx = !op.nitido;
+      renderer.setPixelRatio(psx ? Math.min(dpr, Math.max(0.3, (leve ? 330 : 420) / Math.max(1, h))) : Math.min(dpr, leve ? 0.85 : 1.35));
+      tela.style.imageRendering = psx ? 'pixelated' : 'auto';
       renderer.setSize(w, h, false);
       cam.aspect = w / h; cam.updateProjectionMatrix();
       if (fp) cena.fog = new T.FogExp2(0x0b0c0f, op.nevoa || 0.006);
       else enquadrar();
     };
     api.inicio = function () {
+      for (var km in modelos) modelos[km].userData.usado = false;
       corujas.zera(); sombras.zera(); aneis.zera(); moedas.zera(); props.zera(); entulhos.zera();
       piscinasJogo.forEach(function (p) { p.zera(); });
     };
@@ -779,6 +937,7 @@
         if (img) { artesPend[i][1](img); artesPend.splice(i, 1); }
       }
       corujas.sobra(); sombras.sobra(); aneis.sobra(); moedas.sobra(); props.sobra(); entulhos.sobra();
+      for (var km in modelos) modelos[km].visible = !!modelos[km].userData.usado;
       piscinasJogo.forEach(function (p) { p.sobra(); });
       tick(t);
       if (fp) {
@@ -814,11 +973,15 @@
     };
     api.destruir = function () {
       descartar.forEach(function (o) { try { o.dispose(); } catch (e) {} });
-      texCache.clear();
+      texCache.clear(); relevoCache.clear();
       try { sol.shadow.dispose(); renderer.renderLists.dispose(); } catch (e) {}
       if (tela.parentNode) tela.parentNode.removeChild(tela);
     };
 
+    // modelos grandes já montados no começo (não travar quando aparecem)
+    if (cfg.tipo === 'tunel') modelos[1] = _trem();
+    if (cfg.tipo === 'minado') modelos[0] = _colheitadeira();
+    api._modelos = modelos;                            // (inspeção nos testes)
     cfg.palco.insertBefore(tela, cfg.palco.firstChild);
     return api;
   }

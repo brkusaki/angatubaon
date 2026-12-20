@@ -94,7 +94,7 @@
     // P: fornalha · armários · máquina de lanche · painel do olho da Máquina
     corujaGiro: 'coruja-giro.webp', // a coruja em 8 ângulos (3×2: frente, ¾, perfil, ¾ costas, costas, andando), viradas pra esquerda
     asasFP: 'asas-fp.webp',         // asas da coruja em 1ª pessoa (3×3, ver maquina3d)
-    tex3dA: '3d-tex-a.webp', tex3dB: '3d-tex-b.webp', tex3dP: '3d-paineis.webp'
+    tex3dA: '3d-tex-a.webp', tex3dB: '3d-tex-b.webp', tex3dP: '3d-paineis.webp', texMaq: 'tex-maq.webp'
   };
   // Sons gravados (ElevenLabs): nome -> quantas versões (nome-1.mp3 ...).
   var SFX_ARQ = {
@@ -318,6 +318,8 @@
     bruxa: ['coruja', 'puff', 'mesaCoruja'], heroina: ['coruja', 'puff', 'mesaCoruja'], detetive: ['coruja', 'puff', 'mesaCoruja'], roqueira: ['coruja', 'puff', 'mesaCoruja']
   };
   var SKIN_ARQ = { coruja: 'coruja', puff: 'puff', mesaCoruja: 'mesa' };
+  // skins que já têm a folha de ângulos (skins/ID-giro.webp, 3×2: frente, ¾, perfil, ¾ costas, costas, andando)
+  var SKIN_GIRO = { operaria:1, cauboi:1, pirata:1, caipira:1, chef:1, nerd:1, realeza:1, astronauta:1, bruxa:1, detetive:1, roqueira:1, heroina:1 };
   // Chave da folha a usar pra esta base com este visual (registra na tabela
   // ARTES na primeira vez). Sem folha da skin, devolve a base.
   function _folhaDaSkin(chave, vis) {
@@ -827,7 +829,11 @@
       var visO = o.vis ? _visParse(o.vis) : null, chaveF = visO ? _folhaDaSkin('coruja', visO) : 'coruja';
       // 1ª pessoa: rival visto de lado/¾ pela folha de 8 ângulos (sem skin;
       // de frente com cara de medo, vitória ou asa aberta usa a folha antiga)
-      var giro = rel != null && !(visO && visO.skin) ? _arte('corujaGiro') : null;
+      var chaveG = 'corujaGiro';
+      if (visO && visO.skin) {
+        if (SKIN_GIRO[visO.skin]) { chaveG = 'skin:' + visO.skin + ':giro'; if (!ARTES[chaveG]) ARTES[chaveG] = 'skins/' + visO.skin + '-giro.webp'; } else chaveG = null;
+      }
+      var giro = rel != null && chaveG ? _arte(chaveG) : null;
       if (giro) {
         var ar = Math.abs(rel), qg = ar < 0.39 ? 0 : ar < 1.18 ? 1 : ar < 1.96 ? 2 : ar < 2.75 ? 3 : 4;
         var anda = (o.anda || 0) > 0.2, fase = Math.sin(M.t * 12 + x);
@@ -835,7 +841,7 @@
           if (qg === 0 && anda && fase > 0) qg = 5;
           if (qg > 0 && qg < 5 && rel > 0) o.espelho = true;        // os quadros olham pra esquerda
           if (anda) o.sy = (o.sy || 1) * (1 - Math.abs(fase) * 0.05);  // balanço do passo
-          M.tres.coruja(_recorte('corujaGiro', giro, qg, 3, r * 3.1 * dpr * M.s * 1.7, visO || o.cor, 2), x, y, r, o);
+          M.tres.coruja(_recorte(chaveG, giro, qg, 3, r * 3.1 * dpr * M.s * 1.7, visO || o.cor, 2), x, y, r, o);
           return;
         }
       }

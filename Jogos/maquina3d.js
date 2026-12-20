@@ -361,11 +361,14 @@
       var latao = mat('MeshStandardMaterial', { color: 0xb8892e, metalness: 0.8, roughness: 0.3 });
       // caldeira deitada + porta da fornalha na frente
       var cald = _cil(17, 17, 70, 20, preto, g, 0, 27, -25); cald.rotation.x = Math.PI / 2;
-      var porta = _cil(15, 15, 3, 20, preto, g, 0, 27, 11); porta.rotation.x = Math.PI / 2;
+      // frente da locomotiva: placa com a pintura do Gemini (porta da fornalha,
+      // farol, limpa-trilhos); o brilho do farol é um disco aditivo por cima
+      var frente = mat('MeshLambertMaterial', { color: 0x2a2a2e });
+      comArte('texMaq', function (img) { frente.map = tex(_quadro(img, 2)); frente.color.set(0xffffff); frente.needsUpdate = true; });
+      var placaF = new T.Mesh(geo('BoxGeometry', 46, 50, 4), [preto, preto, preto, preto, frente, preto]);
+      placaF.position.set(0, 25, 11); placaF.castShadow = true; g.add(placaF);
       [12, -8, -30, -52].forEach(function (z) { var an = _cil(17.6, 17.6, 1.6, 20, latao, g, 0, 27, z); an.rotation.x = Math.PI / 2; });
-      // farol: esfera acesa + luz que ilumina o túnel na frente
-      var farol = malha(geo('SphereGeometry', 4.6, 14, 10), mat('MeshBasicMaterial', { color: 0xfff1a8 }), 0, 32, 13, g);
-      var aro = _cil(6, 6, 3, 16, latao, g, 0, 32, 11.5); aro.rotation.x = Math.PI / 2;
+      var farol = malha(geo('PlaneGeometry', 24, 24), mat('MeshBasicMaterial', { map: tex(_bolha('rgba(255,244,190,.95)', 'rgba(255,200,80,0)')), transparent: true, opacity: 1, depthWrite: false, blending: T.AdditiveBlending }), 0, 31.5, 13.4, g);
       // facho do farol (cone aditivo; luz de verdade aqui mudaria a contagem
       // de luzes e recompilaria os shaders quando o trem aparece)
       var facho = malha(geo('ConeGeometry', 26, 120, 20, 1, true), mat('MeshBasicMaterial', { color: 0xffe49a, transparent: true, opacity: 0.045, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }), 0, 32, 73, g);
@@ -385,13 +388,11 @@
           var cubo = _cil(2.5, 2.5, 3.6, 8, latao, g, l * 19, 9, z); cubo.rotation.z = Math.PI / 2; rodas.push(cubo);
         });
       });
-      var cunha = malha(geo('ConeGeometry', 20, 14, 4), verm, 0, 7, 16, g);
-      cunha.rotation.set(Math.PI / 2, Math.PI / 4, 0); cunha.scale.set(1, 1, 0.45); cunha.castShadow = true;
       var t0 = performance.now();
       g.userData.anima = function () {
         var t = (performance.now() - t0) / 1000;
         rodas.forEach(function (r) { r.rotation.x = -t * 9; });
-        farol.material.color.setHSL(0.14, 1, 0.78 + Math.sin(t * 20) * 0.04);
+        farol.material.opacity = 0.85 + Math.sin(t * 20) * 0.1;
       };
       g.userData.frente = 12; g.visible = false; return g;
     }
@@ -403,13 +404,13 @@
       var ferro = mat('MeshStandardMaterial', { color: 0x3b3f45, metalness: 0.6, roughness: 0.5 });
       var amarelo = mat('MeshLambertMaterial', { color: 0xd8a514 });
       amarelo.map = tex(texPerigoC, 6, 1); amarelo.color.set(0xffffff);
-      caixa(46, 26, 50, verm, 0, 24, -26, g);                       // corpo
+      var gradeC = mat('MeshLambertMaterial', { color: 0x9c2618 });
+      comArte('texMaq', function (img) { var t = tex(_quadro(img, 3)); t.repeat.set(1, 0.7); t.offset.set(0, 0.18); gradeC.map = t; gradeC.color.set(0xffffff); gradeC.needsUpdate = true; });
+      var corpoC = new T.Mesh(geo('BoxGeometry', 46, 26, 50), [verm, verm, verm, verm, gradeC, verm]);   // corpo (frente com a grade pintada)
+      corpoC.position.set(0, 24, -26); corpoC.castShadow = corpoC.receiveShadow = true; g.add(corpoC);
       caixa(26, 22, 22, verm, 0, 48, -16, g);                       // cabine
       var vidro = mat('MeshStandardMaterial', { color: 0x2a3b44, metalness: 0.9, roughness: 0.1, emissive: 0x0a1418 });
       malha(geo('PlaneGeometry', 22, 15), vidro, 0, 50, -4.9, g);
-      [-17, 17].forEach(function (x) {                              // faróis
-        malha(geo('SphereGeometry', 2.4, 10, 8), mat('MeshBasicMaterial', { color: 0xfff4c0 }), x, 34, -0.6, g);
-      });
       // pneus grandes
       [-1, 1].forEach(function (l) {
         var p = _cil(13, 13, 9, 18, ferro, g, l * 25, 13, -14); p.rotation.z = Math.PI / 2;
@@ -440,8 +441,9 @@
       l.color.set(cor); l.intensity = intens; P3(x, y, h, l.position);
     }
     // Entulho: caixa de madeira ou barril.
-    var matMadeira = matQ('tex3dB', 2, _chapaAco('#6b4524', '#2c1a0c'), 1, 1, { color: 0xc89a6a });
-    var matBarril = mat('MeshStandardMaterial', { map: tex(_barril()), metalness: 0.45, roughness: 0.55 });
+    var matMadeira = matQ('texMaq', 0, _chapaAco('#6b4524', '#2c1a0c'), 1, 1, { color: 0xc89a6a });
+    var matBarril = mat('MeshStandardMaterial', { map: tex(_barril(), 1, 1), metalness: 0.45, roughness: 0.55 });
+    comArte('texMaq', function (img) { matBarril.map = tex(_quadro(img, 1), 1, 1); matBarril.needsUpdate = true; });
     var geoCx = geo('BoxGeometry', 3.6, 3.6, 3.6), geoBr = geo('CylinderGeometry', 1.7, 1.7, 3.8, 10);
     var entulhos = piscina(function () {
       var g = new T.Group(), a = new T.Mesh(geoCx, matMadeira), b = new T.Mesh(geoBr, matBarril);

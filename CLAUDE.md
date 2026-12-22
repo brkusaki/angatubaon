@@ -21,6 +21,17 @@ Este arquivo é carregado inteiro em toda conversa: mantenha curto. Os números 
 - Antes de publicar: `npm run build:checar` e `npm run lint` (é o que o GitHub Actions roda). `npm run testar` = testes de fumaça (Playwright).
 - Deploy = push na `main` (GitHub Pages, angatubaon.com.br). `_headers.txt` é legado da Netlify, sem efeito.
 
+## Como trabalhar
+- Faça o que foi pedido. Outra melhoria que aparecer: liste no fim, sem mexer.
+- Teste uma vez o que mudou; não repita teste que já passou nem compare versões sem pedido. Exceção: pagamento, GAS, regras do Firebase, migração de dados e bug difícil de reproduzir — aí teste o quanto precisar.
+- Lentidão: meça antes, corrija a maior causa, mantenha só se ficar claramente mais rápido e mostre o tempo antes e depois.
+- Visual ou jogo (novo ou repaginado): primeiro uma versão que rode de ponta a ponta; depois jogue/renderize, amplie, corrija o pior e revise como um jogador exigente (no máximo 2 rodadas). No fim, diga o que ficou fraco ou não deu pra conferir.
+- Com print, rabisco ou foto, use a imagem como referência. Com várias fontes (docs, roteiros, desenhos), avise o que não bate entre elas.
+
+### Lembrete pro Bruno (post da Anthropic sobre o Opus 5.6, dez/2026)
+- Mande a imagem em vez de descrever; diga o resultado que quer e como conferir.
+- Opus 5.6: print, desenho, 3D e visual. Sonnet 5.6: ajuste rápido que você mesmo confere. Esforço: comece no médio.
+
 ## Mapa do app.js (~11 mil linhas — o que todo mundo carrega)
 Tudo no escopo global (indentado 2 espaços); handlers inline do `index.html` chamam essas funções direto.
 

@@ -349,6 +349,10 @@
     <div class="scroll-x categories" id="cat-bar"></div>
     <!-- ══════════════════════════ FILTER PILLS -->
     <div class="filter-pills" id="filter-pills">
+      <!-- Só aparece para quem já fez pedido neste aparelho (ver MEUS PEDIDOS no app.js) -->
+      <button class="pill-btn" id="pill-pedidos-btn" onclick="cliAbrirPedidos()" style="display:none;">
+        <i class="fa fa-receipt" style="font-size:10px;"></i> Meus pedidos
+      </button>
       <button class="pill-btn pill-fav-btn" data-filter="favoritos">
         <i class="fa fa-heart" style="font-size:10px;"></i> Favoritos<span id="pill-fav-count" class="pill-fav-count" style="display:none;"></span>
       </button>
@@ -3947,7 +3951,11 @@
             placeholder="Sua senha"
             onkeydown="if(event.key==='Enter')cliEntrarEmail()"/>
         </div>
+        <div class="cli-switch-link cli-esqueci">
+          <button type="button" id="cli-btn-esqueci" onclick="cliEsqueciSenha()">Esqueci minha senha</button>
+        </div>
         <p class="cli-field-err" id="cli-erro-login"></p>
+        <p class="cli-field-err cli-field-ok" id="cli-ok-login" role="status"></p>
         <button class="cli-submit" id="cli-btn-entrar-email" onclick="cliEntrarEmail()">Entrar</button>
         <div class="cli-switch-link">
           Não tem conta?
@@ -4032,6 +4040,13 @@
         <!-- input de arquivo oculto para a foto -->
         <input type="file" id="cli-conta-foto-input" accept="image/*" style="display:none;" />
         <div class="cli-conta-foto-status" id="cli-conta-foto-status" style="display:none;"></div>
+
+        <!-- Pedidos feitos neste aparelho (ver MEUS PEDIDOS no app.js) -->
+        <button type="button" class="cli-amigos-lobby-btn" onclick="cliAbrirPedidos()">
+          <i class="fa fa-receipt"></i>
+          <span>Meus pedidos</span>
+          <i class="fa fa-chevron-right"></i>
+        </button>
 
         <!-- Amigos (4.3): lista com presença, pedidos recebidos e o
              código pra adicionar. Convites pra jogar (4.4) entram
@@ -4147,6 +4162,21 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════ MEUS PEDIDOS (guardados só no aparelho) -->
+  <div class="modal-overlay" id="modal-cli-pedidos" role="dialog" aria-modal="true" aria-label="Meus pedidos">
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-header">
+        <div>
+          <div class="modal-title">Meus <span>pedidos</span></div>
+          <div class="modal-subtitle">Ficam guardados só neste aparelho.</div>
+        </div>
+        <button class="modal-close" onclick="cliFecharPedidos()" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body" id="cli-pedidos-lista"></div>
     </div>
   </div>
 

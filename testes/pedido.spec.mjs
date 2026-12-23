@@ -162,3 +162,88 @@ test("loja que não entrega continua sem a escolha", async ({ page }) => {
   await expect(page.locator("#cc-total")).toHaveText("R$ 35,00");
   await expect(page.locator("#cc-entrega-section")).toBeHidden();
 });
+
+// ── Meus pedidos ──────────────────────────────────────────────────
+async function pedirFritas(page) {
+  await carrinhoComFritas(page);
+  await page.getByRole("radio", { name: /Retirar/ }).click();
+  await page.locator("#cc-entrega-pagamento").selectOption("PIX");
+  await page.locator("#cc-obs-input").fill("sem sal");
+  await page.getByRole("button", { name: /Enviar pedido/ }).click();
+  await mensagem(page);
+  await page.evaluate(() => fecharCardapioCliente());
+}
+const pedidos = page => page.locator("#cli-pedidos-lista .cli-pedido");
+
+test("quem nunca pediu não vê o atalho; depois do pedido ele aparece e guarda só o necessário", async ({ page }) => {
+  await expect(page.locator("#pill-pedidos-btn")).toBeHidden();
+  await pedirFritas(page);
+  await page.locator("#pill-pedidos-btn").click();
+  await expect(pedidos(page)).toHaveCount(1);
+  await expect(pedidos(page)).toContainText("Lanchonete Teste");
+  await expect(pedidos(page)).toContainText("1× Fritas");
+  await expect(pedidos(page)).toContainText("R$ 8,00");
+  expect(await page.evaluate(() => localStorage.getItem("angatuba_cli_pedidos"))).not.toMatch(/PIX|Rua/);
+  // O "voltar" do Android fecha só esta tela
+  await page.goBack();
+  await expect(page.locator("#modal-cli-pedidos")).not.toHaveClass(/open/);
+  await expect(cards(page)).toHaveCount(3);
+});
+
+test("pedir de novo usa o preço de hoje, avisa a mudança e volta com a retirada", async ({ page }) => {
+  await pedirFritas(page);
+  await page.evaluate(() => { LOJAS[0].cardapio.find(i => i.id === "i2").preco = "9.50"; });
+  await page.locator("#pill-pedidos-btn").click();
+  await page.getByRole("button", { name: /Pedir de novo/ }).click();
+  await expect(page.locator("#modal-cardapio-cliente")).toHaveClass(/open/);
+  await expect(page.locator("#cc-total")).toHaveText("R$ 9,50");
+  await expect(page.locator("#ml-confirm-overlay")).toContainText("agora R$ 9,50 (era R$ 8,00)");
+  await expect(page.getByRole("radio", { name: /Retirar/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#cc-obs-input")).toHaveValue("sem sal");
+});
+
+test("pedir de novo não inclui o que saiu do cardápio, e avisa se a loja sumiu", async ({ page }) => {
+  await pedirFritas(page);
+  await page.evaluate(() => { LOJAS[0].cardapio = LOJAS[0].cardapio.filter(i => i.id !== "i2"); });
+  await page.locator("#pill-pedidos-btn").click();
+  await page.getByRole("button", { name: /Pedir de novo/ }).click();
+  await expect(page.locator("#ml-confirm-overlay")).toContainText("Fritas: saiu do cardápio");
+  await expect(page.locator("#cc-carrinho-bar")).toBeHidden();
+  await page.getByRole("button", { name: "Entendi" }).click();
+  await page.evaluate(() => { fecharCardapioCliente(); LOJAS[0].cardapio = []; });
+  await page.locator("#pill-pedidos-btn").click();
+  await page.getByRole("button", { name: /Pedir de novo/ }).click();
+  await expect(page.locator("#ml-confirm-overlay")).toContainText("não está recebendo pedidos");
+});
+
+test("pedir de novo mantém o tamanho escolhido e não aceita opção que não existe mais", async ({ page }) => {
+  await page.evaluate(() => abrirCardapioCliente(1));
+  await page.locator("#cc-card-p1").click();
+  await page.getByRole("button", { name: "Grande" }).click();
+  await page.locator("#cc-pers-add-btn").click();
+  await page.getByRole("button", { name: /Enviar pedido/ }).click();
+  await mensagem(page);
+  await page.evaluate(() => fecharCardapioCliente());
+  await page.locator("#pill-pedidos-btn").click();
+  await page.getByRole("button", { name: /Pedir de novo/ }).click();
+  await expect(page.locator("#modal-cardapio-cliente")).toHaveClass(/open/);
+  await expect(page.locator("#cc-total")).toHaveText("R$ 50,00");
+  await expect(page.locator("#cc-carrinho-itens")).toContainText("Grande");
+  await page.evaluate(() => { fecharCardapioCliente(); LOJAS[1].cardapio[0].grupos[0].opcoes.pop(); });
+  await page.locator("#pill-pedidos-btn").click();
+  await page.getByRole("button", { name: /Pedir de novo/ }).click();
+  await expect(page.locator("#ml-confirm-overlay")).toContainText("escolha de novo");
+  await expect(page.locator("#cc-carrinho-bar")).toBeHidden();
+});
+
+test("enviar duas vezes o mesmo carrinho conta como um pedido, e dá para apagar tudo", async ({ page }) => {
+  await pedirFritas(page);
+  await pedirFritas(page);
+  await page.locator("#pill-pedidos-btn").click();
+  await expect(pedidos(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Apagar meus pedidos" }).click();
+  await page.getByRole("button", { name: "Apagar", exact: true }).click();
+  await expect(pedidos(page)).toHaveCount(0);
+  await expect(page.locator("#cli-pedidos-lista")).toContainText("Nenhum pedido");
+  await expect(page.locator("#pill-pedidos-btn")).toBeHidden();
+});

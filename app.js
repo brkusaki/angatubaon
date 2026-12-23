@@ -4490,7 +4490,7 @@
   }
 
   /* ── Pill filter events ──────────────────────────────────── */
-  document.querySelectorAll('.pill-btn:not(.pill-bairro-btn)').forEach(btn => {
+  document.querySelectorAll('.pill-btn:not(.pill-bairro-btn):not(#pill-pedidos-btn)').forEach(btn => {
     btn.addEventListener('click', () => {
       // As pills "Jogos" e "Aprender" saíram desta faixa: aqui só moram
       // filtros de LOJA. Os dois hubs agora abrem pela bottom nav do modo
@@ -8392,6 +8392,10 @@
     if (document.getElementById('modal-lobby')?.classList.contains('open')) {
       if (typeof cliFecharLobby === 'function') cliFecharLobby(true); return;
     }
+    // Meus pedidos
+    if (document.getElementById('modal-cli-pedidos')?.classList.contains('open')) {
+      cliFecharPedidos(true); return;
+    }
     // Painel de conta do cliente (pode estar sobre tudo)
     if (document.getElementById('modal-cli-conta')?.classList.contains('open')) {
       if (typeof cliFecharPainelConta === 'function') cliFecharPainelConta(true); return;
@@ -10121,6 +10125,7 @@
       const resumo = itens.map(l => l.qty + '× ' + l.item.nome).join(', ').slice(0, 200);
       registrarClique(loja.nome, 'pedido', loja.plano || 'GRATIS', loja.categoria || '', pedidoId, total, resumo);
     } catch (e) {}
+    _cliPedidoGuardar(loja, itens, total, obs, pedidoId);
 
     // Exibe botão de confirmação explícita em vez de detectar visibilitychange
     // (visibilitychange dispara para qualquer troca de app, não só para o WhatsApp)
@@ -10188,6 +10193,146 @@
   document.getElementById('modal-cardapio-cliente')?.addEventListener('click', function(e) {
     if (e.target === this) fecharCardapioCliente();
   });
+
+  /* ══════════════════════════════════════════════════════════════
+     MEUS PEDIDOS — histórico só deste aparelho (nada vai pro servidor).
+     Guarda o que foi pedido, não o endereço nem o pagamento. "Pedir de
+     novo" remonta o carrinho com o cardápio e os preços de HOJE.
+  ══════════════════════════════════════════════════════════════ */
+  const CLI_PEDIDOS_KEY = 'angatuba_cli_pedidos';
+  const CLI_PEDIDOS_MAX = 20;
+
+  function _cliPedidosLer() {
+    try {
+      const l = JSON.parse(localStorage.getItem(CLI_PEDIDOS_KEY) || '[]');
+      return Array.isArray(l) ? l.filter(p => p && Array.isArray(p.itens)) : [];
+    } catch (e) { return []; }
+  }
+  function _cliPedidosGravar(lista) {
+    try { localStorage.setItem(CLI_PEDIDOS_KEY, JSON.stringify(lista.slice(0, CLI_PEDIDOS_MAX))); } catch (e) {}
+    _cliPedidosPill();
+  }
+  // O atalho no topo só existe para quem já pediu alguma vez.
+  function _cliPedidosPill() {
+    const pill = document.getElementById('pill-pedidos-btn');
+    if (pill) pill.style.display = _cliPedidosLer().length ? '' : 'none';
+  }
+  _cliPedidosPill();
+
+  function _cliPedidoGuardar(loja, itens, total, obs, pedidoId) {
+    const novo = {
+      id: pedidoId, ts: Date.now(), loja: loja.nome, wpp: loja.wpp, total, obs, retirar: _ccRetirar,
+      itens: itens.map(l => ({ id: l.item.id, nome: l.item.nome, qty: l.qty, escolhas: l.escolhas || null, preco: l.precoUnit }))
+    };
+    const lista = _cliPedidosLer();
+    // Tocou em "Enviar" de novo no mesmo carrinho: é o mesmo pedido, não outro.
+    const ult = lista[0];
+    if (ult && ult.wpp === novo.wpp && ult.loja === novo.loja && novo.ts - ult.ts < 10 * 60000
+        && JSON.stringify(ult.itens) === JSON.stringify(novo.itens)) lista.shift();
+    lista.unshift(novo);
+    _cliPedidosGravar(lista);
+  }
+
+  function cliAbrirPedidos() {
+    // Vindo do painel da conta: fecha ele antes (mesmo intervalo de cliAbrirLojaFav).
+    if (document.getElementById('modal-cli-conta')?.classList.contains('open')) {
+      cliFecharPainelConta();
+      setTimeout(cliAbrirPedidos, 220);
+      return;
+    }
+    _cliPedidosRender();
+    document.getElementById('modal-cli-pedidos').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    if (history.state?.modal !== 'cli-pedidos') history.pushState({ modal: 'cli-pedidos' }, '');
+  }
+  function cliFecharPedidos(viaPopstate) {
+    document.getElementById('modal-cli-pedidos').classList.remove('open');
+    document.body.style.overflow = '';
+    if (!viaPopstate && history.state?.modal === 'cli-pedidos') { _popstateNosso = true; history.back(); }
+  }
+
+  function _cliPedidosRender() {
+    const wrap = document.getElementById('cli-pedidos-lista');
+    const lista = _cliPedidosLer();
+    if (!lista.length) {
+      wrap.innerHTML = `<div class="cli-conta-fav-vazio">
+        <i class="fa fa-receipt cli-conta-fav-vazio-ico" aria-hidden="true"></i>
+        <p>Nenhum pedido por aqui ainda.<br>Peça pelo cardápio de uma loja e ele aparece nesta lista.</p>
+      </div>`;
+      return;
+    }
+    wrap.innerHTML = lista.map((p, i) => {
+      const quando = new Date(p.ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      return `<div class="cli-pedido">
+        <div class="cli-pedido-topo">
+          <span class="cli-pedido-loja">${escHTML(p.loja)}</span>
+          <span class="cli-pedido-total">${_fmtBRL(p.total)}</span>
+        </div>
+        <div class="cli-pedido-quando">${escHTML(quando)} · #${escHTML(p.id)}${p.retirar ? ' · Retirada' : ''}</div>
+        <div class="cli-pedido-itens">${p.itens.map(l => escHTML(l.qty + '× ' + l.nome)).join('<br>')}</div>
+        <button type="button" class="cli-submit" onclick="cliPedirDeNovo(${i})"><i class="fa fa-rotate-right"></i> Pedir de novo</button>
+      </div>`;
+    }).join('') + '<div class="cli-switch-link"><button type="button" onclick="cliApagarPedidos()">Apagar meus pedidos</button></div>';
+  }
+
+  async function cliApagarPedidos() {
+    const ok = await mlConfirmar('Apagar seus pedidos?', 'A lista some deste aparelho. Os pedidos que a loja já recebeu não mudam.', { okLabel: 'Apagar' });
+    if (!ok) return;
+    _cliPedidosGravar([]);
+    _cliPedidosRender();
+  }
+
+  function cliPedirDeNovo(i) {
+    const p = _cliPedidosLer()[i];
+    if (!p) return;
+    if (!LOJAS.length) { mlToast('As lojas ainda estão carregando. Tente de novo em instantes.', 'erro'); return; }
+    // Nome + WhatsApp; se a loja mudou de nome, vale só o WhatsApp.
+    let idx = LOJAS.findIndex(l => l.nome === p.loja && l.wpp === p.wpp);
+    if (idx < 0) idx = LOJAS.findIndex(l => l.wpp === p.wpp);
+    const loja = LOJAS[idx];
+    if (!loja || !loja.cardapio || !loja.cardapio.length || _ccModoLoja(loja) !== 'produto') {
+      mlAviso('Não deu para repetir', p.loja + ' não está recebendo pedidos pelo app agora.', '/webp/owl-sign.webp');
+      return;
+    }
+    cliFecharPedidos();
+    setTimeout(() => _cliRemontarPedido(p, idx), 220);
+  }
+
+  function _cliRemontarPedido(p, idx) {
+    abrirCardapioCliente(idx);
+    const loja = LOJAS[idx];
+    const fora = [], mudou = [];
+    p.itens.forEach(l => {
+      const item = loja.cardapio.find(x => x.id === l.id) || loja.cardapio.find(x => _ccNorm(x.nome) === _ccNorm(l.nome));
+      if (!item) { fora.push(l.nome + ': saiu do cardápio'); return; }
+      if (_cardEsgotadoHoje(item)) { fora.push(l.nome + ': acabou hoje'); return; }
+      // Mantém só as opções que ainda existem.
+      let escolhas = null, perdeu = false;
+      if (_ccItemTemGrupos(item)) {
+        escolhas = _ccEscolhasPadrao(item);
+        Object.keys(l.escolhas || {}).forEach(gid => {
+          const g = item.grupos.find(x => x.id === gid);
+          (l.escolhas[gid] || []).forEach(oid => {
+            if (g && g.opcoes.some(o => o.id === oid)) escolhas[gid].push(oid); else perdeu = true;
+          });
+        });
+        if (_ccValidarEscolhas(item, escolhas)) { fora.push(l.nome + ': as opções mudaram, escolha de novo'); return; }
+      }
+      const precoUnit = _ccPrecoUnitario(item, escolhas);
+      const chave = _ccLineKey(item, escolhas);
+      if (_ccCarrinho[chave]) _ccCarrinho[chave].qty += l.qty;
+      else _ccCarrinho[chave] = { item, qty: l.qty, escolhas, precoUnit };
+      if (perdeu) mudou.push(l.nome + ': uma opção não existe mais');
+      else if (Math.abs(precoUnit - l.preco) > 0.004) mudou.push(l.nome + ': agora ' + _fmtBRL(precoUnit) + ' (era ' + _fmtBRL(l.preco) + ')');
+      _ccSincronizarCard(item);
+    });
+    const obsEl = document.getElementById('cc-obs-input');
+    if (obsEl) obsEl.value = p.obs || '';
+    ccDefinirRetirada(!!(p.retirar && loja.fazEntrega)); // já redesenha o carrinho
+    if (Object.keys(_ccCarrinho).length) { _ccCartExpanded = true; ccAplicarEstadoCarrinho(false); }
+    const avisos = fora.concat(mudou);
+    if (avisos.length) mlAviso('Confira seu pedido', avisos.join('\n'), '/webp/owl-idea.webp');
+  }
   /* ───────────────────────────────────────────────────────────
      Swipe-to-dismiss: arrastar a barrinha para baixo fecha o modal.
      Funciona em todos os sheets que têm handle (.detail-handle /
@@ -10688,6 +10833,32 @@
       .finally(function () {
         if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
       });
+  }
+
+  /* ── Esqueci a senha ────────────────────────────────────────
+     O Firebase manda o e-mail com o link. A resposta na tela é a mesma
+     com ou sem conta, para ninguém descobrir quem é cadastrado aqui. */
+  function cliEsqueciSenha() {
+    const auth = _cliFirebaseAuth();
+    _cliLimparErros();
+    if (!auth) { _cliMostrarErro('cli-erro-login', 'Login indisponível agora. Tente recarregar o app.'); return; }
+    const email = (document.getElementById('cli-email').value || '').trim();
+    if (!email) { _cliMostrarErro('cli-erro-login', 'Digite seu e-mail acima e toque de novo em "Esqueci minha senha".'); return; }
+
+    const btn = document.getElementById('cli-btn-esqueci');
+    btn.disabled = true;
+    auth.languageCode = 'pt-BR';
+    const enviado = function () {
+      _cliMostrarErro('cli-ok-login', 'Se esse e-mail tiver conta aqui, o link para criar uma senha nova chega em alguns minutos. Olhe também o spam.');
+    };
+    auth.sendPasswordResetEmail(email)
+      .then(enviado)
+      .catch(function (err) {
+        const code = err && err.code;
+        if (code === 'auth/user-not-found') enviado();
+        else _cliMostrarErro('cli-erro-login', _cliErroFirebasePt(code));
+      })
+      .finally(function () { btn.disabled = false; });
   }
 
   /* ── Criar conta com e-mail + senha + apelido ───────────────

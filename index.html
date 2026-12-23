@@ -342,7 +342,7 @@
     </div>
     <div class="search-wrap">
       <i class="fa fa-search search-icon"></i>
-      <input type="text" id="main-search" placeholder="Buscar loja ou serviço..."
+      <input type="text" id="main-search" placeholder="Buscar loja, produto ou serviço..."
         autocomplete="off" autocorrect="off" spellcheck="false" />
     </div>
     <!-- ══════════════════════════ CATEGORIAS -->
@@ -3793,7 +3793,11 @@
             </div>
             <!-- Entrega (visível apenas quando loja.fazEntrega = true) -->
             <div id="cc-entrega-section" style="display:none;margin-bottom:10px;background:var(--surface2);border:1px solid rgba(251,146,60,0.3);border-radius:12px;padding:12px;">
-              <div style="font-size:10px;font-weight:700;color:#fb923c;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">🛵 Dados da entrega</div>
+              <div class="cc-modo" id="cc-entrega-modo" role="radiogroup" aria-label="Como você quer receber">
+                <button type="button" role="radio" data-modo="entregar" aria-checked="true" onclick="ccDefinirRetirada(false)">🛵 Entregar</button>
+                <button type="button" role="radio" data-modo="retirar" aria-checked="false" onclick="ccDefinirRetirada(true)">🏪 Retirar na loja</button>
+              </div>
+              <div class="cc-retirada-onde" id="cc-retirada-onde" style="display:none;"></div>
               <input type="text" id="cc-entrega-endereco" placeholder="📍 Endereço completo (rua, nº, bairro)"
                 style="width:100%;background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px 10px;color:var(--text);font-size:12px;font-family:var(--font-b);box-sizing:border-box;outline:none;margin-bottom:8px;">
               <select id="cc-entrega-pagamento"

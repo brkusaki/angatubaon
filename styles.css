@@ -3073,6 +3073,37 @@
       min-width: 64px; text-align: right;
     }
 
+    /* Escolha "Entregar / Retirar na loja" */
+    .cc-modo {
+      display: flex; gap: 4px; padding: 3px; margin-bottom: 8px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    }
+    .cc-modo button {
+      flex: 1; min-height: 38px; border: none; border-radius: 8px; background: transparent;
+      color: var(--muted); font-family: var(--font-b); font-size: 12.5px; font-weight: 700;
+      cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .cc-modo button[aria-checked="true"] { background: #fb923c; color: #1a0d00; }
+    .cc-retirada-onde { font-size: 12px; line-height: 1.4; color: var(--text); padding: 2px 2px 10px; }
+
+    /* Produtos achados pela busca, dentro do card da loja */
+    .store-itens-achados { display: flex; flex-direction: column; gap: 4px; margin-top: 7px; }
+    .store-item-achado {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; min-height: 34px; padding: 6px 10px; border-radius: 9px; cursor: pointer;
+      background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+      font-family: var(--font-b); font-size: 12px; text-align: left;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .store-item-nome { flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .store-item-preco { flex-shrink: 0; font-weight: 800; color: var(--green); }
+    .store-item-preco small { font-size: 9px; font-weight: 600; color: var(--muted); }
+    .store-item-mais {
+      align-self: flex-start; padding: 4px 2px; border: none; background: none; cursor: pointer;
+      color: var(--muted); font-family: var(--font-b); font-size: 11px; font-weight: 700;
+    }
+    .cc-item-card.cc-item-achado { box-shadow: 0 0 0 2px var(--green); transition: box-shadow .3s; }
+
     /* Pulse de atenção ao adicionar o primeiro item */
     @keyframes ccCartPulse {
       0%   { transform: translateY(0)   scale(1);    }

@@ -2702,9 +2702,62 @@
     im.src = '/webp/data/' + nome + '.webp';
   })();
 
+  // Itens do cardápio que batem com a busca: toda palavra digitada precisa casar
+  // com o nome (ou a categoria) do item, sem ligar para acento nem plural. A
+  // descrição só completa ("batata frita" → "Fritas", descrição "Batata"). Perdoa
+  // 1 erro de digitação só em palavra de 6+ letras (senão "barba" acha "barca").
+  // O nome também é comparado colado ("xburguer" → "X-Burger").
+  function _itensDaBusca(loja, q) {
+    const termo = _ccNorm(q);
+    if (termo.length < 3 || !Array.isArray(loja.cardapio)) return [];
+    const soLetras = s => s.replace(/[^a-z0-9]+/g, '');
+    const colado   = soLetras(termo);
+    const palavras = termo.split(/[^a-z0-9]+/).filter(p => p && !/^(de|da|do|com|e|a|o)$/.test(p));
+    if (!palavras.length) return [];
+    return loja.cardapio.filter(item => {
+      const casa = (p, texto) => _ccNorm(texto).split(/[^a-z0-9]+/).some(a => p.length < 3 ? a === p
+        : (a.includes(p.length > 3 ? p.replace(/s$/, '') : p) || (p.length >= 6 && _lev1(p, a))));
+      const titulo = (item.nome || '') + ' ' + (item.categoria || '');
+      const noTitulo = palavras.filter(p => casa(p, titulo));
+      if (noTitulo.some(p => p.length > 2) && palavras.every(p => noTitulo.includes(p) || casa(p, item.descricao))) return true;
+      const nome = soLetras(_ccNorm(item.nome));
+      return colado.length >= 4 && (nome.includes(colado) || (colado.length >= 6 && _lev1(colado, nome)));
+    });
+  }
+
+  // Lista curta, dentro do card da loja, dos produtos achados pela busca.
+  function _itensAchadosHTML(itens, idx) {
+    const MAX = 3;
+    const linhas = itens.slice(0, MAX).map(item => {
+      const preco = parseFloat(item.preco) || 0;
+      const valor = _cardEsgotadoHoje(item) ? 'Esgotado hoje'
+        : preco > 0 ? (_ccItemExigePersonalizar(item) ? '<small>a partir de</small> ' : '') + 'R$ ' + preco.toFixed(2).replace('.', ',')
+        : 'Sob consulta';
+      return `<button type="button" class="store-item-achado" onclick="event.stopPropagation();abrirItemDaBusca(${idx},'${escJsArg(item.id)}')">
+          <span class="store-item-nome">${escHTML(item.nome)}</span><span class="store-item-preco">${valor}</span>
+        </button>`;
+    }).join('');
+    const resto = itens.length - MAX;
+    return `<div class="store-itens-achados" onkeydown="event.stopPropagation()">${linhas}${resto > 0
+      ? `<button type="button" class="store-item-mais" onclick="event.stopPropagation();abrirItemDaBusca(${idx},'${escJsArg(itens[MAX].id)}')">+ ${resto} no cardápio</button>` : ''}</div>`;
+  }
+
+  // Produto tocado na busca: abre o cardápio da loja já no item.
+  window.abrirItemDaBusca = function(idx, itemId) {
+    abrirCardapioCliente(idx);
+    const card = document.getElementById('cc-card-' + itemId);
+    if (!card) return;
+    // Rola só a lista do cardápio (scrollIntoView arrastava a home junto).
+    const wrap = document.getElementById('cc-itens-wrap');
+    if (wrap) wrap.scrollTop = card.offsetTop - 60;
+    card.classList.add('cc-item-achado');
+    setTimeout(() => card.classList.remove('cc-item-achado'), 2000);
+  };
+
   /* ── HTML de um card ─────────────────────────────────────── */
   // statusInfo pode ser string (compat) ou objeto { status, fechaStr }
-  function cardHTML(loja, delay, statusInfo, idx) {
+  // itensAchados: produtos do cardápio que bateram com a busca (opcional)
+  function cardHTML(loja, delay, statusInfo, idx, itensAchados) {
     // normaliza entrada: aceita string legada ou objeto novo
     let status, fechaStr, agendado;
     if (statusInfo && typeof statusInfo === 'object') {
@@ -2815,7 +2868,7 @@
           <div class="store-row">${badgeHTML(status, fechaStr, agendado)}</div>
           ${starsHTML}
           ${anuncioBadge}
-          ${expandHint}
+          ${itensAchados && itensAchados.length ? _itensAchadosHTML(itensAchados, idx) : expandHint}
           ${indicadoresFooter}
         </div>
         ${contatoHTML(loja, status)}
@@ -2894,10 +2947,13 @@
     };
     const getStatus = loja => getStatusInfo(loja).status;
 
+    const itensAchados = new Map(); // loja → produtos do cardápio que bateram com a busca
     let filtradas = LOJAS.filter(loja => {
       const catOk = activeCat === 'todos' || loja.categoria === activeCat;
       if (!catOk) return false;
       if (!q) return true;
+      const itens = _itensDaBusca(loja, q);
+      if (itens.length) { itensAchados.set(loja, itens); return true; }
       // Guard: garante que campos string existam antes de chamar .toLowerCase()
       const nome = (loja.nome  || '').toLowerCase();
       const tags = (loja.tags  || '').toLowerCase();
@@ -2967,7 +3023,7 @@
       const loja  = filtradas[i];
       const idxReal = _lojaIdxMap.get(loja) ?? 0;
       const chave = favIdDeLoja(loja) || ('idx:' + idxReal);
-      const html  = cardHTML(loja, 0, getStatusInfo(loja), idxReal);
+      const html  = cardHTML(loja, 0, getStatusInfo(loja), idxReal, itensAchados.get(loja));
       _vistos.add(chave);
       let entry = _cardNodes.get(chave);
       if (!entry || entry.html !== html) {
@@ -8729,6 +8785,7 @@
   let _ccLojaIdx   = null;
   let _ccCarrinho  = {}; // { itemId: { item, qty } }
   let _ccCartExpanded = false; // estado do carrinho colapsável
+  let _ccRetirar   = false;    // cliente vai buscar na loja (sem taxa nem endereço)
   let _ccModoAtual = 'produto'; // 'produto' | 'servico' | 'vitrine
 
   /* ─── MODIFICADORES (grupos de opções) no cliente ───────────────
@@ -8943,7 +9000,7 @@
     }
 
     ccRenderItens(loja);
-    ccAtualizarCarrinho();
+    ccDefinirRetirada(false); // todo pedido começa em "Entregar"; já redesenha o carrinho
 
     // Back button Android: empurra estado para que voltar feche o cardápio
     history.pushState({ modal: 'cardapio', idx }, '', location.pathname + location.search + location.hash);
@@ -8956,6 +9013,23 @@
     try {
       registrarClique(loja.nome, 'menu', loja.plano || 'GRATIS', loja.categoria || '');
     } catch(e) {}
+  };
+
+  // Escolha "Entregar" ou "Retirar na loja" (só aparece em loja que faz entrega).
+  window.ccDefinirRetirada = function(retirar) {
+    _ccRetirar = retirar;
+    document.querySelectorAll('#cc-entrega-modo [role="radio"]').forEach(b => {
+      b.setAttribute('aria-checked', String((b.dataset.modo === 'retirar') === retirar));
+    });
+    const endEl = document.getElementById('cc-entrega-endereco');
+    if (endEl) endEl.style.display = retirar ? 'none' : '';
+    const ondeEl = document.getElementById('cc-retirada-onde');
+    if (ondeEl) {
+      const loja = LOJAS[_ccLojaIdx];
+      ondeEl.textContent = '📍 ' + ((loja && loja.endereco) || 'Combine o local com a loja pelo WhatsApp');
+      ondeEl.style.display = retirar ? '' : 'none';
+    }
+    ccAtualizarCarrinho();
   };
 
   window.limparCategoria = function() {
@@ -9854,9 +9928,10 @@
       itens.forEach(([, linha]) => { subtotal += _precoLinha(linha); totalQty += linha.qty; });
     }
 
-    // ── Taxa de entrega: só entra no cálculo se a loja faz entrega ──
+    // ── Taxa de entrega: só entra no cálculo se a loja vai entregar ──
     const loja = LOJAS[_ccLojaIdx];
-    const taxa = (loja && loja.fazEntrega)
+    const vaiEntregar = !!(loja && loja.fazEntrega) && !_ccRetirar;
+    const taxa = vaiEntregar
       ? calcularTaxaEntrega(loja.taxaEntrega, subtotal)
       : { modo: 'NENHUMA', valor: 0, gratis: true, combinar: false, faltaParaGratis: 0, label: '' };
 
@@ -9870,7 +9945,7 @@
     const entHint   = document.getElementById('cc-entrega-hint');
 
     // Mostra linha de subtotal + entrega apenas quando há taxa (fixa/mínimo/combinar/grátis explícito)
-    const temTaxaDefinida = loja && loja.fazEntrega && taxa.modo !== 'NENHUMA';
+    const temTaxaDefinida = vaiEntregar && taxa.modo !== 'NENHUMA';
     if (subRow) subRow.style.display = temTaxaDefinida ? 'flex' : 'none';
     if (subEl)  subEl.textContent = `R$ ${subtotal.toFixed(2).replace('.',',')}`;
 
@@ -10000,11 +10075,12 @@
     const obsLine = obs ? `\n\n📝 *Observações:* ${obs}` : '';
 
     // ── Taxa de entrega ──
-    const taxa = loja.fazEntrega
+    const vaiEntregar = loja.fazEntrega && !_ccRetirar;
+    const taxa = vaiEntregar
       ? calcularTaxaEntrega(loja.taxaEntrega, subtotal)
       : { modo: 'NENHUMA', valor: 0, gratis: true, combinar: false, label: '' };
     const total = subtotal + (taxa.valor || 0);
-    const temTaxaDefinida = loja.fazEntrega && taxa.modo !== 'NENHUMA';
+    const temTaxaDefinida = vaiEntregar && taxa.modo !== 'NENHUMA';
 
     // Dados de entrega (se loja faz entrega)
     let entregaLine = '';
@@ -10013,11 +10089,12 @@
       const pagEl = document.getElementById('cc-entrega-pagamento');
       const end = endEl ? endEl.value.trim() : '';
       const pag = pagEl ? pagEl.value.trim() : '';
-      if (!end) { if (finalizarBtn) finalizarBtn.disabled = false; mlToast('Informe o endereço para entrega.', 'erro'); return; }
+      if (vaiEntregar && !end) { if (finalizarBtn) finalizarBtn.disabled = false; mlToast('Informe o endereço para entrega.', 'erro'); return; }
       if (!pag) { if (finalizarBtn) finalizarBtn.disabled = false; mlToast('Selecione a forma de pagamento.', 'erro'); return; }
-      entregaLine = `\n\n📍 *Entrega para:* ${end}\n💰 *Pagamento:* ${pag}`;
+      entregaLine = (vaiEntregar ? `\n\n📍 *Entrega para:* ${end}` : '\n\n🏪 *Vou retirar na loja*')
+                  + `\n💰 *Pagamento:* ${pag}`;
       // Guarda para acelerar o próximo pedido (recompra)
-      try { localStorage.setItem('angatuba_cli_endereco', end); localStorage.setItem('angatuba_cli_pagamento', pag); } catch (e) {}
+      try { if (vaiEntregar) localStorage.setItem('angatuba_cli_endereco', end); localStorage.setItem('angatuba_cli_pagamento', pag); } catch (e) {}
     }
 
     // Bloco de valores: mostra subtotal + entrega separados só quando há taxa definida

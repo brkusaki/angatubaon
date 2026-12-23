@@ -35,7 +35,8 @@ const RE_CACHE = /const CACHE = 'angatubaon-v(\d+)';/;
 
 // Pastas que não são o app publicado (ou são material bruto).
 const IGNORAR = new Set(["node_modules", ".git", ".github", "Claude outputs",
-  "ferramentas", "testes", "sfx-bruto", "test-results", "playwright-report"]);
+  "ferramentas", "testes", "sfx-bruto", "test-results", "playwright-report",
+  "loja"]); // páginas geradas pelo lojas-paginas.mjs, fora do cache do app
 
 const rel = p => relative(RAIZ, p).split(sep).join("/");
 // Normaliza CRLF -> LF: no Windows o git pode trocar o fim de linha, e o

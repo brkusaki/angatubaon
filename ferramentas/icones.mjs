@@ -43,7 +43,7 @@ const PEDACOS_CONHECIDOS = 10;
 const FONTE = "ferramentas/icones";
 const SAIDA = "fonts/icones";
 const IGNORAR = new Set(["node_modules", ".git", ".github", "Claude outputs",
-  "ferramentas", "testes", "sfx-bruto", "test-results", "playwright-report", "icones"]);
+  "ferramentas", "testes", "sfx-bruto", "test-results", "playwright-report", "icones", "loja"]);
 const RE_NOME = /\b(?:fa|ti)-[a-z0-9]+(?:-[a-z0-9]+)*/g;
 const RE_COD_CSS = /content\s*:\s*["']\\([0-9a-fA-F]{4,5})["']/g;
 

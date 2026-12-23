@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "testar": "playwright test",
     "servir": "http-server -p 4173 -c-1 .",
+    "lojas:paginas": "node ferramentas/lojas-paginas.mjs",
     "quiz:conferir": "node ferramentas/quiz-conferir.mjs",
     "regras:firestore": "firebase deploy --only firestore:rules",
     "regras:realtime": "firebase deploy --only database",

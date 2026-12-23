@@ -1,0 +1,33 @@
+# Gera a página de cada loja autorizada (/loja/nome--id/) e o mapa do site.
+# Só cria commit quando algo mudou. Ver ferramentas/lojas-paginas.mjs.
+name: Páginas das lojas
+on:
+  schedule:
+    - cron: "17 3,9,15,21 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ferramentas/lojas-paginas.*"
+      - ".github/workflows/lojas.yml"
+permissions:
+  contents: write
+concurrency: lojas-paginas
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node ferramentas/lojas-paginas.mjs
+      - name: Publicar se mudou
+        run: |
+          git add -A loja sitemap.xml
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Páginas das lojas atualizadas"
+          git pull --rebase origin main
+          git push

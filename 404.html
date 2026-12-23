@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d0d0d" />
+  <meta name="robots" content="noindex" />
+  <title>Página não encontrada · AngatubaON</title>
+  <script>
+    /* Loja que ainda não tem página (ou mudou de nome): abre ela no app. */
+    var m = /^\/loja\/([a-z0-9-]+)\/?$/.exec(location.pathname);
+    if (m) location.replace("/#" + m[1] + (location.hash === "#cardapio" ? "/cardapio" : ""));
+  </script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; padding: 24px; text-align: center; background: #0d0d0d; color: #f0f0f0; font: 16px/1.5 "DM Sans", system-ui, sans-serif; }
+    img { width: 120px; } p { margin: 0; color: #a3a3a3; }
+    h1 { margin: 0; font-size: 21px; }
+    a { margin-top: 8px; padding: 13px 24px; border-radius: 13px; background: #e5322f; color: #fff; font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <img src="/webp/owl-search.webp" alt="" />
+  <h1>Essa página não existe</h1>
+  <p>O link pode estar errado ou a página saiu do ar.</p>
+  <a href="/">Ir para o AngatubaON</a>
+</body>
+</html>

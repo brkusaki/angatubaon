@@ -4953,7 +4953,7 @@
       g.font = 'bold 44px sans-serif'; g.fillStyle = '#e11d48';
       g.fillText('📱 Aponte a câmera do celular', W / 2, 1140);
       g.font = '34px sans-serif'; g.fillStyle = '#666666';
-      g.fillText(url.replace(/^https?:\/\//, ''), W / 2, 1210);
+      g.fillText(url.replace(/^https?:\/\//, ''), W / 2, 1210, W - 80);
       g.font = 'bold 38px sans-serif'; g.fillStyle = '#111111';
       g.fillText('AngatubaON', W / 2, 1350);
       const blob = await new Promise(r => c.toBlob(r, 'image/png'));
@@ -5092,6 +5092,19 @@
     if (wppEl) {
       wppEl.href = `https://wa.me/?text=${encodeURIComponent(`Confira ${nome} no AngatubaON! 📍\n${url}`)}`;
       wppEl.onclick = function () { if (window.mlChecklistMarcar) window.mlChecklistMarcar('compartilhou'); };
+      // Loja com página própria (ver ferramentas/lojas-paginas.mjs): o link
+      // passa a ser o dela, que mostra foto e nome na prévia do WhatsApp. O
+      // ?app faz quem toca cair direto no app, como no link antigo.
+      fetch(`/loja/${slug}/`, { method: 'HEAD' }).then(r => {
+        if (!r.ok) return;
+        const pagina = `${location.origin}/loja/${slug}/?app`;
+        if (urlEl) urlEl.textContent = pagina;
+        const cardUrlEl = document.getElementById('ml-share-cardapio-url');
+        if (cardUrlEl) cardUrlEl.textContent = pagina + '#cardapio';
+        wppEl.href = `https://wa.me/?text=${encodeURIComponent(`Confira ${nome} no AngatubaON! 📍\n${pagina}`)}`;
+        const cardEl = document.getElementById('ml-share-cardapio-wpp');
+        if (cardEl) cardEl.href = `https://wa.me/?text=${encodeURIComponent(`Veja o cardápio de ${nome} no AngatubaON! 📖\n${pagina}#cardapio`)}`;
+      }).catch(() => {});
     }
     // Usa o handle do Instagram da loja (se disponível), senão abre o app
     const lojaLocal = _mlAcharLojaLocal(null, nome);

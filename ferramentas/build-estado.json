@@ -1,6 +1,7 @@
 {
- "versaoSW": 750,
+ "versaoSW": 751,
  "hashes": {
+  "404.html": "3c7341e02f5e1f08",
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
   "Aprender/hub.js": "0025f4b073788e9b",
   "Biblioteca/biblioteca.css": "f9da5bb06d4b7cfc",
@@ -77,7 +78,7 @@
   "futebol-teste/index.html": "2c8fa2555dbfb54a",
   "futebol-teste/isolar.js": "017fd2f6bd3c2f3b",
   "index.html": "f8c4471dceff9ad7",
-  "lojista.js": "42af4985434e866b",
+  "lojista.js": "ae3228acd554efcb",
   "offline.html": "b710016856bc3225",
   "privacidade.html": "be26a48acd997c2c",
   "social.js": "13e63d1900b1705f",

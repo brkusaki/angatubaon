@@ -42,25 +42,25 @@
   ],
   "screenshots": [
     {
-      "src": "/screenshots/home-mobile.png",
+      "src": "/screenshots/home-mobile.jpg",
       "sizes": "1080x1920",
-      "type": "image/png",
+      "type": "image/jpeg",
       "form_factor": "narrow",
       "label": "Tela inicial — descubra o que está aberto agora em Angatuba"
     },
     {
-      "src": "/screenshots/lojas-mobile.png",
+      "src": "/screenshots/cardapio-mobile.jpg",
       "sizes": "1080x1920",
-      "type": "image/png",
+      "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "Lojas, farmácias e serviços com contato direto pelo WhatsApp"
+      "label": "Cardápio com fotos e pedido direto pelo WhatsApp"
     },
     {
-      "src": "/screenshots/detalhe-mobile.png",
+      "src": "/screenshots/detalhe-mobile.jpg",
       "sizes": "1080x1920",
-      "type": "image/png",
+      "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "Veja horários, localização e cardápio de cada estabelecimento"
+      "label": "Horário, endereço e contato de cada estabelecimento"
     }
   ],
   "shortcuts": [

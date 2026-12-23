@@ -1,5 +1,5 @@
 {
- "versaoSW": 753,
+ "versaoSW": 754,
  "hashes": {
   "404.html": "3c7341e02f5e1f08",
   "Aprender/conteudo.js": "c2776ebcaf3844f9",
@@ -35,7 +35,7 @@
   "Jogos/hexarena.js": "3182054cce4aba52",
   "Jogos/hoquei.css": "efae916a46cd5dcd",
   "Jogos/hoquei.js": "f1677652333fc81b",
-  "Jogos/hub.js": "665d9f8157b05204",
+  "Jogos/hub.js": "bca593b3be022c22",
   "Jogos/maquina.css": "395727298d6dbe00",
   "Jogos/maquina.js": "bb82620f3664fd70",
   "Jogos/maquina3d.js": "fbee8e50c921978d",

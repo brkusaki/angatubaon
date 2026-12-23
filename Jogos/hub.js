@@ -23,13 +23,14 @@
 
   /* ── Ofensiva (streak diário) ───────────
      Conta dias seguidos em que a pessoa jogou QUALQUER jogo. 100% local.
-     Guarda { dias, ultimoDia } onde ultimoDia é o epoch em dias (Date.now/86400000).
+     Guarda { dias, ultimoDia } onde ultimoDia é o número do dia no horário de
+     Brasília (antes era o dia UTC, que virava às 21h daqui).
      Regras ao registrar atividade:
        - mesmo dia  -> mantém (não conta de novo)
        - dia seguinte -> incrementa
        - pulou 1+ dia -> reseta para 1
      A faixa aparece no topo do hub quando dias >= 1. */
-  function _streakDiaAtual() { return Math.floor(Date.now() / 86400000); }
+  function _streakDiaAtual() { return Math.floor((Date.now() - 3 * 3600000) / 86400000); }
 
   var _streakAumentouAgora = false; // true se o streak subiu ao abrir o último jogo
 
@@ -38,7 +39,9 @@
       var raw = localStorage.getItem('angatuba_streak');
       if (!raw) return { dias: 0, ultimoDia: 0 };
       var obj = JSON.parse(raw);
-      return { dias: Number(obj.dias) || 0, ultimoDia: Number(obj.ultimoDia) || 0 };
+      // Quem jogou depois das 21h na versão antiga ficou com o dia de amanhã
+      // gravado: vale como hoje, senão a sequência voltaria para 1.
+      return { dias: Number(obj.dias) || 0, ultimoDia: Math.min(Number(obj.ultimoDia) || 0, _streakDiaAtual()) };
     } catch (e) { return { dias: 0, ultimoDia: 0 }; }
   }
 
@@ -154,11 +157,34 @@
   var _fsUltimaTrocaApp = 0, _jogoAbertoNome = null;
   function _jogoAbertoMarcar(nome) {
     _jogoAbertoNome = nome || null;
+    _jogoTelaAcesa();
     try {
       if (nome) sessionStorage.setItem('angatuba_jogo_aberto', JSON.stringify({ n: nome, t: Date.now() }));
       else sessionStorage.removeItem('angatuba_jogo_aberto');
     } catch (e) {}
   }
+
+  /* Tela acesa enquanto um jogo está aberto (mesma ideia do _bibWakeLock da
+     Biblioteca). O navegador solta sozinho quando a aba some; ao voltar,
+     pede de novo. Sem suporte ou com bateria fraca, não acontece nada. */
+  var _jogoWake = null, _jogoWakePedindo = false;
+  function _jogoTelaAcesa() {
+    if (!('wakeLock' in navigator)) return;
+    if (!_jogoAbertoNome) {
+      if (_jogoWake) { try { _jogoWake.release(); } catch (e) {} }
+      _jogoWake = null;
+      return;
+    }
+    if (_jogoWake || _jogoWakePedindo || document.hidden) return;
+    _jogoWakePedindo = true;
+    navigator.wakeLock.request('screen').then(function (w) {
+      _jogoWakePedindo = false;
+      _jogoWake = w;
+      w.addEventListener('release', function () { if (_jogoWake === w) _jogoWake = null; });
+      if (!_jogoAbertoNome) _jogoTelaAcesa(); // saiu do jogo antes da resposta
+    }).catch(function () { _jogoWakePedindo = false; });
+  }
+  document.addEventListener('visibilitychange', _jogoTelaAcesa);
 
   function _ligarFsListener() {
     if (_fsListenerOn) return;

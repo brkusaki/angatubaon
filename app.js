@@ -6748,10 +6748,13 @@
   }
   window._definirPaginaInicialHome = _definirPaginaInicialHome;
 
-  /* ── Página 2: Previsão do tempo (Open-Meteo — API gratuita, sem
-     chave, CORS liberado; por isso é chamada direto do client, sem
-     passar pelo GAS). Coordenadas fixas de Angatuba-SP: app hiperlocal
-     de uma cidade só, não precisa pedir geolocalização do usuário.
+  /* ── Página 2: Previsão do tempo (MET Norway, api.met.no — gratuita
+     inclusive para uso comercial, com crédito no card; sem chave e com
+     CORS, por isso é chamada direto do client). Regras deles: no máximo 4
+     casas nas coordenadas e guardar a resposta antes de pedir de novo.
+     No Brasil ela não informa chance de chuva em %, só a quantidade em mm.
+     Coordenadas fixas de Angatuba-SP: app hiperlocal de uma cidade só, não
+     precisa pedir geolocalização do usuário.
      Resultado cacheado 30min no localStorage p/ evitar refetch a cada
      troca de página. ── */
   var _utilidadesCarregadas = false;
@@ -6760,15 +6763,17 @@
   // v3: formato do cache mudou (pontosPorDia + umidade por hora) — bump pra
   // não reaproveitar cache antigo incompatível salvo por usuários antes
   // dessas mudanças.
-  var WEATHER_CACHE_KEY    = 'angatuba_weather_cache_v3';
-  var WEATHER_CACHE_TS_KEY = 'angatuba_weather_cache_v3_ts';
+  // v4: troca para a MET Norway (chuva passou de % para mm).
+  var WEATHER_CACHE_KEY    = 'angatuba_weather_cache_v4';
+  var WEATHER_CACHE_TS_KEY = 'angatuba_weather_cache_v4_ts';
   var WEATHER_CACHE_MS     = 30 * 60 * 1000;
+  var WEATHER_VELHO_MS     = 12 * 60 * 60 * 1000; // sem rede e mais velho que isso: esconde o card
   var WEATHER_LAT = -23.4886, WEATHER_LON = -48.4159;
   var _climaBruto = null;   // resposta já processada, guardada pro gráfico (abas)
   var _climaAbaAtual = 'temp';
   var WEATHER_TAB_CFG = {
     temp:  { campo: 'temp',  cor: '#fbbf24', sufixo: '°' },
-    chuva: { campo: 'chuva', cor: '#60a5fa', sufixo: '%' },
+    chuva: { campo: 'chuva', cor: '#60a5fa', sufixo: ' mm' },
     vento: { campo: 'vento', cor: '#38bdf8', sufixo: '' },
   };
   // ic = ícone Font Awesome (sem o prefixo "fa-"), col = cor do ícone.
@@ -6802,14 +6807,14 @@
 
   // ── Sugestão do dia (card "Sugestão do dia" no topo do clima) ──
   // Texto 100% local: nenhuma chamada extra de API, só regras simples em
-  // cima do code/temp/chuva que a Open-Meteo já devolveu. Prioridade:
+  // cima do code/temp/chuva (mm) que a previsão já devolveu. Prioridade:
   // chuva > frio > nublado > quente > ameno (chuva/frio são os que mais
   // mudam o plano do dia de quem está lendo, por isso vêm primeiro).
   var CHUVA_WMO_CODES = { 51:1, 53:1, 55:1, 61:1, 63:1, 65:1, 80:1, 81:1, 82:1, 95:1, 96:1, 99:1 };
-  function _calcularSugestaoDoDia(code, temp, chuvaProb, isDay) {
+  function _calcularSugestaoDoDia(code, temp, chuvaMm, isDay) {
     var t = (temp == null) ? null : Math.round(temp);
     var temChuvaCondicao = !!CHUVA_WMO_CODES[code];
-    var temChuvaProvavel = chuvaProb != null && chuvaProb >= 60;
+    var temChuvaProvavel = chuvaMm != null && chuvaMm >= 2;
     var nublado = code === 3 || code === 45 || code === 48;
     var frio    = t != null && t <= 15;
     var quente  = t != null && t >= 28;
@@ -6825,75 +6830,67 @@
     if (quente)  return { ic: 'fa-sun',        txt: 'Dia quente e ensolarado — boa pra feira, sorvete ou praça.' };
     return           { ic: 'fa-cloud-sun',  txt: 'Tempo bom pra caminhar no centro ou tomar um café.' };
   }
-  function _pintarSugestaoDoDia(code, temp, chuvaProb, isDay) {
+  function _pintarSugestaoDoDia(code, temp, chuvaMm, isDay) {
     var elTxt = document.getElementById('weather-sugestao-txt');
     if (!elTxt) return;
-    var s = _calcularSugestaoDoDia(code, temp, chuvaProb, isDay);
+    var s = _calcularSugestaoDoDia(code, temp, chuvaMm, isDay);
     var elIc = document.getElementById('weather-sugestao-icon');
     if (elIc) elIc.className = 'fa ' + s.ic;
     elTxt.textContent = s.txt;
   }
 
   // ── Alerta de chuva nas próximas horas (banner discreto no topo do card) ──
-  // Usa os pontos de 3 em 3h de hoje (pontosHoje) já calculados por
-  // _montarDadosClima — não faz nenhuma chamada extra. Olha só os próximos
-  // pontos (ainda não passados) e avisa se algum tiver risco de chuva alto.
-  function _calcularAlertaChuva(pontosHoje, horaAtual) {
+  // Usa os pontos de 3 em 3h das próximas 24h (pontosHoje) já calculados por
+  // _montarDadosClima — não faz nenhuma chamada extra. Cada ponto soma a
+  // chuva das 3h seguintes; avisa a partir de 1 mm.
+  function _calcularAlertaChuva(pontosHoje, agora) {
     if (!Array.isArray(pontosHoje) || !pontosHoje.length) return null;
-    var futuros = pontosHoje.filter(function (p) {
-      var h = parseInt(p.hora, 10);
-      return !isNaN(h) && h >= horaAtual;
-    }).slice(0, 3);
-    var risco = null;
-    for (var i = 0; i < futuros.length; i++) {
-      if (futuros[i].chuva != null && futuros[i].chuva >= 60) { risco = futuros[i]; break; }
-    }
+    var futuros = pontosHoje.filter(function (p) { return p.t > agora - 3 * 3600000; }).slice(0, 3);
+    var risco = futuros.find(function (p) { return p.chuva != null && p.chuva >= 1; });
     if (!risco) return null;
-    var diff = parseInt(risco.hora, 10) - horaAtual;
-    if (diff <= 1) return 'Chuva forte possível a qualquer momento — leve o guarda-chuva.';
-    return 'Chuva possível nas próximas ' + diff + ' horas.';
+    var diff = Math.round((risco.t - agora) / 3600000);
+    if (diff <= 1) return 'Chuva prevista para agora — leve o guarda-chuva.';
+    return 'Chuva prevista a partir das ' + risco.hora + '.';
   }
   function _pintarAlertaChuva(pontosHoje) {
     var el = document.getElementById('weather-alerta-chuva');
     var elTxt = document.getElementById('weather-alerta-chuva-txt');
     if (!el || !elTxt) return;
-    var msg = _calcularAlertaChuva(pontosHoje, _horaSP().h);
+    var msg = _calcularAlertaChuva(pontosHoje, Date.now());
     if (msg) { elTxt.textContent = msg; el.style.display = 'flex'; }
     else { el.style.display = 'none'; }
   }
 
   // Zero-pad simples e string de hora local "yyyy-mm-ddThh" (SEM converter
-  // pra UTC) — a API devolve os horários já no fuso de Angatuba porque
-  // pedimos timezone=America/Sao_Paulo, então comparamos hora local com
-  // hora local direto, sem trocar de fuso no meio do caminho.
+  // pra UTC).
   function _p2(n) { return (n < 10 ? '0' : '') + n; }
   function _horaLocalStr(dt) {
     return dt.getFullYear() + '-' + _p2(dt.getMonth() + 1) + '-' + _p2(dt.getDate()) + 'T' + _p2(dt.getHours());
   }
-  // Fix: a API é pedida com timezone=America/Sao_Paulo, mas a "chuva agora"
-  // e o alerta comparavam com a hora do RELÓGIO DO DEVICE (_horaLocalStr/
-  // getHours) — num aparelho com fuso diferente (viagem, configuração
-  // errada) o horário não batia com nenhum ponto da API e o fallback caía
-  // silenciosamente na meia-noite. Deriva a hora de Angatuba de verdade.
-  function _horaSP() {
+  // Data e hora de Angatuba para um instante (a API devolve em UTC). Não usa
+  // o fuso do aparelho, que pode estar em viagem ou mal configurado.
+  function _horaSP(dt) {
+    dt = dt || new Date();
     try {
       var partes = new Intl.DateTimeFormat('en-CA', {
         timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false
-      }).formatToParts(new Date());
+      }).formatToParts(dt);
       var o = {};
       partes.forEach(function (p) { o[p.type] = p.value; });
       var hora = o.hour === '24' ? '00' : o.hour; // alguns navegadores devolvem "24" à meia-noite
       return { str: o.year + '-' + o.month + '-' + o.day + 'T' + hora, h: parseInt(hora, 10) };
     } catch (e) {
-      return { str: _horaLocalStr(new Date()), h: new Date().getHours() }; // sem Intl: cai no relógio do device mesmo
+      return { str: _horaLocalStr(dt), h: dt.getHours() }; // sem Intl: cai no relógio do device mesmo
     }
   }
 
-  // Monta o formato interno usado pela UI a partir da resposta crua da
-  // Open-Meteo: condição atual + resumo (chuva/umidade/vento) + os 8
-  // pontos de 3 em 3h (01h,04h...22h, igual ao Google) de CADA um dos 7
-  // dias (pontosPorDia) + a semana. O gráfico troca de dia ao clicar na
-  // tira semanal (ver _selecionarDiaClima).
+  // Monta o formato interno usado pela UI a partir da resposta crua da MET
+  // Norway: condição atual + resumo (chuva/umidade/vento) + pontos de 3 em
+  // 3h (01h,04h...22h, igual ao Google) de cada dia (pontosPorDia) + a
+  // semana. O gráfico troca de dia ao clicar na tira semanal (ver
+  // _selecionarDiaClima). A API só devolve de agora em diante, então "hoje"
+  // são as próximas 24h (senão, à noite, a máxima do dia sairia errada).
+  // Depois de uns 2 dias e meio os horários vêm de 6 em 6h.
   // Fix A3.10: coage pra número (ou null) na entrada — hoje não existe
   // vetor de XSS explorável (tudo já passa por Math.round/parseInt antes de
   // ir pro innerHTML), mas o objeto monta HTML/SVG por concatenação de
@@ -6902,61 +6899,104 @@
   function _climaNum(v) { return (v == null) ? null : Number(v); }
 
   function _montarDadosClima(j) {
-    // Fix A3.5: a Open-Meteo pode devolver 200 com "hourly" parcial (rate
-    // limit) — sem guardas, um índice ausente virava TypeError dentro do
-    // .then e derrubava o card inteiro. Falta de current/daily aborta cedo;
-    // os demais campos ganham fallback pra [] e seguem undefined (os `?`
-    // no template do topo já tratam undefined como "--").
-    if (!j || !j.current || !j.daily) return null;
-    var DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-    var diasStr = (j.daily && j.daily.time) || [];
-    var horasAlvo = [1, 4, 7, 10, 13, 16, 19, 22];
-    var pontosPorDia = diasStr.map(function () { return []; });
-    var hourly = j.hourly || {};
-    if (hourly.time) {
-      hourly.time.forEach(function (t, i) {
-        var diaIdx = diasStr.indexOf(t.slice(0, 10));
-        if (diaIdx === -1) return;
-        var h = parseInt(t.slice(11, 13), 10);
-        if (horasAlvo.indexOf(h) === -1) return;
-        pontosPorDia[diaIdx].push({
-          hora:    _p2(h) + 'h',
-          temp:    _climaNum((hourly.temperature_2m || [])[i]),
-          chuva:   _climaNum(hourly.precipitation_probability ? hourly.precipitation_probability[i] : 0),
-          vento:   _climaNum((hourly.wind_speed_10m || [])[i]),
-          umidade: _climaNum(hourly.relative_humidity_2m ? hourly.relative_humidity_2m[i] : null),
-        });
-      });
-    }
-    var semana = diasStr.slice(0, 7).map(function (dt, i) {
+    // Fix A3.5: resposta 200 parcial não pode derrubar o card inteiro.
+    var serie = (j && j.properties && j.properties.timeseries) || [];
+    var H = 3600000, agora = Date.now();
+    // Uma linha por horário. "bloco" = quantas horas a chuva dela cobre.
+    var linhas = serie.map(function (s) {
+      var d = s.data || {}, v = (d.instant && d.instant.details) || {};
+      var prox = d.next_1_hours || d.next_6_hours || {};
+      var t = Date.parse(s.time), hora = _horaSP(new Date(t));
       return {
-        nome: i === 0 ? 'Hoje' : DIAS_SEMANA[new Date(dt + 'T12:00:00').getDay()],
-        max:  _climaNum((j.daily.temperature_2m_max || [])[i]),
-        min:  _climaNum((j.daily.temperature_2m_min || [])[i]),
-        code: (j.daily.weather_code || [])[i],
+        t: t, dia: hora.str.slice(0, 10), h: hora.h, bloco: d.next_1_hours ? 1 : 6,
+        temp:    _climaNum(v.air_temperature),
+        umidade: _climaNum(v.relative_humidity),
+        vento:   v.wind_speed == null ? null : v.wind_speed * 3.6, // m/s -> km/h
+        chuva:   _climaNum((prox.details || {}).precipitation_amount),
+        extremos: d.next_1_hours ? null : (prox.details || {}),
+        simbolo:  (prox.summary || {}).symbol_code || '',
+        simboloDia: ((d.next_12_hours || d.next_6_hours || prox).summary || {}).symbol_code || '',
+      };
+    }).filter(function (l) { return !isNaN(l.t) && l.temp != null; });
+    // Resposta guardada pelo navegador pode trazer horas que já passaram.
+    var iAgora = 0;
+    linhas.forEach(function (l, i) { if (l.t <= agora) iAgora = i; });
+    linhas = linhas.slice(iAgora);
+    if (!linhas.length) return null;
+
+    var somaChuva = function (ls) { return ls.reduce(function (s, l) { return s + (l.chuva || 0); }, 0); };
+    var tempsDe = function (ls) {
+      var ts = [];
+      ls.forEach(function (l) {
+        ts.push(l.temp);
+        // De 6 em 6h, a máxima e a mínima do intervalo vêm prontas (o das
+        // 21h entra na madrugada seguinte, então fica de fora).
+        if (l.extremos && l.h < 18) ts.push(l.extremos.air_temperature_max, l.extremos.air_temperature_min);
+      });
+      return ts.filter(function (x) { return typeof x === 'number'; });
+    };
+    var pontosDe = function (ls) {
+      return ls.filter(function (l) { return l.bloco === 6 || l.h % 3 === 1; }).map(function (l) {
+        return {
+          t: l.t, hora: _p2(l.h) + 'h', temp: l.temp, vento: l.vento, umidade: l.umidade,
+          chuva: l.bloco === 6 ? l.chuva : somaChuva(linhas.filter(function (x) { return x.bloco === 1 && x.t >= l.t && x.t < l.t + 3 * H; })),
+        };
+      });
+    };
+
+    var DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    var a = linhas[0], dias = [];
+    linhas.forEach(function (l) { if (dias.indexOf(l.dia) === -1) dias.push(l.dia); });
+    dias = dias.slice(0, 7);
+    var linhasPorDia = dias.map(function (dia, i) {
+      return linhas.filter(function (l) { return i === 0 ? l.t < a.t + 24 * H : l.dia === dia; });
+    });
+    var pontosPorDia = linhasPorDia.map(pontosDe);
+    var semana = linhasPorDia.map(function (ls, i) {
+      var ts = tempsDe(ls);
+      // Ícone do dia: o resumo das 12h a partir das 9h da manhã.
+      var ref = i === 0 ? a : ls.reduce(function (m, l) { return Math.abs(l.h - 9) < Math.abs(m.h - 9) ? l : m; });
+      return {
+        nome:  i === 0 ? 'Hoje' : DIAS_SEMANA[new Date(dias[i] + 'T12:00:00').getDay()],
+        max:   Math.max.apply(null, ts),
+        min:   Math.min.apply(null, ts),
+        chuva: somaChuva(ls),
+        code:  _climaCodigo(ref.simboloDia),
       };
     });
-    // % de chuva "agora": pega a hora corrente na lista de horas (não os
-    // 8 pontos de 3 em 3h — a hora exata mais próxima do relógio).
-    var chuvaAgora = null;
-    if (hourly.time && hourly.precipitation_probability) {
-      var alvo = _horaSP().str;
-      var idx = hourly.time.findIndex(function (t) { return t.slice(0, 13) === alvo; });
-      if (idx !== -1) chuvaAgora = _climaNum(hourly.precipitation_probability[idx]); // sem match: fica null ("--"), não mais meia-noite
-    }
     return {
-      temp:    _climaNum(j.current.temperature_2m),
-      code:    j.current.weather_code,
-      isDay:   j.current.is_day !== 0,
-      umidade: _climaNum(j.current.relative_humidity_2m),
-      vento:   _climaNum(j.current.wind_speed_10m),
-      chuva:   chuvaAgora,
-      max:     _climaNum((j.daily.temperature_2m_max || [])[0]),
-      min:     _climaNum((j.daily.temperature_2m_min || [])[0]),
-      pontosHoje:   pontosPorDia[0] || [],
+      temp:    a.temp,
+      code:    _climaCodigo(a.simbolo),
+      isDay:   /_(day|night)/.test(a.simbolo) ? /_day/.test(a.simbolo) : (a.h >= 6 && a.h < 19),
+      umidade: a.umidade,
+      vento:   a.vento,
+      chuva:   somaChuva(linhas.filter(function (l) { return l.t < a.t + 6 * H; })), // próximas 6h
+      max:     semana[0].max,
+      min:     semana[0].min,
+      pontosHoje:   pontosPorDia[0],
       pontosPorDia: pontosPorDia,
       semana:       semana,
     };
+  }
+
+  // Símbolo da MET Norway ("heavyrainshowers_day"...) -> código do WMO_MAP,
+  // que já tem os ícones, textos e cores do card.
+  function _climaCodigo(simbolo) {
+    var s = String(simbolo || '');
+    if (/thunder/.test(s)) return 95;
+    var fraca = /^light/.test(s), forte = /^heavy/.test(s);
+    if (/showers/.test(s)) return forte ? 82 : 80;
+    if (/rain|sleet|snow/.test(s)) return forte ? 65 : fraca ? 61 : 63;
+    if (/^clearsky/.test(s)) return 0;
+    if (/^fair/.test(s)) return 1;
+    if (/^partlycloudy/.test(s)) return 2;
+    if (/^fog/.test(s)) return 45;
+    return s ? 3 : null;
+  }
+  // "0 mm", "0,3 mm", "12 mm"
+  function _climaMm(v) {
+    if (v == null) return '--';
+    return (v < 10 ? Math.round(v * 10) / 10 : Math.round(v)).toString().replace('.', ',');
   }
 
   // Pinta o card grande do topo (ícone, temperatura, condição, máx/mín,
@@ -6983,7 +7023,7 @@
       if (elCond)  elCond.textContent  = infoAgora.txt;
       if (elMax)   elMax.textContent   = (_climaBruto.max != null ? Math.round(_climaBruto.max) : '--') + '°';
       if (elMin)   elMin.textContent   = (_climaBruto.min != null ? Math.round(_climaBruto.min) : '--') + '°';
-      if (elChuva) elChuva.textContent = (_climaBruto.chuva   != null ? Math.round(_climaBruto.chuva)   : '--') + '%';
+      if (elChuva) elChuva.textContent = _climaMm(_climaBruto.chuva) + ' mm';
       if (elUmid)  elUmid.textContent  = (_climaBruto.umidade != null ? Math.round(_climaBruto.umidade) : '--') + '%';
       if (elVento) elVento.textContent = (_climaBruto.vento   != null ? Math.round(_climaBruto.vento)   : '--') + ' km/h';
       _pintarSugestaoDoDia(_climaBruto.code, _climaBruto.temp, _climaBruto.chuva, _climaBruto.isDay !== false);
@@ -7000,11 +7040,11 @@
     if (elMin)  elMin.textContent  = (dia.min != null ? Math.round(dia.min) : '--') + '°';
 
     var pontos  = (_climaBruto.pontosPorDia && _climaBruto.pontosPorDia[i]) || [];
-    var meioDia = pontos[4] || pontos[Math.floor(pontos.length / 2)] || null; // 13h (índice 4 dos 8 pontos)
-    if (elChuva) elChuva.textContent = (meioDia && meioDia.chuva   != null ? Math.round(meioDia.chuva)   : '--') + '%';
+    var meioDia = pontos[4] || pontos[Math.floor(pontos.length / 2)] || null; // 13h (índice 4 dos 8 pontos) ou 15h (de 6 em 6h)
+    if (elChuva) elChuva.textContent = _climaMm(dia.chuva) + ' mm'; // total do dia
     if (elUmid)  elUmid.textContent  = (meioDia && meioDia.umidade != null ? Math.round(meioDia.umidade) : '--') + '%';
     if (elVento) elVento.textContent = (meioDia && meioDia.vento  != null ? Math.round(meioDia.vento)   : '--') + ' km/h';
-    _pintarSugestaoDoDia(dia.code, dia.max, meioDia && meioDia.chuva, true); // dias futuros: sempre ícone/frase diurna
+    _pintarSugestaoDoDia(dia.code, dia.max, dia.chuva, true); // dias futuros: sempre ícone/frase diurna
   }
 
   // Determina a classe CSS de cor do card baseada na condição do tempo
@@ -7125,7 +7165,7 @@
     }).join(' ');
     var areaPath = linePath + ' L' + W + ' ' + (PAD_TOP + H) + ' L0 ' + (PAD_TOP + H) + ' Z';
     var rotulos = coords.map(function (c, i) {
-      return '<text x="' + c.x + '" y="' + Math.max(9, c.y - 8) + '" text-anchor="middle" class="weather-chart-label">' + Math.round(valores[i]) + cfg.sufixo + '</text>';
+      return '<text x="' + c.x + '" y="' + Math.max(9, c.y - 8) + '" text-anchor="middle" class="weather-chart-label">' + (aba === 'chuva' ? _climaMm(valores[i]) : Math.round(valores[i])) + (aba === 'chuva' && i ? '' : cfg.sufixo) + '</text>';
     }).join('');
     var pontinhos = coords.map(function (c) {
       return '<circle cx="' + c.x + '" cy="' + c.y + '" r="2.5" fill="' + cfg.cor + '"></circle>';
@@ -7157,11 +7197,7 @@
     var fresco = cache && (Date.now() - ts) < WEATHER_CACHE_MS;
     if (cache) _pintarClima(cache);
     if (fresco) return;
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + WEATHER_LAT + '&longitude=' + WEATHER_LON +
-      '&current=temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m' +
-      '&hourly=temperature_2m,precipitation_probability,wind_speed_10m,weather_code,relative_humidity_2m' +
-      '&daily=temperature_2m_max,temperature_2m_min,weather_code' +
-      '&timezone=America%2FSao_Paulo&forecast_days=7';
+    var url = 'https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=' + WEATHER_LAT + '&lon=' + WEATHER_LON;
     // AbortSignal.timeout: era o único fetch do app sem timeout — numa rede
     // que aceita conexão mas não responde, a promise ficava pendente por
     // minutos e nem o fallback abaixo entrava em ação (ver A3.2).
@@ -7176,22 +7212,21 @@
         _pintarClima(d);
       })
       .catch(function () {
-        // Sem internet (ou Open-Meteo instável): se já tínhamos cache, ele
-        // já foi pintado acima — só atualiza o aviso quando esse cache
-        // estava vencido (senão o aviso de "sem conexão" apareceria por
-        // cima de um dado que ainda estava fresco, ver A3.1).
-        if (cache) {
-          if (!fresco) {
-            var elCond = document.getElementById('weather-cond');
-            if (elCond) {
-              var hora = new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-              elCond.textContent = 'Previsão de ' + hora + ' — sem conexão para atualizar';
-            }
+        // Sem internet (ou serviço fora do ar): se já tínhamos cache, ele já
+        // foi pintado acima — só avisa a hora dele. Sem cache, ou com um
+        // velho demais, o card some em vez de ficar cinza ou errado.
+        if (cache && Date.now() - ts < WEATHER_VELHO_MS) {
+          var elCond = document.getElementById('weather-cond');
+          if (elCond) {
+            var hora = new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            elCond.textContent = 'Previsão de ' + hora + ' — sem conexão para atualizar';
           }
-        } else {
-          var elCondVazio = document.getElementById('weather-cond');
-          if (elCondVazio) elCondVazio.textContent = 'Não foi possível carregar a previsão.';
+          return;
         }
+        ['weather-skeleton', 'weather-card'].forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.style.display = 'none';
+        });
       });
   }
 

@@ -2038,6 +2038,8 @@
       cursor: pointer; -webkit-tap-highlight-color: transparent;
     }
     .weather-vermais-btn i { transition: transform 0.2s; }
+    .weather-credito { margin-top: 8px; text-align: center; font-size: 10.5px; color: var(--muted); }
+    .weather-credito a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
     .weather-vermais-btn.aberto i { transform: rotate(180deg); }
     .weather-forecast-extra {
       margin-top: 4px; padding-top: 4px;

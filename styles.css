@@ -118,7 +118,8 @@
     }
     .logo {
       font-family: var(--font-h);
-      font-size: 1.55rem; font-weight: 800;
+      /* encolhe só em tela estreita (menos de 386px), senão empurra o botão de tema pra fora */
+      font-size: min(1.55rem, calc((100vw - 130px) / 10.3)); font-weight: 800;
       letter-spacing: -0.03em; line-height: 1;
     }
     .logo span { color: var(--red); }

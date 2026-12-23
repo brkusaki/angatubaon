@@ -5558,6 +5558,17 @@
       history.pushState({ modal: 'detalhes', idx }, '', '#' + lojaHash(loja.nome, loja.wpp));
     }
 
+    // Descobre já se a loja tem página própria, para o Compartilhar usar o link
+    // com foto na prévia. No toque seria tarde: o navegador só abre a tela de
+    // compartilhar na hora do toque.
+    const _slugPag = lojaHash(loja.nome, loja.wpp);
+    if (!(_slugPag in _lojaTemPagina)) {
+      _lojaTemPagina[_slugPag] = false;
+      fetch(`/loja/${_slugPag}/`, { method: 'HEAD' })
+        .then(r => { _lojaTemPagina[_slugPag] = r.ok; })
+        .catch(() => { delete _lojaTemPagina[_slugPag]; });
+    }
+
     // Métrica de visualização (antes nunca era enviada: Visualizações e
     // Conversão ficavam sempre em 0). Abrir a própria loja não conta.
     try {
@@ -5888,10 +5899,14 @@
   }
 
   // Compartilhar loja via Web Share API ou fallback para clipboard
+  // Loja com página própria (ver ferramentas/lojas-paginas.mjs) manda o link
+  // dela, que mostra foto e nome no WhatsApp e abre no app pelo ?app.
+  var _lojaTemPagina = {}; // slug -> true/false, preenchido em abrirDetalhes
   function detalhesCompartilhar(idx) {
     const loja = LOJAS[idx];
     if (!loja) return;
-    const url = `${location.origin}/#${lojaHash(loja.nome, loja.wpp)}`;
+    const slug = lojaHash(loja.nome, loja.wpp);
+    const url = _lojaTemPagina[slug] ? `${location.origin}/loja/${slug}/?app` : `${location.origin}/#${slug}`;
 
     // Monta texto rico com status e horário
     const { status, fechaStr } = calcStatusInfo(loja);

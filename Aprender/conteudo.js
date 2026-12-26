@@ -11,45 +11,42 @@
      {
        id: 'l1',
        titulo: '...',
-       blocos: [                      // SEMPRE 2 blocos = 4 palavras no total
+       blocos: [                      // SEMPRE 2 blocos
          {
            tipo: 'par',
-           palavras: [{en,pt}, {en,pt}],   // SEMPRE 2 palavras
-           exemplo: { en: '...', pt: '...' } // 1 frase curta usando o par
+           palavras: [{en,pt}, {en,pt}],   // 2 palavras (3 no máximo)
+           exemplo: { en: '...', pt: '...' }, // 1 frase curta usando o par
+           dica: '...'                 // opcional: 1 aviso curto de uso
          },
          { tipo: 'par', palavras: [...], exemplo: {...} }
        ],
        fraseFinal: {                   // frase de produção (exercício "formar")
          en: '...',
          pt: ['Palavra', 'por', 'palavra!'],  // a tradução, token por token
-         distratores: ['minusculo', 'minusculo']  // palavras erradas pro banco
+         distratores: ['minusculo', 'minusculo'],  // palavras erradas pro banco
+         aceitas: ['outra ordem certa'],    // opcional: em pt, sem pontuação
+         aceitasEn: ['another right order'] // opcional: em inglês, idem
        }
      }
 
-   O motor monta automaticamente, nessa ordem (ver _aprMontarRoteiro em
-   Aprender/hub.js):
-     1) ensina bloco 1 (2 palavras + exemplo) → 1 exercício de múltipla
-        escolha só sobre esse par (o motor sorteia qual das 2 palavras
-        pergunta e gera as opções erradas sozinho, usando um banco global
-        com as palavras de TODAS as lições)
-     2) ensina bloco 2 → 1 exercício de múltipla escolha desse par
-     3) consolidação: "parear" com as 4 palavras dos dois blocos
-     4) produção: "formar frase" com a fraseFinal
-     5) reforço (condicional): se a pessoa errou alguma palavra em
-        qualquer um dos passos acima, entra 1 exercício extra de múltipla
-        escolha só dessa palavra antes da tela de resultado — se acertou
-        tudo, pula direto pro resultado.
+   A ordem das telas (ensina, múltipla escolha, parear, ouvir, montar a
+   frase em português e em inglês, reforço) é montada pelo motor: ver
+   _aprMontarRoteiro em Aprender/hub.js.
 
-   REGRAS DE CONTEÚDO (o motor CONFIA nelas — quebrar aqui quebra o jogo):
+   REGRAS DE CONTEÚDO (o motor CONFIA nelas; testes/aprender.spec.mjs
+   confere todas):
      • Todo texto "en" é único no arquivo inteiro, e todo texto "pt"
-       também. O banco de distratores das múltiplas escolhas é global
-       (todas as palavras de todas as unidades): dois textos iguais em
-       campos iguais fariam aparecer DUAS opções certas na mesma tela.
-     • Dentro de UMA fraseFinal, os tokens de "pt" mais os "distratores"
-       nunca se repetem — o exercício "formar" compara chip por texto
-       (ver _aprRenderFormar em hub.js).
-     • Os "distratores" são palavras em PORTUGUÊS (a montagem é em pt) e
-       do mesmo campo semântico da frase — erradas, mas plausíveis.
+       também: as opções erradas saem de um banco com todas as palavras, e
+       dois textos iguais dariam DUAS opções certas na mesma tela.
+     • Não mude um "en" sem necessidade: ele é a chave da palavra na
+       agenda da revisão.
+     • Quase sinônimos ("No problem" / "No worries") entram na lista
+       APR_PARECIDOS de Aprender/hub.js.
+     • Os "distratores" nunca repetem palavra da frase, são em PORTUGUÊS e
+       do mesmo assunto: errados, mas plausíveis. Os da frase em inglês
+       saem sozinhos das palavras da lição.
+     • "por favor" e palavras de tempo (ontem, amanhã...) já são aceitas no
+       começo ou no fim da frase; "aceitas" é pra outras trocas.
      • Sem "<", ">" ou "&": tudo isto entra na tela via innerHTML.
 
    PROGRESSÃO (estilo Duolingo, 3 faixas):
@@ -67,8 +64,8 @@
 
    TESTE DE NIVELAMENTO (placement): o array "placement" no fim deste
    arquivo é independente do formato das lições — 2 perguntas por unidade
-   (20 no total), na ordem das unidades. O motor usa só pra decidir quais
-   unidades iniciais a pessoa já domina (ver a seção "Tela 0" em
+   (até 20), na ordem das unidades. O motor para na primeira unidade que a
+   pessoa não domina (ver a seção "Tela 0" em
    Aprender/hub.js); ele embaralha as opções na hora de mostrar, então a
    posição da resposta certa aqui não importa pro jogo — "correta" é o
    ÍNDICE da opção certa dentro de "opcoes".
@@ -100,7 +97,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'Good morning', pt: 'Bom dia' }, { en: 'Good night', pt: 'Boa noite' }],
-              exemplo: { en: 'Good morning!', pt: 'Bom dia!' }
+              exemplo: { en: 'Good morning!', pt: 'Bom dia!' },
+              dica: '“Good night” é só para se despedir. Chegando à noite, diga “Good evening”.'
             }
           ],
           fraseFinal: { en: 'Hello, good morning!', pt: ['Olá,', 'bom', 'dia!'], distratores: ['tchau', 'noite'] }
@@ -112,7 +110,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'Please', pt: 'Por favor' }, { en: 'Thank you', pt: 'Obrigado' }],
-              exemplo: { en: 'Coffee, please! Thank you!', pt: 'Café, por favor! Obrigado!' }
+              exemplo: { en: 'Coffee, please! Thank you!', pt: 'Café, por favor! Obrigado!' },
+              dica: '“Thank you” não muda: serve para obrigado e para obrigada.'
             },
             {
               tipo: 'par',
@@ -151,7 +150,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: "I don't understand", pt: 'Eu não entendo' }, { en: 'Could you repeat, please?', pt: 'Você pode repetir, por favor?' }],
-              exemplo: { en: "I don't understand. Could you repeat, please?", pt: 'Eu não entendo. Você pode repetir, por favor?' }
+              exemplo: { en: "I don't understand. Could you repeat, please?", pt: 'Eu não entendo. Você pode repetir, por favor?' },
+              dica: '“Could you” é mais educado que “can you”.'
             }
           ],
           fraseFinal: { en: 'Could you repeat, please?', pt: ['Você', 'pode', 'repetir,', 'por', 'favor?'], distratores: ['ajudar', 'entendo'] }
@@ -186,8 +186,8 @@ var APRENDER_CONTEUDO = {
           blocos: [
             {
               tipo: 'par',
-              palavras: [{ en: 'One', pt: 'Um' }, { en: 'Three', pt: 'Três' }],
-              exemplo: { en: 'I have one apple and three bananas.', pt: 'Eu tenho uma maçã e três bananas.' }
+              palavras: [{ en: 'One', pt: 'Um' }, { en: 'Two', pt: 'Dois' }, { en: 'Three', pt: 'Três' }],
+              exemplo: { en: 'I have one apple and two bananas.', pt: 'Eu tenho uma maçã e duas bananas.' }
             },
             {
               tipo: 'par',
@@ -203,8 +203,8 @@ var APRENDER_CONTEUDO = {
           blocos: [
             {
               tipo: 'par',
-              palavras: [{ en: 'Seven', pt: 'Sete' }, { en: 'Eight', pt: 'Oito' }],
-              exemplo: { en: 'Seven or eight?', pt: 'Sete ou oito?' }
+              palavras: [{ en: 'Six', pt: 'Seis' }, { en: 'Seven', pt: 'Sete' }, { en: 'Eight', pt: 'Oito' }],
+              exemplo: { en: 'Six, seven or eight?', pt: 'Seis, sete ou oito?' }
             },
             {
               tipo: 'par',
@@ -226,7 +226,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'How many?', pt: 'Quantos?' }, { en: 'A few', pt: 'Alguns' }],
-              exemplo: { en: 'How many? Just a few.', pt: 'Quantos? Só alguns.' }
+              exemplo: { en: 'How many? Just a few.', pt: 'Quantos? Só alguns.' },
+              dica: '“How many” é para o que dá para contar. Para água ou dinheiro, use “how much”.'
             }
           ],
           fraseFinal: { en: 'Just one, please!', pt: ['Só', 'um,', 'por', 'favor!'], distratores: ['alguns', 'quantos'] }
@@ -296,7 +297,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'The menu, please', pt: 'O cardápio, por favor' }, { en: 'I would like', pt: 'Eu gostaria' }],
-              exemplo: { en: 'The menu, please. I would like a coffee.', pt: 'O cardápio, por favor. Eu gostaria de um café.' }
+              exemplo: { en: 'The menu, please. I would like a coffee.', pt: 'O cardápio, por favor. Eu gostaria de um café.' },
+              dica: '“I would like” é o jeito educado de pedir. Falando rápido vira “I\'d like”.'
             },
             {
               tipo: 'par',
@@ -347,7 +349,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'To go', pt: 'Para viagem' }, { en: 'For here', pt: 'Para comer aqui' }],
-              exemplo: { en: 'For here or to go?', pt: 'Para comer aqui ou para viagem?' }
+              exemplo: { en: 'For here or to go?', pt: 'Para comer aqui ou para viagem?' },
+              dica: '“To go” é como se diz nos Estados Unidos. Na Inglaterra é “takeaway”.'
             },
             {
               tipo: 'par',
@@ -376,7 +379,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'Discount', pt: 'Desconto' }, { en: 'Cash', pt: 'Dinheiro' }],
-              exemplo: { en: 'Discount for cash!', pt: 'Desconto para dinheiro!' }
+              exemplo: { en: 'Discount for cash!', pt: 'Desconto no dinheiro!' },
+              dica: '“Cash” é dinheiro vivo. Dinheiro em geral é “money”.'
             }
           ],
           fraseFinal: { en: 'How much is it?', pt: ['Quanto', 'custa?'], distratores: ['barato', 'desconto'] }
@@ -427,7 +431,7 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'Free delivery', pt: 'Entrega grátis' }, { en: 'Do you deliver?', pt: 'Vocês entregam?' }],
-              exemplo: { en: 'Free delivery! Do you deliver?', pt: 'Entrega grátis! Vocês entregam?' }
+              exemplo: { en: 'Do you deliver? Yes, free delivery!', pt: 'Vocês entregam? Sim, entrega grátis!' }
             }
           ],
           fraseFinal: { en: 'Do you deliver?', pt: ['Vocês', 'entregam?'], distratores: ['parcelas', 'cartão'] }
@@ -516,7 +520,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'Left', pt: 'Esquerda' }, { en: 'Right', pt: 'Direita' }],
-              exemplo: { en: 'Left or right?', pt: 'Esquerda ou direita?' }
+              exemplo: { en: 'Left or right?', pt: 'Esquerda ou direita?' },
+              dica: '“Right” também quer dizer “certo”.'
             },
             {
               tipo: 'par',
@@ -524,7 +529,7 @@ var APRENDER_CONTEUDO = {
               exemplo: { en: "Straight ahead — it's on the corner.", pt: 'Sempre em frente — fica na esquina.' }
             }
           ],
-          fraseFinal: { en: "It's on the corner, on the right.", pt: ['Fica', 'na', 'esquina,', 'à', 'direita.'], distratores: ['esquerda', 'frente'] }
+          fraseFinal: { en: "It's on the corner, on the right.", pt: ['Fica', 'na', 'esquina,', 'à', 'direita.'], distratores: ['esquerda', 'frente'], aceitas: ['fica à direita na esquina'], aceitasEn: ["it's on the right on the corner"] }
         },
         {
           id: 'l5',
@@ -555,10 +560,11 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'Downtown', pt: 'No centro' }, { en: 'The parking lot', pt: 'O estacionamento' }],
-              exemplo: { en: 'The parking lot is downtown.', pt: 'O estacionamento fica no centro.' }
+              exemplo: { en: 'The parking lot is downtown.', pt: 'O estacionamento fica no centro.' },
+              dica: '“Downtown” vai sem “in the”: “I\'m downtown”.'
             }
           ],
-          fraseFinal: { en: 'Is the bus stop far?', pt: ['O', 'ponto', 'de', 'ônibus', 'é', 'longe?'], distratores: ['centro', 'perto'] }
+          fraseFinal: { en: 'Is the bus stop far?', pt: ['O', 'ponto', 'de', 'ônibus', 'é', 'longe?'], distratores: ['centro', 'perto'], aceitas: ['é longe o ponto de ônibus'] }
         }
       ]
     },
@@ -625,7 +631,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'His name', pt: 'O nome dele' }, { en: 'Her name', pt: 'O nome dela' }],
-              exemplo: { en: 'His name is Paulo and her name is Ana.', pt: 'O nome dele é Paulo e o nome dela é Ana.' }
+              exemplo: { en: 'His name is Paulo and her name is Ana.', pt: 'O nome dele é Paulo e o nome dela é Ana.' },
+              dica: '“His” é dele e “her” é dela, e vêm antes da coisa: “her name”.'
             },
             {
               tipo: 'par',
@@ -667,7 +674,7 @@ var APRENDER_CONTEUDO = {
               exemplo: { en: 'My teacher likes the kids.', pt: 'Meu professor gosta das crianças.' }
             }
           ],
-          fraseFinal: { en: 'My boss is a good person.', pt: ['Meu', 'chefe', 'é', 'uma', 'boa', 'pessoa.'], distratores: ['professor', 'colega'] }
+          fraseFinal: { en: 'My boss is a good person.', pt: ['Meu', 'chefe', 'é', 'uma', 'boa', 'pessoa.'], distratores: ['professor', 'colega'], aceitas: ['meu chefe é uma pessoa boa'] }
         }
       ]
     },
@@ -717,7 +724,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'Monday', pt: 'Segunda-feira' }, { en: 'Friday', pt: 'Sexta-feira' }],
-              exemplo: { en: 'From Monday to Friday.', pt: 'De segunda-feira a sexta-feira.' }
+              exemplo: { en: 'From Monday to Friday.', pt: 'De segunda-feira a sexta-feira.' },
+              dica: 'Em inglês, os dias da semana sempre começam com letra maiúscula.'
             },
             {
               tipo: 'par',
@@ -734,7 +742,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'What time is it?', pt: 'Que horas são?' }, { en: "It's eight o'clock", pt: 'São oito horas' }],
-              exemplo: { en: "What time is it? It's eight o'clock.", pt: 'Que horas são? São oito horas.' }
+              exemplo: { en: "What time is it? It's eight o'clock.", pt: 'Que horas são? São oito horas.' },
+              dica: '“O\'clock” só vale para hora cheia: “eight o\'clock”, mas “eight thirty”.'
             },
             {
               tipo: 'par',
@@ -859,16 +868,17 @@ var APRENDER_CONTEUDO = {
           blocos: [
             {
               tipo: 'par',
-              palavras: [{ en: 'An appointment', pt: 'Um agendamento' }, { en: 'Can I book?', pt: 'Posso marcar?' }],
-              exemplo: { en: 'Can I book an appointment?', pt: 'Posso marcar um agendamento?' }
+              palavras: [{ en: 'An appointment', pt: 'Um horário marcado' }, { en: 'Can I book?', pt: 'Posso marcar?' }],
+              exemplo: { en: 'Can I book an appointment?', pt: 'Posso marcar um horário?' },
+              dica: '“Appointment” é hora marcada (médico, salão). Reunião de trabalho é “meeting”.'
             },
             {
               tipo: 'par',
-              palavras: [{ en: 'What time can you?', pt: 'Que horas você pode?' }, { en: "It's ready", pt: 'Está pronto' }],
-              exemplo: { en: "What time can you? It's ready at five.", pt: 'Que horas você pode? Está pronto às cinco.' }
+              palavras: [{ en: 'What time works for you?', pt: 'Qual horário é bom pra você?' }, { en: "It's ready", pt: 'Está pronto' }],
+              exemplo: { en: "What time works for you? It's ready at five.", pt: 'Qual horário é bom pra você? Está pronto às cinco.' }
             }
           ],
-          fraseFinal: { en: 'Your order is ready.', pt: ['Seu', 'pedido', 'está', 'pronto.'], distratores: ['agendamento', 'horário'] }
+          fraseFinal: { en: 'Your order is ready.', pt: ['Seu', 'pedido', 'está', 'pronto.'], distratores: ['marcado', 'horário'] }
         },
         {
           id: 'l6',
@@ -885,7 +895,7 @@ var APRENDER_CONTEUDO = {
               exemplo: { en: "It arrives tomorrow and I'll pick it up.", pt: 'Chega amanhã e eu vou buscar.' }
             }
           ],
-          fraseFinal: { en: 'It arrives tomorrow at my address.', pt: ['Chega', 'amanhã', 'no', 'meu', 'endereço.'], distratores: ['entrega', 'buscar'] }
+          fraseFinal: { en: 'It arrives tomorrow at my address.', pt: ['Chega', 'amanhã', 'no', 'meu', 'endereço.'], distratores: ['entrega', 'buscar'], aceitas: ['chega no meu endereço amanhã'], aceitasEn: ['it arrives at my address tomorrow'] }
         }
       ]
     },
@@ -945,7 +955,7 @@ var APRENDER_CONTEUDO = {
               exemplo: { en: 'Can you hear me? The signal is bad.', pt: 'Você está me ouvindo? O sinal está ruim.' }
             }
           ],
-          fraseFinal: { en: 'Send me a message tomorrow.', pt: ['Me', 'manda', 'uma', 'mensagem', 'amanhã.'], distratores: ['ligo', 'sinal'] }
+          fraseFinal: { en: 'Send me a message tomorrow.', pt: ['Me', 'manda', 'uma', 'mensagem', 'amanhã.'], distratores: ['ligo', 'sinal'], aceitas: ['me manda amanhã uma mensagem'] }
         },
         {
           id: 'l4',
@@ -962,7 +972,7 @@ var APRENDER_CONTEUDO = {
               exemplo: { en: "Don't worry, I'll fix it.", pt: 'Não se preocupe, eu vou consertar.' }
             }
           ],
-          fraseFinal: { en: "Don't worry, I'll fix it today.", pt: ['Não', 'se', 'preocupe,', 'eu', 'vou', 'consertar', 'hoje.'], distratores: ['problema', 'amanhã'] }
+          fraseFinal: { en: "Don't worry, I'll fix it today.", pt: ['Não', 'se', 'preocupe,', 'eu', 'vou', 'consertar', 'hoje.'], distratores: ['problema', 'amanhã'], aceitas: ['não se preocupe hoje eu vou consertar'], aceitasEn: ["don't worry today I'll fix it"] }
         },
         {
           id: 'l5',
@@ -979,7 +989,7 @@ var APRENDER_CONTEUDO = {
               exemplo: { en: "I'm on my way — I'll be there at five.", pt: 'Estou a caminho — estarei lá às cinco.' }
             }
           ],
-          fraseFinal: { en: "Let me know. I'm on my way.", pt: ['Me', 'avise.', 'Estou', 'a', 'caminho.'], distratores: ['confirmo', 'cinco'] }
+          fraseFinal: { en: "Let me know. I'm on my way.", pt: ['Me', 'avise.', 'Estou', 'a', 'caminho.'], distratores: ['confirmo', 'cinco'], aceitas: ['estou a caminho me avise'], aceitasEn: ["I'm on my way let me know"] }
         },
         {
           id: 'l6',
@@ -996,7 +1006,7 @@ var APRENDER_CONTEUDO = {
               exemplo: { en: "In my opinion it's good, but I'm not sure.", pt: 'Na minha opinião é bom, mas não tenho certeza.' }
             }
           ],
-          fraseFinal: { en: 'In my opinion, the price is good.', pt: ['Na', 'minha', 'opinião,', 'o', 'preço', 'é', 'bom.'], distratores: ['concordo', 'certeza'] }
+          fraseFinal: { en: 'In my opinion, the price is good.', pt: ['Na', 'minha', 'opinião,', 'o', 'preço', 'é', 'bom.'], distratores: ['concordo', 'certeza'], aceitas: ['o preço é bom na minha opinião'], aceitasEn: ['the price is good in my opinion'] }
         }
       ]
     },
@@ -1012,7 +1022,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'I went', pt: 'Eu fui' }, { en: 'I bought', pt: 'Eu comprei' }],
-              exemplo: { en: 'Yesterday I went to the market and I bought bread.', pt: 'Ontem eu fui ao mercado e eu comprei pão.' }
+              exemplo: { en: 'Yesterday I went to the market and I bought bread.', pt: 'Ontem eu fui ao mercado e eu comprei pão.' },
+              dica: '“Went” é o passado de “go”, e “bought” é o de “buy”.'
             },
             {
               tipo: 'par',
@@ -1020,7 +1031,7 @@ var APRENDER_CONTEUDO = {
               exemplo: { en: 'It was great — I liked it!', pt: 'Foi ótimo — eu gostei!' }
             }
           ],
-          fraseFinal: { en: 'I went there yesterday and I liked it.', pt: ['Eu', 'fui', 'lá', 'ontem', 'e', 'gostei.'], distratores: ['comprei', 'hoje'] }
+          fraseFinal: { en: 'I went there yesterday and I liked it.', pt: ['Eu', 'fui', 'lá', 'ontem', 'e', 'gostei.'], distratores: ['comprei', 'hoje'], aceitas: ['ontem eu fui lá e gostei'], aceitasEn: ['yesterday I went there and I liked it'] }
         },
         {
           id: 'l2',
@@ -1037,7 +1048,7 @@ var APRENDER_CONTEUDO = {
               exemplo: { en: 'She called me and we had lunch.', pt: 'Ela me ligou e nós almoçamos.' }
             }
           ],
-          fraseFinal: { en: 'We had lunch downtown yesterday.', pt: ['Nós', 'almoçamos', 'no', 'centro', 'ontem.'], distratores: ['ligou', 'hoje'] }
+          fraseFinal: { en: 'We had lunch downtown yesterday.', pt: ['Nós', 'almoçamos', 'no', 'centro', 'ontem.'], distratores: ['ligou', 'hoje'], aceitas: ['nós almoçamos ontem no centro'], aceitasEn: ['we had lunch yesterday downtown'] }
         },
         {
           id: 'l3',
@@ -1063,7 +1074,8 @@ var APRENDER_CONTEUDO = {
             {
               tipo: 'par',
               palavras: [{ en: 'Excuse me', pt: 'Com licença' }, { en: "I'm sorry", pt: 'Desculpe' }],
-              exemplo: { en: "Excuse me. I'm sorry!", pt: 'Com licença. Desculpe!' }
+              exemplo: { en: "Excuse me. I'm sorry!", pt: 'Com licença. Desculpe!' },
+              dica: '“Excuse me” é para pedir passagem ou chamar alguém. “I\'m sorry” é para pedir desculpa.'
             },
             {
               tipo: 'par',
@@ -1071,7 +1083,7 @@ var APRENDER_CONTEUDO = {
               exemplo: { en: "It's my fault. No worries!", pt: 'É culpa minha. Tranquilo!' }
             }
           ],
-          fraseFinal: { en: "I'm sorry, it's my fault.", pt: ['Desculpe,', 'é', 'culpa', 'minha.'], distratores: ['licença', 'tranquilo'] }
+          fraseFinal: { en: "I'm sorry, it's my fault.", pt: ['Desculpe,', 'é', 'culpa', 'minha.'], distratores: ['licença', 'tranquilo'], aceitas: ['desculpe é minha culpa'], aceitasEn: ["it's my fault I'm sorry"] }
         },
         {
           id: 'l5',
@@ -1101,8 +1113,8 @@ var APRENDER_CONTEUDO = {
             },
             {
               tipo: 'par',
-              palavras: [{ en: 'At the end', pt: 'No final' }, { en: 'It was fun', pt: 'Foi divertido' }],
-              exemplo: { en: 'At the end, it was fun!', pt: 'No final, foi divertido!' }
+              palavras: [{ en: 'In the end', pt: 'No final' }, { en: 'It was fun', pt: 'Foi divertido' }],
+              exemplo: { en: 'In the end, it was fun!', pt: 'No final, foi divertido!' }
             }
           ],
           fraseFinal: { en: 'Last weekend was fun.', pt: ['O', 'fim', 'de', 'semana', 'passado', 'foi', 'divertido.'], distratores: ['seguinte', 'final'] }
@@ -1114,8 +1126,8 @@ var APRENDER_CONTEUDO = {
   /* ── Teste de nivelamento (placement) ────────────────────────────
      2 perguntas por unidade, na ordem das unidades acima, usando só
      vocabulário que a unidade correspondente realmente ensina. Acertar
-     as DUAS de uma unidade libera pular aquela unidade; o motor para na
-     primeira unidade em que a pessoa errar alguma (ver
+     as DUAS de uma unidade libera pular aquela unidade; com 1 erro o motor
+     faz uma pergunta de desempate, e com 2 o teste para ali (ver
      _aprCalcularNivelPlacement em Aprender/hub.js).
 
      A dificuldade sobe junto com as unidades: u1–u4 são palavras soltas

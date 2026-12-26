@@ -66,7 +66,7 @@ self.addEventListener('notificationclick', function (event) {
   );
 });
 
-const CACHE = 'angatubaon-v757';
+const CACHE = 'angatubaon-v760';
 // Cache separado dos assets dos jogos (sprites, sons, músicas, vídeos
 // dos minigames). Fica de fora do CACHE principal de propósito: o
 // activate() abaixo NUNCA apaga o CACHE_JOGOS quando o app atualiza
@@ -113,6 +113,9 @@ const STATIC = [
   // depois de um update; os livros moram no CACHE_BIB (ver acima).
   '/Biblioteca/hub.min.js',
   '/Biblioteca/biblioteca.css',
+  // Aprender: idem (lições inteiras offline depois de um update).
+  '/Aprender/conteudo.js',
+  '/Aprender/hub.min.js',
   '/img/igreja-noite.jpg',
   '/img/igreja-dia.jpg',
   '/webp/owl-badge.webp',

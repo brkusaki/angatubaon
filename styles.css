@@ -8065,11 +8065,35 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
    da unidade), com ícone grande, barra de progresso grossa branca e,
    na unidade atual, a coruja aparece de verdade (personagem, não só
    decoração) — sensação de "seção" do curso, não item de lista. */
-.apr-menu-unidades { display: flex; flex-direction: column; gap: 18px; padding-top: 4px; }
+.apr-menu-unidades { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
+/* Atalhos do topo: próxima lição + revisão do dia */
+.apr-hoje-linha { display: flex; flex-direction: column; gap: 10px; }
+.apr-hoje {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 16px; text-align: left; cursor: pointer;
+  border-radius: 18px; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font-family: var(--font-b); -webkit-tap-highlight-color: transparent; transition: transform .12s ease;
+}
+.apr-hoje:active { transform: scale(.98); }
+.apr-hoje:focus-visible, .apr-place-btn-sec:focus-visible, .apr-resultado-btn:focus-visible,
+.apr-ex-opt:focus-visible, .apr-par-item:focus-visible, .apr-formar-chip:focus-visible,
+.apr-audio-btn:focus-visible, .apr-licao-item:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+.apr-hoje-ico {
+  flex-shrink: 0; width: 42px; height: 42px; border-radius: 999px; font-size: 16px;
+  display: flex; align-items: center; justify-content: center; background: var(--surface2); color: var(--muted);
+}
+.apr-hoje-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.apr-hoje-txt b { font-size: 16px; font-weight: 800; }
+.apr-hoje-txt small { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.apr-hoje-continuar { background: linear-gradient(135deg, #38bdf8, #22c55e); border-color: transparent; color: #06261c; }
+.apr-hoje-continuar .apr-hoje-ico { background: rgba(255,255,255,.35); color: #06261c; }
+.apr-hoje-continuar .apr-hoje-txt small { color: #0a3a2b; font-weight: 600; }
+.apr-hoje-pendente { border-color: rgba(251,146,60,.5); }
+.apr-hoje-pendente .apr-hoje-ico { background: rgba(251,146,60,.18); color: #fb923c; }
+.apr-menu-teste { align-self: center; margin-top: 4px; }
 .apr-unidade-card {
   --au: #38bdf8; --au-2: #22c55e; --au-a: rgba(56,189,248,.14);
-  position: relative; display: flex; align-items: center; gap: 18px;
-  width: 100%; text-align: left; padding: 22px; margin: 0;
+  position: relative; display: flex; align-items: center; gap: 14px;
+  width: 100%; text-align: left; padding: 20px 16px; margin: 0;
   border: none; border-radius: 24px; overflow: hidden;
   background: linear-gradient(135deg, var(--au), var(--au-2));
   cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -8107,14 +8131,15 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
   background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.32); color: #fff;
 }
 .apr-unidade-owl-mini {
-  position: absolute; top: -10px; right: -10px; width: 28px; height: 28px; object-fit: contain;
+  position: absolute; top: -9px; right: -9px; width: 28px; height: 28px; object-fit: contain;
   filter: drop-shadow(0 2px 5px rgba(0,0,0,.35)); animation: aprOwlPopIn .4s ease;
 }
 .apr-unidade-atual-owl {
-  position: absolute; top: -16px; right: 18px; width: 60px; height: 60px; object-fit: contain;
+  position: absolute; top: 4px; right: 10px; width: 48px; height: 48px; object-fit: contain;
   filter: drop-shadow(0 6px 14px rgba(0,0,0,.32)); animation: aprOwlBounceIn .55s ease; z-index: 2;
 }
 .apr-unidade-corpo { position: relative; z-index: 1; flex: 1; min-width: 0; }
+.apr-unidade-atual .apr-unidade-titulo { padding-right: 22px; } /* não passa por baixo da coruja */
 .apr-unidade-titulo { font-family: var(--font-h); font-weight: 800; font-size: 17.5px; color: #fff; margin-bottom: 3px; }
 .apr-unidade-sub { font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.88); margin-bottom: 10px; }
 .apr-unidade-barra { height: 12px; border-radius: 999px; background: rgba(255,255,255,.28); overflow: hidden; }
@@ -8179,12 +8204,19 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
   background: #fbbf24; color: #1a1206; border: 2px solid var(--surface);
 }
 
+.apr-palavras { margin-top: 26px; }
+.apr-palavras summary {
+  padding: 12px 4px; font-family: var(--font-b); font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer;
+  border-top: 1px solid var(--border);
+}
+.apr-palavras .apr-voc-item { margin-top: 6px; }
+
 /* ── Tela de lição: barra de progresso + botão fechar ─────────── */
 .apr-tela-licao { position: relative; flex-direction: column; }
 .apr-licao-topo { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
 .apr-licao-fechar {
-  flex-shrink: 0; width: 34px; height: 34px; border-radius: 999px; border: none;
-  background: transparent; color: var(--muted); font-size: 16px; cursor: pointer;
+  flex-shrink: 0; width: 44px; height: 44px; margin: -5px -5px -5px -10px; border-radius: 999px; border: none;
+  background: transparent; color: var(--muted); font-size: 17px; cursor: pointer;
   display: flex; align-items: center; justify-content: center;
   -webkit-tap-highlight-color: transparent; transition: color .15s;
 }
@@ -8199,14 +8231,18 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
 .apr-licao-combo:empty { display: none; padding: 0; border: none; }
 .apr-licao-combo.apr-combo-pop { animation: aprPopCerta .35s ease; }
 
-.apr-exercicio-corpo { flex: 1; display: flex; flex-direction: column; justify-content: center; animation: aprExIn .32s cubic-bezier(.2,.8,.2,1); overflow-y: auto; min-height: 0; }
+.apr-exercicio-corpo { flex: 1; display: flex; flex-direction: column; animation: aprExIn .32s cubic-bezier(.2,.8,.2,1); overflow-y: auto; min-height: 0; padding-bottom: 4px; }
+/* Centraliza por margem, não por justify-content: com conteúdo maior que a
+   tela, o justify-content cortava o topo sem deixar rolar até ele. */
+.apr-exercicio-corpo > :first-child { margin-top: auto; }
+.apr-exercicio-corpo > :last-child { margin-bottom: auto; }
 
 /* Personagem sempre presente: coruja + bolha de fala no topo de todo
    exercício (múltipla escolha, completar ou parear). A coruja reage na
    hora do acerto/erro — ver .apr-ex-owl-reagindo e _aprMostrarFeedback. */
 .apr-ex-topo { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; flex-shrink: 0; }
 .apr-ex-owl {
-  flex-shrink: 0; width: 116px; height: 116px; object-fit: contain;
+  flex-shrink: 0; width: 100px; height: 100px; object-fit: contain;
   filter: drop-shadow(0 6px 14px rgba(0,0,0,.28));
   animation: aprOwlBounceIn .45s ease;
 }
@@ -8226,12 +8262,22 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
 /* Cresce e empurra o conteúdo (opções/montagem/banco) pro FIM — cola perto
    do botão fixo do rodapé em vez de deixar um vão vazio antes dele (ver
    comentário acima e _aprRenderExercicio/_aprRenderFormar em Aprender/hub.js). */
-.apr-ex-area { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.apr-ex-area { position: relative; z-index: 1; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; }
 .apr-ex-instrucao { font-size: 12.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
 .apr-ex-pergunta-row { display: flex; align-items: center; gap: 10px; }
-.apr-ex-pergunta { font-family: var(--font-h); font-size: 1.85rem; font-weight: 800; color: var(--text); line-height: 1.2; }
-.apr-ex-frase { font-family: var(--font-b); font-size: 1.3rem; font-weight: 600; line-height: 1.5; }
-.apr-lacuna { display: inline-block; min-width: 56px; border-bottom: 3px solid #38bdf8; color: #38bdf8; text-align: center; }
+.apr-ex-pergunta { flex: 1; min-width: 0; overflow-wrap: break-word; font-family: var(--font-h); font-size: 1.7rem; font-weight: 800; color: var(--text); line-height: 1.2; }
+.apr-ex-pergunta.apr-ex-pergunta-m { font-size: 1.2rem; line-height: 1.3; }
+.apr-ex-pergunta.apr-ex-pergunta-p { font-size: 1.02rem; line-height: 1.35; }
+.apr-ex-frase { font-family: var(--font-b); font-size: 1.2rem; font-weight: 600; line-height: 1.4; }
+/* "O que você ouviu?" */
+.apr-ouvir-botoes { display: flex; gap: 10px; }
+.apr-ouvir-botoes .apr-audio-btn { height: 56px; }
+.apr-ouvir-normal { flex: 1; font-size: 26px !important; }
+.apr-ouvir-lento { width: auto !important; padding: 0 14px; font-family: var(--font-b); font-size: 13px !important; font-weight: 700; }
+.apr-ouvir-pular {
+  align-self: center; margin-top: 8px; padding: 10px 14px; border: none; background: none; cursor: pointer;
+  color: var(--muted); font-family: var(--font-b); font-size: 13px; font-weight: 600; text-decoration: underline;
+}
 
 /* ── Tela "Aprenda": vocabulário novo antes do primeiro exercício ──
    Estilo Duolingo — ensina antes de testar. Reaproveita o container
@@ -8257,7 +8303,7 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
 .apr-voc-textos { flex: 1; min-width: 0; }
 .apr-voc-en { font-family: var(--font-h); font-size: 1.05rem; font-weight: 800; color: var(--text); line-height: 1.3; }
 .apr-voc-pt { font-family: var(--font-b); font-size: 13px; color: var(--muted); margin-top: 2px; }
-.apr-voc-audio-slot:empty { display: none; }
+.apr-voc-item .apr-audio-btn, .apr-exemplo-row .apr-audio-btn { width: 46px; height: 42px; font-size: 16px; border-radius: 13px; }
 
 .apr-exemplo {
   margin-top: 10px; padding: 12px 14px; border-radius: 16px;
@@ -8267,8 +8313,11 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
 }
 .apr-exemplo-label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
 .apr-exemplo-row { display: flex; align-items: center; gap: 10px; }
-.apr-exemplo-en { font-family: var(--font-h); font-size: 1rem; font-weight: 700; color: var(--text); line-height: 1.35; }
+.apr-exemplo-en { flex: 1; min-width: 0; font-family: var(--font-h); font-size: 1rem; font-weight: 700; color: var(--text); line-height: 1.35; }
 .apr-exemplo-pt { font-family: var(--font-b); font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+.apr-dica { display: flex; gap: 10px; margin-top: 10px; padding: 0 4px; font-family: var(--font-b); font-size: 13.5px; line-height: 1.45; color: var(--text); }
+.apr-dica i { margin-top: 3px; color: #fbbf24; }
 
 /* Rodapé do botão (Começar a praticar / Verificar / Continuar) — NADA
    de position:sticky/fixed/absolute. #apr-licao-rodape é um elemento
@@ -8288,22 +8337,28 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
 .apr-ex-verificar.apr-ex-verificar-certa { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; }
 .apr-ex-verificar.apr-ex-verificar-errada { background: linear-gradient(135deg, #f87171, #dc2626); color: #fff; }
 
-.apr-ex-opcoes { display: flex; flex-direction: column; gap: 12px; }
+.apr-ex-opcoes { display: flex; flex-direction: column; gap: 10px; }
 .apr-ex-opt-row { display: flex; align-items: stretch; gap: 8px; }
 .apr-ex-opt-row .apr-ex-opt { flex: 1; min-width: 0; }
 .apr-ex-opt {
-  width: 100%; text-align: left; padding: 18px 22px; border-radius: 20px;
+  width: 100%; text-align: left; padding: 15px 18px; border-radius: 18px;
   border: 2px solid var(--border); background: var(--surface); color: var(--text);
   font-family: var(--font-b); font-size: 16px; font-weight: 700; cursor: pointer;
   box-shadow: 0 2px 8px rgba(0,0,0,.1);
   -webkit-tap-highlight-color: transparent; transition: border-color .15s, background .15s, transform .1s, box-shadow .15s;
 }
-.apr-ex-opt:hover:not(:disabled) { border-color: #38bdf8; box-shadow: 0 4px 14px rgba(56,189,248,.22); }
+/* Só com mouse: no toque o "hover" gruda e a opção da tela seguinte já
+   aparecia azul, como se estivesse escolhida. */
+@media (hover: hover) {
+  .apr-ex-opt:hover:not(:disabled) { border-color: #38bdf8; box-shadow: 0 4px 14px rgba(56,189,248,.22); }
+  .apr-formar-chip:hover:not(:disabled) { border-color: #38bdf8; }
+}
+.apr-ex-opt.apr-ex-opt-naosei { padding: 11px 18px; border-style: dashed; background: transparent; box-shadow: none; color: var(--muted); font-size: 14.5px; text-align: center; }
 .apr-ex-opt:active { transform: scale(.98); }
 .apr-ex-opt:disabled { cursor: default; }
 .apr-ex-opt.apr-ex-opt-selecionada { border-color: #38bdf8; background: rgba(56,189,248,.14); box-shadow: 0 4px 14px rgba(56,189,248,.22); }
-.apr-ex-opt.apr-certa { border-color: #22c55e; background: rgba(34,197,94,.2); color: #16a34a; box-shadow: 0 4px 16px rgba(34,197,94,.35); animation: aprPopCerta .35s ease; }
-.apr-ex-opt.apr-errada { border-color: #ef4444; background: rgba(239,68,68,.2); color: #dc2626; box-shadow: 0 4px 16px rgba(239,68,68,.3); animation: streakPop .4s ease; }
+.apr-ex-opt.apr-certa { border-color: #22c55e; background: rgba(34,197,94,.2); color: #4ade80; box-shadow: 0 4px 16px rgba(34,197,94,.35); animation: aprPopCerta .35s ease; }
+.apr-ex-opt.apr-errada { border-color: #ef4444; background: rgba(239,68,68,.2); color: #fca5a5; box-shadow: 0 4px 16px rgba(239,68,68,.3); animation: streakPop .4s ease; }
 
 /* Botão de áudio (Web Speech API) — sempre irmão do botão de opção/pergunta,
    nunca aninhado (HTML não permite <button> dentro de <button>). Só aparece
@@ -8320,12 +8375,13 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
 .apr-audio-btn:hover { box-shadow: 0 3px 10px rgba(56,189,248,.3); }
 .apr-audio-btn:active { transform: scale(.9); }
 .apr-ex-pergunta-row .apr-audio-btn { width: 46px; height: 46px; }
+.apr-ex-topo, .apr-par-item, .apr-formar-chip, .apr-ex-opt { -webkit-user-select: none; user-select: none; }
 
 /* ── Exercício "parear": duas colunas de palavras ─────────────── */
 .apr-par-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .apr-par-col { display: flex; flex-direction: column; gap: 10px; }
 .apr-par-item {
-  padding: 12px 10px; border-radius: 12px; border: 1px solid var(--border);
+  min-height: 46px; padding: 10px; border-radius: 12px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-family: var(--font-b);
   font-size: 13px; font-weight: 600; text-align: center; cursor: pointer;
   -webkit-tap-highlight-color: transparent; transition: border-color .15s, background .15s;
@@ -8356,12 +8412,10 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
   font-size: 14.5px; font-weight: 700; cursor: pointer;
   -webkit-tap-highlight-color: transparent; transition: border-color .15s, background .15s, opacity .15s, transform .1s;
 }
-.apr-formar-chip:hover:not(:disabled) { border-color: #38bdf8; }
 .apr-formar-chip:active:not(:disabled) { transform: scale(.95); }
 .apr-formar-chip:disabled { cursor: default; }
 .apr-formar-chip.apr-formar-chip-usado { opacity: .35; }
 .apr-formar-chip.apr-formar-chip-montada { border-color: #38bdf8; background: rgba(56,189,248,.14); color: #38bdf8; }
-.apr-formar-correta { margin-top: 12px; font-family: var(--font-b); font-size: 13.5px; color: var(--muted); }
 
 /* ── Feedback de acerto/erro: flash de cor na tela + banner no rodapé
    (a reação da coruja em si mora em .apr-ex-owl-reagindo, acima) ──── */
@@ -8372,29 +8426,53 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
 }
 .apr-tela-licao.apr-tela-flash-certa::after { background: radial-gradient(circle at 50% 25%, rgba(34,197,94,.32), transparent 62%); }
 .apr-tela-licao.apr-tela-flash-errada::after { background: radial-gradient(circle at 50% 25%, rgba(239,68,68,.30), transparent 62%); }
+/* Fica no rodapé, em cima do botão, até a pessoa tocar em Continuar. */
 .apr-feedback-banner {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: flex; align-items: center; gap: 14px; padding: 18px 20px;
-  border-radius: 22px 22px 0 0; animation: aprFeedbackIn .28s cubic-bezier(.2,.8,.2,1);
-  box-shadow: 0 -8px 28px rgba(0,0,0,.22);
+  display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 11px 14px;
+  border-radius: 16px; animation: aprFeedbackIn .24s cubic-bezier(.2,.8,.2,1);
 }
-.apr-feedback-banner.apr-feedback-saindo { opacity: 0; transition: opacity .2s ease; }
-.apr-feedback-banner.apr-feedback-certa { background: linear-gradient(135deg, #22c55e, #16a34a); }
-.apr-feedback-banner.apr-feedback-errada { background: linear-gradient(135deg, #f87171, #dc2626); }
-.apr-feedback-icone { font-size: 26px; color: #fff; flex-shrink: 0; animation: aprPopCerta .4s ease; }
-.apr-feedback-texto { font-family: var(--font-h); font-weight: 800; font-size: 17px; color: #fff; }
+.apr-feedback-banner.apr-feedback-certa { background: rgba(34,197,94,.16); color: #4ade80; }
+.apr-feedback-banner.apr-feedback-errada { background: rgba(239,68,68,.16); color: #fca5a5; }
+body.light-mode .apr-feedback-banner.apr-feedback-certa { color: #15803d; }
+body.light-mode .apr-feedback-banner.apr-feedback-errada { color: #b91c1c; }
+.apr-feedback-icone { font-size: 24px; flex-shrink: 0; }
+.apr-feedback-texto { flex: 1; min-width: 0; font-family: var(--font-b); font-weight: 800; font-size: 16px; line-height: 1.3; }
+.apr-feedback-texto small { display: block; margin-top: 2px; font-size: 14.5px; font-weight: 500; color: var(--text); }
+
+/* "Sair agora?" no meio da lição */
+.apr-confirma {
+  position: absolute; inset: 0; z-index: 10; display: flex; align-items: flex-end; background: rgba(0,0,0,.6);
+  animation: qzFade .15s ease;
+}
+.apr-confirma-caixa {
+  width: 100%; padding: 20px 20px 24px; border-radius: 24px 24px 0 0; background: var(--surface); text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; animation: aprFeedbackIn .22s ease;
+}
+.apr-confirma-caixa img { width: 84px; height: 84px; object-fit: contain; }
+.apr-confirma-caixa h3 { margin: 0; font-family: var(--font-h); font-size: 1.15rem; color: var(--text); }
+.apr-confirma-caixa p { margin: 0 0 6px; font-size: 14.5px; color: var(--muted); }
+.apr-confirma-caixa button { width: 100%; max-width: 420px; }
 
 /* ── Tela de resultado da lição ────────────────────────────────── */
-.apr-tela-resultado { position: relative; overflow: hidden; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; animation: qzPop .35s ease; }
+.apr-tela-resultado { position: relative; overflow: hidden; flex-direction: column; align-items: center; text-align: center; gap: 6px; animation: qzPop .35s ease; }
 .apr-confete-wrap { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
 .apr-confete { position: absolute; top: -12px; width: 9px; height: 15px; border-radius: 2px; opacity: .95; animation: aprConfeteQueda 1.7s ease-in forwards; }
-.apr-resultado-owl { position: relative; z-index: 1; width: 170px; height: 170px; object-fit: contain; margin-bottom: 8px; filter: drop-shadow(0 10px 22px rgba(0,0,0,.3)); animation: aprOwlCelebrate .7s ease; }
+.apr-resultado-owl { position: relative; z-index: 1; width: 150px; height: 150px; object-fit: contain; margin-bottom: 8px; filter: drop-shadow(0 10px 22px rgba(0,0,0,.3)); animation: aprOwlCelebrate .7s ease; }
 .apr-resultado-eyebrow { position: relative; z-index: 1; font-family: var(--font-b); font-weight: 800; font-size: 12.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 .apr-resultado-titulo { position: relative; z-index: 1; font-family: var(--font-h); font-size: 1.55rem; font-weight: 800; color: var(--text); margin: 0 0 16px; }
-.apr-resultado-stats { position: relative; z-index: 1; display: flex; gap: 12px; margin-bottom: 30px; }
+.apr-resultado-stats { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 22px; }
+/* Centro por margem (mesmo motivo do .apr-exercicio-corpo) */
+.apr-tela-resultado > .apr-resultado-owl { margin-top: auto; }
+.apr-tela-resultado > :last-child { margin-bottom: auto; }
+.apr-resultado-olho {
+  position: relative; z-index: 1; width: 100%; max-width: 360px; margin-bottom: 20px; padding: 12px 16px; border-radius: 16px;
+  border: 1px solid var(--border); background: var(--surface); font-family: var(--font-b); font-size: 14px; line-height: 1.6; color: var(--muted);
+}
+.apr-resultado-olho b { display: block; font-size: 12.5px; color: var(--muted); }
+.apr-resultado-olho span { font-weight: 700; color: var(--text); }
 .apr-resultado-stat {
   display: flex; align-items: center; gap: 7px; font-family: var(--font-h); font-weight: 800; font-size: 15.5px;
-  color: var(--text); background: var(--surface2); border: 1px solid var(--border); padding: 10px 18px; border-radius: 999px;
+  color: var(--text); background: var(--surface2); border: 1px solid var(--border); padding: 9px 14px; border-radius: 999px;
 }
 .apr-resultado-stat.apr-resultado-xp {
   color: #fbbf24; background: rgba(251,191,36,.16); border-color: rgba(251,191,36,.4); font-size: 17px;
@@ -8446,6 +8524,23 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
 .apr-place-btn-sec:hover { color: var(--text); border-color: var(--muted); }
 .apr-place-btn-sec:active { transform: scale(.97); }
 .apr-tela-placement .apr-ex-area { padding-bottom: 8px; }
+
+/* Tema claro: os âmbares e azuis claros somem no fundo branco. */
+body.light-mode .apr-xp-pill, body.light-mode .apr-resultado-stat.apr-resultado-xp { color: #b45309; }
+body.light-mode .apr-licao-combo, body.light-mode .apr-hoje-pendente .apr-hoje-ico { color: #c2410c; }
+body.light-mode .apr-dica i { color: #b45309; }
+body.light-mode .apr-audio-btn, body.light-mode .apr-par-item.apr-par-selecionada, body.light-mode .apr-formar-chip.apr-formar-chip-montada { color: #0369a1; }
+body.light-mode .apr-par-item.apr-par-certa, body.light-mode .apr-ex-opt.apr-certa { color: #15803d; }
+body.light-mode .apr-ex-opt.apr-errada { color: #b91c1c; }
+body.light-mode #apr-streak-num { color: #c2410c; }
+
+/* Celular baixo: menos coruja, mais exercício */
+@media (max-height: 620px) {
+  .apr-ex-owl, .apr-ensinar-owl { width: 68px; height: 68px; }
+  .apr-ex-opt { padding: 11px 16px; font-size: 15px; }
+  .apr-licao-rodape .apr-resultado-btn { padding: 14px 28px; }
+  .apr-resultado-owl, .apr-place-owl { width: 110px; height: 110px; }
+}
 
 /* ── Animações — Fase 2 ────────────────────────────────────────── */
 @keyframes aprExIn {
@@ -8501,6 +8596,11 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
   50%      { box-shadow: 0 0 14px rgba(251,191,36,.55); }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  #aprender-hub, #aprender-hub * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .apr-confete-wrap { display: none; }
+}
+
 /* ── Tela cheia do Aprender (mesmo mecanismo do hub de jogos) ──── */
 body.aprender-fs-open { overflow: hidden; }
 body.aprender-fs-open .bottom-nav { display: none; }
@@ -8528,7 +8628,7 @@ body.aprender-fs-open .apr-menu-unidades { padding: 0 16px 24px; }
 /* apr-tela-unidade fica display:block (setado via JS, ver _aprMostrarTela em
    Aprender/hub.js) — só precisa da altura cheia + scroll, sem flex-column. */
 body.aprender-fs-open .apr-tela-unidade {
-  height: 100vh; height: 100dvh; padding: 16px 16px 24px; overflow-y: auto;
+  height: 100%; padding: 16px 16px 24px; overflow-y: auto;
 }
 /* apr-tela-licao e apr-tela-resultado ficam display:flex via JS — aqui só
    completamos o layout (coluna, altura cheia, scroll se o conteúdo passar).
@@ -8537,7 +8637,9 @@ body.aprender-fs-open .apr-tela-unidade {
 body.aprender-fs-open .apr-tela-licao,
 body.aprender-fs-open .apr-tela-resultado,
 body.aprender-fs-open .apr-tela-placement {
-  height: 100vh; height: 100dvh; flex-direction: column;
+  /* 100% do hub, não 100dvh: o hub já desconta a área segura do iPhone,
+     e com 100dvh o botão do rodapé ficava abaixo da tela. */
+  height: 100%; flex-direction: column;
   padding: 16px 16px 24px;
 }
 body.aprender-fs-open .apr-tela-resultado { overflow-y: auto; }

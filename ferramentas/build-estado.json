@@ -1,9 +1,9 @@
 {
- "versaoSW": 757,
+ "versaoSW": 760,
  "hashes": {
   "404.html": "3c7341e02f5e1f08",
-  "Aprender/conteudo.js": "c2776ebcaf3844f9",
-  "Aprender/hub.js": "0025f4b073788e9b",
+  "Aprender/conteudo.js": "f323f902cd2a4f19",
+  "Aprender/hub.js": "e42208021ab794a3",
   "Biblioteca/biblioteca.css": "f9da5bb06d4b7cfc",
   "Biblioteca/hub.js": "110f7ff594dbee51",
   "Jogos/2048.css": "e7e60920cdbb0bee",
@@ -72,7 +72,7 @@
   "Jogos/voo.js": "0a17235a74e7064e",
   "admin.html": "6773cc5bbc4011ac",
   "app.js": "f11a0e2bde728fd8",
-  "fonts/icones/icones.css": "547b79b4c3a0f5a2",
+  "fonts/icones/icones.css": "6df46d7345ebf01d",
   "futebol-teste/gameplayfootball.js": "5f9a73bf31b77f45",
   "futebol-teste/gameplayfootball.worker.js": "3cc01a02d848abe6",
   "futebol-teste/index.html": "2c8fa2555dbfb54a",
@@ -82,7 +82,7 @@
   "offline.html": "b710016856bc3225",
   "privacidade.html": "be26a48acd997c2c",
   "social.js": "13e63d1900b1705f",
-  "styles.css": "3f3da67fc8e6d707",
+  "styles.css": "a54a7940963b43d4",
   "termos.html": "d89a3d33d6264e38",
   "vendor/leaflet/leaflet.css": "340720efc35ef5dd"
  }

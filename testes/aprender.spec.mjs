@@ -1,4 +1,4 @@
-// Aprender (idiomas): regras do conteúdo, uma lição inteira, revisão,
+// Aprender (inglês e espanhol): regras do conteúdo, uma lição inteira, revisão,
 // teste de nível, botão voltar e troca de conta.
 import { test, expect } from "@playwright/test";
 
@@ -25,7 +25,7 @@ async function abrir(page, salvo, comVoz = true) {
     if (salvo && !localStorage.getItem("angatuba_aprender")) localStorage.setItem("angatuba_aprender", JSON.stringify(salvo));
     window.__falas = [];
     if (comVoz) {
-      speechSynthesis.getVoices = () => [{ lang: "pt_BR" }, { lang: "en_US", name: "voz" }];
+      speechSynthesis.getVoices = () => [{ lang: "pt_BR" }, { lang: "en_US" }, { lang: "es-ES" }, { lang: "es-US" }];
       window.SpeechSynthesisUtterance = function (t) { this.text = t; };
       speechSynthesis.speak = u => window.__falas.push([u.text, u.rate, u.voice && u.voice.lang]);
     }
@@ -77,12 +77,14 @@ async function ateOFim(page, errarNo = -1) {
   return tipos;
 }
 
-test("o conteúdo segue as regras que o motor espera", async ({ page }) => {
-  await abrir(page, estado(0));
+for (const idioma of ["en", "es"]) test(`o conteúdo (${idioma}) segue as regras que o motor espera`, async ({ page }) => {
+  await abrir(page, { ...estado(0), es: estado(0).en, idioma });
+  await expect(page.locator('.apr-idiomas [aria-pressed="true"]')).toHaveAttribute("data-idioma", idioma);
   const problemas = await page.evaluate(() => {
-    const out = [], en = {}, pt = {};
+    const out = [], en = {}, pt = {}, conteudo = _aprConteudo();
     const texto = (t, onde) => { if (/[<>&]/.test(t)) out.push("HTML em " + onde + ": " + t); };
-    APRENDER_CONTEUDO.unidades.forEach(u => u.licoes.forEach(l => {
+    if (conteudo.unidades.map(u => u.id).join() !== APR_UNIDADE_IDS.join()) out.push("unidades fora de ordem");
+    conteudo.unidades.forEach(u => u.licoes.forEach(l => {
       const onde = u.id + "/" + l.id;
       if (l.blocos.length !== 2) out.push(onde + ": não tem 2 blocos");
       l.blocos.forEach(b => {
@@ -90,6 +92,7 @@ test("o conteúdo segue as regras que o motor espera", async ({ page }) => {
         texto((b.dica || "") + b.exemplo.en + b.exemplo.pt, onde);
         b.palavras.forEach(p => {
           if (en[p.en]) out.push("en repetido: " + p.en); if (pt[p.pt]) out.push("pt repetido: " + p.pt);
+          if (p.en === p.pt) out.push("igual nos dois idiomas: " + p.en);
           en[p.en] = pt[p.pt] = 1; texto(p.en + p.pt, onde);
         });
       });
@@ -102,8 +105,9 @@ test("o conteúdo segue as regras que o motor espera", async ({ page }) => {
         f.aceitas.forEach(a => { if (ord(a.split(" ")) !== ord(f.partes)) out.push(onde + ": 'aceitas' com fichas diferentes: " + a); });
       });
     }));
-    APR_PARECIDOS.flat().forEach(p => { if (!en[p]) out.push("APR_PARECIDOS cita palavra que não existe: " + p); });
-    APRENDER_CONTEUDO.placement.forEach(q => { if (!en[q.opcoes[q.correta]] || !pt[q.pergunta]) out.push("teste de nível fora do conteúdo: " + q.pergunta); });
+    (conteudo.parecidos || APR_PARECIDOS).flat().forEach(p => { if (!en[p]) out.push("APR_PARECIDOS cita palavra que não existe: " + p); });
+    conteudo.placement.forEach(q => {
+      if (new Set(q.opcoes).size !== 4 || q.opcoes.some(o => !en[o])) out.push("opção do teste de nível fora do conteúdo: " + q.pergunta); if (!en[q.opcoes[q.correta]] || !pt[q.pergunta]) out.push("teste de nível fora do conteúdo: " + q.pergunta); });
     // Toda palavra gera 4 opções diferentes, com a certa entre elas
     _aprPalavrasGlobais().forEach(x => ["pt-en", "en-pt"].forEach(d => {
       const e = _aprGerarEscolha(x.p, [], d);
@@ -201,6 +205,7 @@ test("revisão do dia: marca datas, dá XP e fica em dia", async ({ page }) => {
 
 test("teste de nível: para cedo, perdoa um erro e pode ser refeito", async ({ page }) => {
   await abrir(page);
+  await page.click('.apr-escolha-idioma [data-idioma="en"]');
   const responder = async certo => {
     const q = await page.evaluate(() => { const p = _aprPlacement.perguntas[_aprPlacement.idx]; return { c: p.opcoes[p.correta], u: p.unidade }; });
     await page.locator("#apr-place-opcoes .apr-ex-opt", { hasText: certo ? q.c : "Não sei" }).first().click();
@@ -237,19 +242,68 @@ test("contas no mesmo celular não se misturam e a ofensiva junta certo", async 
   expect(r).toEqual({ bia: 0, ana: 100, nuvemBia: 0, morta: [1, "2026-12-26"], emenda: [11, "2026-12-26"], vazia: [0, null] });
 });
 
-for (const [w, h] of [[320, 568], [360, 640], [412, 915]]) {
-  test(`nada sai da tela nem tapa o botão em ${w}x${h}`, async ({ page }) => {
+test("espanhol: escolha na 1ª visita, voz, progresso separado e ofensiva comum", async ({ page }) => {
+  const erros = await abrir(page);
+  await expect(page.locator("#apr-tela-placement")).toContainText("O que você quer aprender?");
+  await page.click('.apr-escolha-idioma [data-idioma="es"]');
+  await expect(page.locator("#apr-tela-placement")).toContainText("nível de espanhol");
+  await page.click("#apr-place-pular");
+  await expect(page.locator("#aprender-hub .games-hub-title")).toHaveText("Aprender Espanhol");
+  await page.click("#apr-hoje-continuar");
+  expect((await ateOFim(page)).length).toBe(9);
+  expect(await page.evaluate(() => window.__falas.length > 0 && window.__falas.every(f => f[2] === "es-US"))).toBe(true);
+  await page.click("#apr-resultado-continuar");
+  await page.click("#apr-tela-unidade .jogo-voltar");
+  // Inglês começa do zero, com a mesma ofensiva
+  await page.click('.apr-idiomas [data-idioma="en"]');
+  await page.click("#apr-place-pular");
+  await expect(page.locator("#aprender-hub .games-hub-title")).toHaveText("Aprender Inglês");
+  await expect(page.locator("#apr-streak-num")).toHaveText("1 dia");
+  await expect(page.locator("#apr-xp-pill")).toHaveText("⭐ 0 XP");
+  await expect(page.locator("#apr-hoje-revisar")).toHaveCount(0);
+  // Reabrir o app volta no último idioma
+  await page.click('.apr-idiomas [data-idioma="es"]');
+  await expect(page.locator("#apr-xp-pill")).toHaveText("⭐ 10 XP");
+  await page.reload();
+  await page.evaluate(() => window._abrirAprender());
+  await expect(page.locator("#aprender-hub .games-hub-title")).toHaveText("Aprender Espanhol");
+  await expect(page.locator('.apr-unidade-card[data-unidade="u1"]')).toContainText("1/5");
+  expect(erros).toEqual([]);
+});
+
+test("regra antiga no Firestore recusa o espanhol sem travar o inglês", async ({ page }) => {
+  await abrir(page, { ...estado(1), es: estado(0, 3).en });
+  const r = await page.evaluate(async () => {
+    window.__nuvem = {}; let recusas = 0;
+    _carregarFirebaseAprender = () => Promise.resolve();
+    window.firebase = { firestore: { FieldValue: { serverTimestamp: () => 0 } } };
+    _aprDb = () => ({ collection: () => ({ doc: () => ({
+      get: () => Promise.resolve({ exists: false }),
+      set: d => { if (d.es) { recusas++; return Promise.reject(new Error("permission-denied")); } Object.assign(window.__nuvem, d); return Promise.resolve(); } }) }) });
+    _cliUser = { uid: "ana" }; _aprAoMudarConta();
+    await new Promise(f => setTimeout(f, 80));
+    return { en: window.__nuvem.en.totalXp, recusas, es: _aprEstado.es.totalXp };
+  });
+  expect(r).toEqual({ en: 50, recusas: 1, es: 30 });
+});
+
+for (const [w, h, idioma] of [[320, 568, "en"], [360, 640, "en"], [412, 915, "en"], [320, 568, "es"], [360, 640, "es"]]) {
+  test(`nada sai da tela nem tapa o botão em ${w}x${h} (${idioma})`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
-    await abrir(page, estado(9, 5));
+    await abrir(page, { ...estado(9, 5), es: estado(9, 5).en, idioma });
+    await expect(page.locator('.apr-idiomas [aria-pressed="true"]')).toHaveAttribute("data-idioma", idioma);
     const ruins = await page.evaluate(async () => {
       const out = [], W = innerWidth, H = innerHeight;
-      for (const u of APRENDER_CONTEUDO.unidades) for (const l of u.licoes) {
+      for (const u of _aprConteudo().unidades) for (const l of u.licoes) {
         _aprAbrirLicao(u.id, l.id);
+        // além do roteiro sorteado, toda palavra nos dois sentidos
+        _aprPalavrasDaLicao(l).forEach(p => ["en-pt", "pt-en"].forEach(d => _aprLicaoAtual.passos.push(_aprGerarEscolha(p, [], d))));
         for (let i = 0; i < _aprLicaoAtual.passos.length; i++) {
           _aprLicaoAtual.idx = i; _aprRenderPasso();
           const onde = `${u.id}/${l.id} ${_aprLicaoAtual.passos[i].tipo}`;
           document.querySelectorAll("#apr-tela-licao button, #apr-tela-licao .apr-ex-pergunta").forEach(b => {
             const r = b.getBoundingClientRect();
+            b.style.overflowWrap = "normal"; // palavra que não cabe na linha aparece como sobra
             if (r.width && (r.right > W + 0.5 || r.left < -0.5 || b.scrollWidth > b.clientWidth + 1)) out.push(onde + " vaza: " + b.textContent);
           });
           const rod = document.getElementById("apr-licao-rodape").getBoundingClientRect();

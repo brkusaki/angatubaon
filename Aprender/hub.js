@@ -2,14 +2,14 @@
 
 /* ══════════════════════════════════════════════════════════════
    MÓDULO APRENDER — Aprender/hub.js
-   Aprendizado de idiomas estilo Duolingo (MVP: só Inglês). Carrega
+   Aprendizado de idiomas estilo Duolingo (inglês e espanhol). Carrega
    sob demanda (ver _carregarHubAprender em app.js), disparado no
    primeiro toque na pill "Aprender" — quem não usa o módulo nunca
    baixa este código.
 
    Escopo: menu de unidades, lista de lições de uma unidade, motor de
    exercícios (múltipla escolha, ouvir, parear, montar frase em
-   português e em inglês), revisão das palavras, progresso (XP +
+   português e no idioma), revisão das palavras, progresso (XP +
    ofensiva) local e sincronizado no Firestore quando logado.
 
    Roda no MESMO escopo global do app.js (script clássico, sem
@@ -18,6 +18,11 @@
    rodado antes (_injetarScript, _carregarFirebaseAuthCore, _cliUser)
    e de Aprender/conteudo.js já ter carregado (window.APRENDER_CONTEUDO)
    — ambos são injetados juntos por _carregarHubAprender, nessa ordem.
+   O espanhol (Aprender/conteudo-es.js) só é baixado por quem escolhe.
+
+   Convenção: no conteúdo e no motor, o campo "en" de uma palavra ou
+   frase é o texto no IDIOMA ESTUDADO, seja qual for (veio do tempo em que
+   só havia inglês). O mesmo vale pras direções 'pt-en' e 'en-pt'.
 ══════════════════════════════════════════════════════════════ */
 
   var APR_XP_POR_LICAO = 10;         // XP simples por lição concluída (MVP)
@@ -25,10 +30,25 @@
   var APR_CHAVE_LOCAL = 'angatuba_aprender';
   var APR_UNIDADE_IDS = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7', 'u8', 'u9', 'u10'];
 
+  /* ── Idiomas ─────────────────────────────────────────────────
+     Pra somar mais um: uma entrada aqui, o arquivo de conteúdo e a chave
+     dele no langProgressValido do firestore.rules (e publicar a regra). */
+  var APR_IDIOMAS = {
+    en: { nome: 'inglês', titulo: 'Inglês', bandeira: '🇺🇸', fala: 'en-US', vozes: [/^en[-_]us/i, /^en[-_]gb/i, /^en([-_]|$)/i],
+          conteudo: function () { return window.APRENDER_CONTEUDO; } },
+    es: { nome: 'espanhol', titulo: 'Espanhol', bandeira: '🇪🇸', fala: 'es-US', vozes: [/^es[-_](419|us|mx)/i, /^es[-_]es/i, /^es([-_]|$)/i],
+          arquivo: '/Aprender/conteudo-es.js', conteudo: function () { return window.APRENDER_CONTEUDO_ES; } }
+  };
+  var _aprIdioma = 'en';                                       // o que está na tela
+  function _aprInfo() { return APR_IDIOMAS[_aprIdioma]; }
+  function _aprConteudo() { return _aprInfo().conteudo() || { unidades: [] }; }
+  function _aprProg() { return _aprEstado[_aprIdioma]; }        // progresso do idioma da tela
+  function _aprRev() { return _aprEstado[_aprIdioma === 'en' ? 'rev' : 'rev_' + _aprIdioma]; } // agenda da revisão
+
   /* ── Estado em memória (carregado de localStorage/Firestore) ── */
-  // Só o "en" vai pra nuvem. "dono" (uid da conta que usou por último) e
-  // "rev" (agenda da revisão, ver _aprRevMarcar) ficam só no aparelho.
-  var _aprEstado = null;   // { dono, rev, en: { totalXp, streak, lastDate, placementDone, placementLevel, units:{u1:{completedLessons:[],xp:0}, ...} } }
+  // Só "en" e "es" vão pra nuvem. "idioma" (o último escolhido), "dono" (uid da conta que usou por último) e
+  // "rev"/"rev_es" (agenda da revisão, ver _aprRevMarcar) ficam só no aparelho.
+  var _aprEstado = null;   // { idioma, dono, rev, rev_es, es: {...igual ao en}, en: { totalXp, streak, lastDate, placementDone, placementLevel, units:{u1:{completedLessons:[],xp:0}, ...} } }
   // uid que JÁ foi mesclado com o Firestore nesta sessão (null = nenhum).
   // Guardar o uid (e não só um true/false) faz a troca de conta no mesmo
   // aparelho disparar uma mesclagem nova pra conta que entrou.
@@ -65,29 +85,40 @@
     return en;
   }
 
-  function _aprEstadoNovo() { return { dono: null, rev: {}, en: _aprEstadoPadrao() }; }
+  function _aprEstadoNovo() {
+    return { idioma: null, dono: null, rev: {}, rev_es: {}, en: _aprEstadoPadrao(), es: _aprEstadoPadrao() };
+  }
+
+  // Progresso de um idioma vindo do disco: garante que todas as unidades
+  // existam (e estejam inteiras) mesmo se o conteúdo cresceu ou o dado
+  // salvo veio incompleto.
+  function _aprArrumarProgresso(x) {
+    if (!x) return _aprEstadoPadrao();
+    var units = x.units || {};
+    x.units = {};
+    for (var i = 0; i < APR_UNIDADE_IDS.length; i++) {
+      var u = units[APR_UNIDADE_IDS[i]] || {};
+      x.units[APR_UNIDADE_IDS[i]] = {
+        completedLessons: Array.isArray(u.completedLessons) ? u.completedLessons : [],
+        xp: Math.max(0, Math.round(Number(u.xp) || 0))
+      };
+    }
+    x.totalXp = Math.max(0, Math.round(Number(x.totalXp) || 0));
+    x.streak = Math.max(0, Math.round(Number(x.streak) || 0));
+    x.lastDate = x.lastDate || null;
+    return _aprNormalizarPlacement(x);
+  }
 
   function _aprLerLocal(chave) {
     try {
       var obj = JSON.parse(localStorage.getItem(chave || APR_CHAVE_LOCAL) || 'null');
       if (!obj || !obj.en) return _aprEstadoNovo();
-      // Garante que todas as unidades existam (e estejam inteiras) mesmo se
-      // o conteúdo cresceu ou o dado salvo veio incompleto.
-      var units = obj.en.units || {};
-      obj.en.units = {};
-      for (var i = 0; i < APR_UNIDADE_IDS.length; i++) {
-        var u = units[APR_UNIDADE_IDS[i]] || {};
-        obj.en.units[APR_UNIDADE_IDS[i]] = {
-          completedLessons: Array.isArray(u.completedLessons) ? u.completedLessons : [],
-          xp: Math.max(0, Math.round(Number(u.xp) || 0))
-        };
-      }
-      obj.en.totalXp = Math.max(0, Math.round(Number(obj.en.totalXp) || 0));
-      obj.en.streak = Math.max(0, Math.round(Number(obj.en.streak) || 0));
-      obj.en.lastDate = obj.en.lastDate || null;
+      obj.en = _aprArrumarProgresso(obj.en);
+      obj.es = _aprArrumarProgresso(obj.es);
       obj.dono = obj.dono || null;
-      obj.rev = (obj.rev && typeof obj.rev === 'object') ? obj.rev : {};
-      _aprNormalizarPlacement(obj.en);
+      // Quem já estudava antes do espanhol existir segue no inglês, sem pergunta.
+      obj.idioma = APR_IDIOMAS[obj.idioma] ? obj.idioma : (obj.en.placementDone ? 'en' : null);
+      ['rev', 'rev_es'].forEach(function (k) { obj[k] = (obj[k] && typeof obj[k] === 'object') ? obj[k] : {}; });
       return obj;
     } catch (e) { return _aprEstadoNovo(); }
   }
@@ -104,7 +135,9 @@
     var trocou = !!(_aprEstado.dono && _aprEstado.dono !== uid);
     if (trocou) {
       try { localStorage.setItem(APR_CHAVE_LOCAL + '_' + _aprEstado.dono, JSON.stringify(_aprEstado)); } catch (e) {}
+      var idioma = _aprEstado.idioma; // o da tela continua: trocar aqui bagunçaria uma lição aberta
       _aprEstado = _aprLerLocal(APR_CHAVE_LOCAL + '_' + uid);
+      _aprEstado.idioma = idioma;
     }
     _aprEstado.dono = uid;
     _aprSalvarLocal();
@@ -130,13 +163,21 @@
 
   // Registra atividade de hoje na ofensiva do módulo. Chamado ao concluir
   // uma lição. Retorna true se a ofensiva AUMENTOU nesta chamada.
-  function _aprRegistrarStreak(en) {
-    var hoje = _aprDataStr(0);
+  function _aprRegistrarStreak() {
+    _aprUnirStreak();
+    var hoje = _aprDataStr(0), en = _aprEstado.en;
     if (en.lastDate === hoje) return false; // já contou hoje
-    var ontem = _aprDataStr(-1);
-    en.streak = (en.lastDate === ontem) ? (Number(en.streak) || 0) + 1 : 1;
+    en.streak = (en.lastDate === _aprDataStr(-1)) ? en.streak + 1 : 1;
     en.lastDate = hoje;
+    _aprUnirStreak();
     return true;
+  }
+
+  // A ofensiva é uma só: estudar qualquer idioma no dia conta. Fica igual
+  // nos dois porque cada um é gravado na nuvem com a sua.
+  function _aprUnirStreak() {
+    var m = _aprMesclarStreak(_aprEstado.en, _aprEstado.es);
+    ['en', 'es'].forEach(function (id) { _aprEstado[id].streak = m.streak; _aprEstado[id].lastDate = m.lastDate; });
   }
 
   /* ── Firestore (progresso sincronizado quando logado) ─────────
@@ -180,7 +221,7 @@
   // Mescla o progresso local com o que veio do Firestore: fica sempre com
   // o "mais avançado" dos dois lados (união das lições concluídas, maior
   // XP/ofensiva) — nunca perde progresso feito em outro aparelho nem no
-  // atual. Não mexe no idioma além de 'en' (único do MVP).
+  // atual. Chamada uma vez por idioma.
   function _aprMesclar(local, remoto) {
     if (!remoto) return local;
     var ofensiva = _aprMesclarStreak(local, remoto);
@@ -231,9 +272,10 @@
       return db.collection('lang_progress').doc(uid).get().then(function (doc) {
         // Saiu (ou trocou de conta) enquanto lia: descarta, não mistura.
         if (typeof _cliUser === 'undefined' || !_cliUser || _cliUser.uid !== uid) return;
-        var remoto = (doc && doc.exists) ? (doc.data() || {}).en : null;
-        var mesclado = _aprMesclar(_aprEstado.en, remoto);
-        _aprEstado.en = mesclado;
+        var remoto = (doc && doc.exists) ? (doc.data() || {}) : {};
+        _aprEstado.en = _aprMesclar(_aprEstado.en, remoto.en);
+        _aprEstado.es = _aprMesclar(_aprEstado.es, remoto.es);
+        _aprUnirStreak();
         _aprSalvarLocal();
         _aprSincUid = uid;
         _aprSalvarNuvem();
@@ -253,7 +295,7 @@
     _aprRenderStats();
     if (_aprTela === 'unidade') { _aprAbrirUnidade(_aprUnidadeAtualId); return; }
     // Nivelamento já feito em outro aparelho: sai da intro direto pro menu.
-    if (_aprPlacementFase === 'intro' && _aprEstado.en.placementDone && !_aprPlacementRefazer) _aprVoltarMenu();
+    if (_aprPlacementFase === 'intro' && _aprProg().placementDone && !_aprPlacementRefazer) _aprVoltarMenu();
     else if (_aprTela === 'menu') _aprRenderMenu();
   }
 
@@ -269,12 +311,18 @@
     if (_aprSincUid !== _cliUser.uid) { _aprSincronizarNuvem(); return; }
     var db = _aprDb();
     if (!db) return;
-    db.collection('lang_progress').doc(_cliUser.uid).set({
-      en: _aprEstado.en,
-      atualizadoEm: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true }).catch(function (err) {
-      if (typeof DEBUG !== 'undefined' && DEBUG) console.log('[aprender] gravação na nuvem falhou:', err && err.message);
-    });
+    // Uma gravação por idioma, de propósito: se a regra publicada no
+    // Firestore ainda não aceitar o "es", só ele é recusado (fica no
+    // aparelho e tenta de novo na próxima) e o inglês continua salvando.
+    var ref = db.collection('lang_progress').doc(_cliUser.uid);
+    function gravar(dados) {
+      dados.atualizadoEm = firebase.firestore.FieldValue.serverTimestamp();
+      return ref.set(dados, { merge: true }).catch(function (err) {
+        if (typeof DEBUG !== 'undefined' && DEBUG) console.log('[aprender] gravação na nuvem falhou:', err && err.message);
+      });
+    }
+    var es = _aprEstado.es.placementDone ? _aprEstado.es : null; // nunca abriu o espanhol: nada a gravar
+    gravar({ en: _aprEstado.en }).then(function () { if (es) gravar({ es: es }); });
   }
 
   // Login/logout/troca de conta (chamado pelo onAuthStateChanged em
@@ -288,12 +336,12 @@
   window._aprAoMudarConta = _aprAoMudarConta;
 
   /* ── Conteúdo: helpers de leitura ──────────────────────────── */
-  function _aprUnidades() { return (window.APRENDER_CONTEUDO && APRENDER_CONTEUDO.unidades) || []; }
+  function _aprUnidades() { return _aprConteudo().unidades || []; }
   function _aprUnidade(id) { var us = _aprUnidades(); for (var i = 0; i < us.length; i++) if (us[i].id === id) return us[i]; return null; }
   function _aprLicao(unidade, id) { var ls = unidade.licoes || []; for (var i = 0; i < ls.length; i++) if (ls[i].id === id) return ls[i]; return null; }
 
   function _aprProgressoUnidade(id) {
-    var en = _aprEstado.en;
+    var en = _aprProg();
     return (en.units && en.units[id]) || { completedLessons: [], xp: 0 };
   }
 
@@ -340,7 +388,7 @@
     return -1;
   }
 
-  /* ── Áudio (Web Speech API) — só inglês, botão manual ──────────
+  /* ── Áudio (Web Speech API) — só no idioma estudado ──────────
      Degrada de forma totalmente silenciosa: sem suporte no navegador,
      _aprSuportaAudio() volta false e nenhum botão de áudio é criado em
      lugar nenhum — o resto do módulo funciona exatamente igual. */
@@ -356,26 +404,28 @@
   function _aprEscolherVoz() {
     if (!_aprSuportaAudio()) return null;
     try {
-      var vozes = (speechSynthesis.getVoices() || []).filter(function (v) { return /^en([-_]|$)/i.test(v.lang); });
-      function de(regiao) { return vozes.filter(function (v) { return regiao.test(v.lang); })[0]; }
-      return de(/^en[-_]us/i) || de(/^en[-_]gb/i) || vozes[0] || null;
+      var vozes = speechSynthesis.getVoices() || [], ordem = _aprInfo().vozes;
+      for (var i = 0; i < ordem.length; i++) {
+        for (var j = 0; j < vozes.length; j++) if (ordem[i].test(vozes[j].lang)) return vozes[j];
+      }
+      return null;
     } catch (e) { return null; }
   }
 
-  // Exercício de ouvir só entra se houver voz em INGLÊS no aparelho (uma
+  // Exercício de ouvir só entra se houver voz DO IDIOMA no aparelho (uma
   // voz em português lendo inglês ensinaria errado) e se a pessoa não
   // tocou em "Não posso ouvir agora" desde que abriu o app.
   var _aprSemOuvir = false;
   function _aprPodeOuvir() { return !_aprSemOuvir && !!_aprEscolherVoz(); }
 
-  // Fala um texto em inglês (best-effort, nunca lança erro pro chamador).
+  // Fala um texto no idioma estudado (best-effort, nunca lança erro pro chamador).
   function _aprFalar(texto, lento) {
     if (!_aprSuportaAudio() || !texto) return;
     try {
       var tocando = speechSynthesis.speaking || speechSynthesis.pending;
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(texto);
-      u.lang = 'en-US';
+      u.lang = _aprInfo().fala;
       u.rate = lento ? 0.55 : 0.92;
       var voz = _aprEscolherVoz();
       if (voz) u.voice = voz;
@@ -453,23 +503,83 @@
     document.body.classList.add('aprender-fs-open');
     if (typeof hideToast === 'function') hideToast(); // tira o "Carregando…" de cima dos botões
     if (history.state?.modal !== 'aprender-hub') history.pushState({ modal: 'aprender-hub', apr: 1 }, '');
-    // Primeira visita de quem nunca estudou: oferece o teste de nível antes
-    // do menu, pra não começar do zero à toa (ver seção "Tela 0" abaixo).
-    // Em qualquer outro caso abre no menu de unidades, como sempre.
-    if (_aprPrecisaPlacement()) _aprMostrarPlacementIntro();
-    else _aprVoltarMenu(); // já renderiza os cards
-    _aprRenderStats();
-    _aprSincronizarNuvem();
-    // Presença rica: amigos veem "Aprendendo inglês" (ver AngatubaPresenca
-    // em app.js — só publica se houver conta nomeada logada).
-    if (window.AngatubaPresenca && typeof window.AngatubaPresenca.atividade === 'function') {
-      window.AngatubaPresenca.atividade('aprender', null, 'Aprendendo inglês');
+    // Primeira visita: escolhe o idioma e depois vem o teste de nível, pra
+    // não começar do zero à toa (ver seção "Tela 0" abaixo). Em qualquer
+    // outro caso abre no menu de unidades, como sempre.
+    if (!_aprEstado.idioma) _aprMostrarEscolhaIdioma();
+    else if (_aprEstado.idioma === _aprIdioma && _aprUnidades().length) _aprAbrirIdioma();
+    else { // espanhol: o conteúdo ainda vai baixar (menu vazio por um instante)
+      var menu = document.getElementById('apr-menu-unidades');
+      if (menu) menu.innerHTML = '';
+      _aprMostrarTela('menu');
+      _aprTrocarIdioma(_aprEstado.idioma);
     }
+    _aprSincronizarNuvem();
     try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
   }
   // Exposto pra pill "Aprender" (index.html) e pro loader em app.js, que
   // troca este stub pela versão real assim que Aprender/hub.js carrega.
   window._abrirAprender = _abrirAprender;
+
+  // Entra no idioma atual: teste de nível na 1ª vez, senão o menu.
+  function _aprAbrirIdioma() {
+    var titulo = document.querySelector('#aprender-hub .games-hub-title span');
+    if (titulo) titulo.textContent = _aprInfo().titulo;
+    if (_aprPrecisaPlacement()) _aprMostrarPlacementIntro();
+    else _aprVoltarMenu(); // já renderiza os cards
+    _aprRenderStats();
+    // Presença rica: amigos veem "Aprendendo inglês" (ver AngatubaPresenca
+    // em app.js — só publica se houver conta nomeada logada).
+    if (window.AngatubaPresenca && typeof window.AngatubaPresenca.atividade === 'function') {
+      window.AngatubaPresenca.atividade('aprender', null, 'Aprendendo ' + _aprInfo().nome);
+    }
+  }
+
+  // Troca o idioma da área inteira (baixa o conteúdo se faltar). O
+  // progresso de cada um é separado; a ofensiva é a mesma.
+  function _aprTrocarIdioma(id) {
+    var info = APR_IDIOMAS[id];
+    if (!info) return;
+    var pronto = info.conteudo() ? Promise.resolve() : _injetarScript(info.arquivo);
+    pronto.then(function () {
+      if (!info.conteudo()) throw new Error('conteúdo não carregou');
+      // Fechou o hub ou abriu uma lição enquanto baixava: não atropela.
+      if (!_aprenderAberto() || _aprTela === 'licao') return;
+      _aprCalar();
+      _aprIdioma = id;
+      _aprBanco = null;
+      _aprUnidadeAtualId = null;
+      _aprPlacementFase = null;
+      _aprEstado.idioma = id;
+      _aprSalvarLocal();
+      _aprAbrirIdioma();
+    }).catch(function () {
+      _aprAvisar('Não deu para abrir o ' + info.nome + '. Verifique a conexão.');
+      var menu = document.getElementById('apr-menu-unidades');
+      if (_aprenderAberto() && _aprTela === 'menu' && menu && !menu.children.length) _aprAbrirIdioma(); // abriu o hub sem rede
+    });
+  }
+
+  function _aprMostrarEscolhaIdioma() {
+    var tela = document.getElementById('apr-tela-placement');
+    if (!tela) { _aprTrocarIdioma('en'); return; }
+    _aprPlacementFase = 'idioma';
+    tela.innerHTML =
+      _aprPlacementTopoHtml(0, 0) +
+      '<div class="apr-place-centro">' +
+      '<img src="/webp/owl-wave.webp" alt="" class="apr-place-owl" onerror="this.style.display=\'none\'">' +
+      '<h2 class="apr-resultado-titulo">O que você quer aprender?</h2>' +
+      '<div class="apr-escolha-idioma">' +
+      Object.keys(APR_IDIOMAS).map(function (id) {
+        return '<button type="button" data-idioma="' + id + '"><span>' + APR_IDIOMAS[id].bandeira + '</span>' + APR_IDIOMAS[id].titulo + '</button>';
+      }).join('') +
+      '</div><p class="apr-place-texto">Dá para trocar quando quiser, sem perder nada.</p></div>';
+    document.getElementById('apr-place-sair').addEventListener('click', function () { _sairDoAprender(); });
+    tela.querySelectorAll('[data-idioma]').forEach(function (b) {
+      b.addEventListener('click', function () { _aprTrocarIdioma(b.dataset.idioma); });
+    });
+    _aprMostrarTela('placement');
+  }
 
   /* ── Botão voltar do celular: desce UM nível por vez ───────────
      Cada nível empilha uma entrada no history (menu 1, unidade 2, lição
@@ -577,7 +687,7 @@
   function _aprRenderStats() {
     var faixa = document.getElementById('apr-stats-faixa');
     if (!faixa) return;
-    var en = _aprEstado.en;
+    var en = _aprProg();
     var hoje = _aprDataStr(0), ontem = _aprDataStr(-1);
     var vivo = (en.lastDate === hoje || en.lastDate === ontem);
     faixa.classList.toggle('streak-apagada', !vivo && !!en.streak);
@@ -617,13 +727,13 @@
   var _aprPlacementFase = null;  // 'intro' | 'quiz' | 'resultado' | null
 
   function _aprPlacementPerguntas() {
-    return (window.APRENDER_CONTEUDO && APRENDER_CONTEUDO.placement) || [];
+    return _aprConteudo().placement || [];
   }
 
   // Sem conteúdo de placement (ou já nivelado), o módulo se comporta
   // exatamente como antes: abre direto no menu.
   function _aprPrecisaPlacement() {
-    return !_aprEstado.en.placementDone && _aprPlacementPerguntas().length > 0;
+    return !_aprProg().placementDone && _aprPlacementPerguntas().length > 0;
   }
 
   // Cabeçalho comum das telas do teste: o X leva pra fora do hub na intro
@@ -653,14 +763,20 @@
       '<div class="apr-place-centro">' +
       '<img src="/webp/owl-idea.webp" alt="" class="apr-place-owl" onerror="this.style.display=\'none\'">' +
       '<div class="apr-resultado-eyebrow">Antes de começar</div>' +
-      '<h2 class="apr-resultado-titulo">Qual o seu nível de inglês?</h2>' +
+      '<h2 class="apr-resultado-titulo">Qual o seu nível de ' + _aprInfo().nome + '?</h2>' +
       '<p class="apr-place-texto">O teste começa fácil e para sozinho quando achar o seu nível (no máximo umas ' + total + ' perguntas). Assim você não perde tempo com lição fácil demais.</p>' +
       '<div class="apr-place-acoes">' +
       '<button type="button" class="apr-resultado-btn" id="apr-place-iniciar">Fazer o teste</button>' +
       '<button type="button" class="apr-place-btn-sec" id="apr-place-pular">' + (refazer ? 'Agora não' : 'Começar do zero') + '</button>' +
       '</div></div>';
     var btnSair = document.getElementById('apr-place-sair');
-    if (btnSair) btnSair.addEventListener('click', function () { if (refazer) _aprPularPlacement(); else _sairDoAprender(); });
+    if (btnSair) btnSair.addEventListener('click', function () {
+      // Veio espiar o outro idioma: o X volta pro que já estudava.
+      var outro = Object.keys(APR_IDIOMAS).filter(function (id) { return id !== _aprIdioma && _aprEstado[id].placementDone; })[0];
+      if (refazer) _aprPularPlacement();
+      else if (outro) _aprTrocarIdioma(outro);
+      else _sairDoAprender();
+    });
     var btnIniciar = document.getElementById('apr-place-iniciar');
     if (btnIniciar) btnIniciar.addEventListener('click', function () { _aprIniciarPlacement(); });
     var btnPular = document.getElementById('apr-place-pular');
@@ -699,7 +815,7 @@
       '<div class="apr-ex-topo">' +
       '<img src="/webp/owl-point.webp" alt="" class="apr-ex-owl" onerror="this.style.display=\'none\'">' +
       '<div class="apr-ex-bolha">' +
-      '<div class="apr-ex-instrucao">Traduza para o inglês:</div>' +
+      '<div class="apr-ex-instrucao">Traduza para o ' + _aprInfo().nome + ':</div>' +
       '<div class="apr-ex-pergunta' + _aprTamPergunta(p.pergunta) + '">' + p.pergunta + '</div>' +
       '</div></div>' +
       '<div class="apr-ex-area"><div class="apr-ex-opcoes" id="apr-place-opcoes"></div></div>';
@@ -767,7 +883,7 @@
   // (com o XP de cada uma), fecha o nivelamento e salva local + nuvem.
   // Retorna o XP concedido agora, só pra tela de resumo mostrar.
   function _aprAplicarPlacement(nivel) {
-    var en = _aprEstado.en;
+    var en = _aprProg();
     var unidades = _aprUnidades();
     var max = Math.max(0, Math.min(nivel, unidades.length));
     var xpGanho = 0;
@@ -793,7 +909,7 @@
   // "Começar do zero": pula o teste sem penalidade nenhuma — nível 0,
   // nivelamento fechado, menu normal com a u1 desbloqueada.
   function _aprPularPlacement() {
-    if (!_aprEstado.en.placementDone) _aprAplicarPlacement(0);
+    if (!_aprProg().placementDone) _aprAplicarPlacement(0);
     _aprPlacement = null;
     _aprPlacementFase = null;
     _aprPlacementRefazer = false;
@@ -859,7 +975,7 @@
     if (!wrap) return;
     var unidades = _aprUnidades();
     var atualIdx = _aprUnidadeAtualIdx();
-    var html = _aprHojeHtml(atualIdx);
+    var html = _aprIdiomasHtml() + _aprHojeHtml(atualIdx);
     unidades.forEach(function (u, idx) {
       var prog = _aprProgressoUnidade(u.id);
       var total = u.licoes.length;
@@ -897,6 +1013,9 @@
         _aprAvisar('Termine “' + unidades[atualIdx].titulo + '” para chegar aqui');
       });
     });
+    wrap.querySelectorAll('.apr-idiomas button').forEach(function (b) {
+      b.addEventListener('click', function () { if (b.dataset.idioma !== _aprIdioma) _aprTrocarIdioma(b.dataset.idioma); });
+    });
     var teste = document.getElementById('apr-menu-teste');
     if (teste) teste.addEventListener('click', function () { _aprMostrarPlacementIntro(true); });
     var cont = document.getElementById('apr-hoje-continuar');
@@ -912,6 +1031,12 @@
     if (typeof showToastSimples === 'function') showToastSimples(texto, '/webp/owl-tip.webp');
   }
 
+  function _aprIdiomasHtml() {
+    return '<div class="apr-idiomas" role="group" aria-label="Idioma">' + Object.keys(APR_IDIOMAS).map(function (id) {
+      return '<button type="button" data-idioma="' + id + '" aria-pressed="' + (id === _aprIdioma) + '">' + APR_IDIOMAS[id].bandeira + ' ' + APR_IDIOMAS[id].titulo + '</button>';
+    }).join('') + '</div>';
+  }
+
   // Os dois atalhos do topo do menu: a próxima lição e a revisão do dia.
   function _aprHojeHtml(atualIdx) {
     var html = '';
@@ -922,7 +1047,7 @@
       if (l) {
         html += '<button type="button" class="apr-hoje apr-hoje-continuar" id="apr-hoje-continuar" data-unidade="' + u.id + '" data-licao="' + l.id + '">' +
           '<span class="apr-hoje-ico"><i class="fa fa-play"></i></span>' +
-          '<span class="apr-hoje-txt"><b>' + (_aprTemProgresso(_aprEstado.en) ? 'Continuar' : 'Começar') + '</b><small>' + u.titulo + ' · ' + l.titulo + '</small></span></button>';
+          '<span class="apr-hoje-txt"><b>' + (_aprTemProgresso(_aprProg()) ? 'Continuar' : 'Começar') + '</b><small>' + u.titulo + ' · ' + l.titulo + '</small></span></button>';
       }
     }
     var aprendidas = _aprPalavrasAprendidas().length;
@@ -939,7 +1064,7 @@
   /* ── Revisão do dia (repetição espaçada) ───────────────────────
      Cada palavra tem uma caixa: acertou na data certa, sobe de caixa e
      demora mais pra voltar; errou, volta pra caixa 0 e fica pra hoje.
-     Guardado em _aprEstado.rev = { "Hello": [caixa, "AAAA-MM-DD"] }, só no
+     Guardado em _aprRev() = { "Hello": [caixa, "AAAA-MM-DD"] }, só no
      aparelho: a regra do Firestore não aceita campo novo, e a LISTA de
      palavras sai das lições concluídas (essas sim na nuvem). Trocar de
      celular só zera a agenda, nunca as palavras. ─────────────────── */
@@ -968,7 +1093,7 @@
 
   // Palavra aprendida antes desta revisão existir (ou pulada no teste de
   // nível) não tem agenda: conta como caixa 1, pra hoje.
-  function _aprRevItem(p) { return _aprEstado.rev[p.en] || [1, '']; }
+  function _aprRevItem(p) { return _aprRev()[p.en] || [1, '']; }
 
   function _aprFilaRevisao() {
     var hoje = _aprDataStr(0);
@@ -983,11 +1108,11 @@
   function _aprRevMarcar(p, acertou) {
     if (!p || !p.en) return;
     var hoje = _aprDataStr(0);
-    var item = _aprEstado.rev[p.en] || (_aprLicaoAtual && _aprLicaoAtual.revisao ? [1, ''] : [0, '']);
-    if (!acertou) _aprEstado.rev[p.en] = [0, hoje];
+    var item = _aprRev()[p.en] || (_aprLicaoAtual && _aprLicaoAtual.revisao ? [1, ''] : [0, '']);
+    if (!acertou) _aprRev()[p.en] = [0, hoje];
     else if (item[1] <= hoje) { // antes da hora, acertar não conta
       var caixa = Math.min(item[0] + 1, APR_REV_DIAS.length - 1);
-      _aprEstado.rev[p.en] = [caixa, _aprDataStr(APR_REV_DIAS[caixa])];
+      _aprRev()[p.en] = [caixa, _aprDataStr(APR_REV_DIAS[caixa])];
     }
     if (_aprLicaoAtual && _aprLicaoAtual.revisao) _aprSalvarLocal(); // sair no meio não perde
   }
@@ -1078,7 +1203,7 @@
   function _aprCriarLinhaPalavra(p) {
     var row = document.createElement('div');
     row.className = 'apr-voc-item';
-    row.innerHTML = '<div class="apr-voc-textos"><div class="apr-voc-en" lang="en">' + p.en + '</div><div class="apr-voc-pt">' + p.pt + '</div></div>';
+    row.innerHTML = '<div class="apr-voc-textos"><div class="apr-voc-en" lang="' + _aprIdioma + '">' + p.en + '</div><div class="apr-voc-pt">' + p.pt + '</div></div>';
     var som = _aprCriarBotaoAudio(p.en);
     if (som) {
       row.appendChild(som);
@@ -1119,7 +1244,7 @@
   }
 
   // Quase sinônimos: nunca aparecem como opção errada um do outro (as duas
-  // respostas estariam certas).
+  // respostas estariam certas). Os do espanhol moram no conteudo-es.js.
   var APR_PARECIDOS = [
     ['No problem', 'No worries', "You're welcome", "Don't worry"], ["I'm sorry", 'Excuse me'], ['Good night', 'At night'],
     ['I need', 'I would like'], ['I think so', 'I agree', "That's true"], ['Hello', 'Welcome!'], ['Near', 'Next to'],
@@ -1127,7 +1252,7 @@
     ['Can you send it?', 'Send me a message'], ['Goodbye', 'Take care', 'See you tomorrow'], ['Free delivery', 'The delivery']
   ];
   function _aprSaoParecidas(a, b) {
-    return APR_PARECIDOS.some(function (g) { return g.indexOf(a) !== -1 && g.indexOf(b) !== -1; });
+    return (_aprConteudo().parecidos || APR_PARECIDOS).some(function (g) { return g.indexOf(a) !== -1 && g.indexOf(b) !== -1; });
   }
 
   // Opções erradas que confundem de verdade: tamanho parecido, pergunta com
@@ -1186,7 +1311,7 @@
      a frase certa. Nome próprio, dia da semana em inglês e "I" ficam. */
   var APR_MAIUSCULAS = /^(I|I'm|I'll|Angatuba|Ana|Paulo|WhatsApp|Monday|Friday|Saturday|Sunday)$/;
   function _aprFicha(t) {
-    t = String(t).replace(/^[.,!?:;]+|[.,!?:;]+$/g, '');
+    t = String(t).replace(/^[.,!?¿¡:;]+|[.,!?:;]+$/g, '');
     return APR_MAIUSCULAS.test(t) ? t : t.toLowerCase();
   }
   function _aprFichas(lista) { return lista.map(_aprFicha).filter(function (t) { return t && t !== '—'; }); }
@@ -1194,7 +1319,8 @@
   // Forma única pra comparar: "por favor" e "amanhã" podem vir no começo ou
   // no fim ("Amanhã me manda uma mensagem" também está certo).
   var APR_MOVEIS = ['ontem', 'hoje', 'amanhã', 'mais tarde', 'semana que vem', 'de manhã', 'no sábado', 'na segunda-feira',
-    'yesterday', 'today', 'tomorrow', 'later', 'next week', 'in the morning', 'on saturday', 'on monday'];
+    'yesterday', 'today', 'tomorrow', 'later', 'next week', 'in the morning', 'on saturday', 'on monday',
+    'ayer', 'hoy', 'mañana', 'más tarde', 'la próxima semana', 'por la mañana', 'el lunes'];
   function _aprFraseCanonica(fichas) {
     var f = ' ' + fichas.join(' ').toLowerCase() + ' ';
     ['por favor', 'please'].forEach(function (c) { if (f.indexOf(' ' + c + ' ') !== -1) f = f.replace(' ' + c + ' ', ' ') + c + ' '; });
@@ -1211,7 +1337,9 @@
     }
     var partes = _aprFichas(fr.en.split(' '));
     var usadas = partes.map(function (t) { return t.toLowerCase(); }), extras = [];
-    var curtas = ['a', 'an', 'the', 'is', 'it', "it's", 'i', "i'm", "i'll", 'to', 'of', 'in', 'on', 'at', 'please'];
+    var curtas = _aprIdioma === 'es'
+      ? ['a', 'el', 'la', 'los', 'las', 'un', 'una', 'de', 'en', 'y', 'o', 'es', 'mi', 'con', 'para', 'por', 'se', 'me', 'te', 'tu', 'que', 'muy']
+      : ['a', 'an', 'the', 'is', 'it', "it's", 'i', "i'm", "i'll", 'to', 'of', 'in', 'on', 'at', 'please'];
     _aprEmbaralhar(_aprPalavrasDaLicao(licao)).forEach(function (p) {
       _aprFichas(p.en.split(' ')).forEach(function (t) {
         var k = t.toLowerCase();
@@ -1316,7 +1444,7 @@
       '<div class="apr-voc-lista" id="apr-voc-lista"></div>' +
       (passo.exemplo
         ? '<div class="apr-exemplo"><div class="apr-exemplo-label">Exemplo</div>' +
-          '<div class="apr-exemplo-row"><div class="apr-exemplo-en" lang="en">' + passo.exemplo.en + '</div></div>' +
+          '<div class="apr-exemplo-row"><div class="apr-exemplo-en" lang="' + _aprIdioma + '">' + passo.exemplo.en + '</div></div>' +
           '<div class="apr-exemplo-pt">' + passo.exemplo.pt + '</div></div>'
         : '') +
       (passo.dica ? '<div class="apr-dica"><i class="fa fa-lightbulb"></i><span>' + passo.dica + '</span></div>' : '');
@@ -1535,8 +1663,12 @@
     else if (ex.tipo === 'formar') _aprRenderFormar(bolha, area, ex);
   }
 
-  // Frase longa em letra grande empurrava o botão de som pra fora da tela.
-  function _aprTamPergunta(t) { return t.length > 22 ? ' apr-ex-pergunta-p' : (t.length > 11 ? ' apr-ex-pergunta-m' : ''); }
+  // Letra menor pra frase longa (empurrava o botão de som pra fora da tela)
+  // e pra palavra comprida ("Obrigado" quebrava no meio).
+  function _aprTamPergunta(t) {
+    var maior = Math.max.apply(null, t.split(/[ -]/).map(function (x) { return x.length; }));
+    return t.length > 22 || maior > 9 ? ' apr-ex-pergunta-p' : (t.length > 11 || maior > 5 ? ' apr-ex-pergunta-m' : '');
+  }
 
   // Só o som e 4 opções em inglês. "Não posso ouvir agora" troca este
   // passo (e os próximos de ouvir) por uma múltipla escolha comum.
@@ -1570,12 +1702,12 @@
   // en-pt, nas opções quando pt-en (a própria _aprMontarOpcoes decide).
   function _aprRenderEscolha(bolha, area, ex) {
     var enPt = (ex.direcao === 'en-pt');
-    var pergLabel = enPt ? 'Traduza para o português:' : 'Traduza para o inglês:';
+    var pergLabel = enPt ? 'Traduza para o português:' : 'Traduza para o ' + _aprInfo().nome + ':';
     var audioPergunta = enPt ? _aprCriarBotaoAudio(ex.pergunta) : null;
     if (audioPergunta) {
       bolha.innerHTML =
         '<div class="apr-ex-instrucao">' + pergLabel + '</div>' +
-        '<div class="apr-ex-pergunta-row"><div class="apr-ex-pergunta' + _aprTamPergunta(ex.pergunta) + '" lang="en">' + ex.pergunta + '</div></div>';
+        '<div class="apr-ex-pergunta-row"><div class="apr-ex-pergunta' + _aprTamPergunta(ex.pergunta) + '" lang="' + _aprIdioma + '">' + ex.pergunta + '</div></div>';
       bolha.querySelector('.apr-ex-pergunta-row').appendChild(audioPergunta);
     } else {
       bolha.innerHTML =
@@ -1797,7 +1929,7 @@
     });
     direita.forEach(function (valor) {
       var item = criarItemComAudio(valor);
-      item.btn.lang = 'en';
+      item.btn.lang = _aprIdioma;
       item.btn.addEventListener('click', function () { tocar('dir', valor, item.btn); });
       colDir.appendChild(item.el);
     });
@@ -1810,11 +1942,11 @@
   function _aprRenderFormar(bolha, area, ex) {
     var partes = ex.partes || [];
     var todas = _aprEmbaralhar(partes.concat(ex.distratores || []));
-    var emIngles = ex.lingua === 'en';
-    var audioPergunta = emIngles ? null : _aprCriarBotaoAudio(ex.falar);
+    var noIdioma = ex.lingua === 'en';
+    var audioPergunta = noIdioma ? null : _aprCriarBotaoAudio(ex.falar);
 
     bolha.innerHTML =
-      '<div class="apr-ex-instrucao">Monte a frase em ' + (emIngles ? 'inglês' : 'português') + ':</div>' +
+      '<div class="apr-ex-instrucao">Monte a frase em ' + (noIdioma ? _aprInfo().nome : 'português') + ':</div>' +
       '<div class="apr-ex-pergunta-row"><div class="apr-ex-pergunta apr-ex-frase">' + ex.mostrar + '</div></div>';
     if (audioPergunta) bolha.querySelector('.apr-ex-pergunta-row').appendChild(audioPergunta);
 
@@ -1836,7 +1968,7 @@
         if (chip.disabled) return;
         chip.disabled = true;
         chip.classList.add('apr-formar-chip-usado');
-        if (emIngles && typeof _uiSonsLigados === 'function' && _uiSonsLigados()) _aprFalar(palavra);
+        if (noIdioma && typeof _uiSonsLigados === 'function' && _uiSonsLigados()) _aprFalar(palavra);
         var chipMontada = document.createElement('button');
         chipMontada.type = 'button';
         chipMontada.className = 'apr-formar-chip apr-formar-chip-montada';
@@ -1861,7 +1993,7 @@
     _aprExVerificarFn = function () {
       var resposta = _aprFraseCanonica(montadas());
       var certo = [partes.join(' ')].concat(ex.aceitas).some(function (f) { return _aprFraseCanonica(f.split(' ')) === resposta; });
-      if (certo && emIngles) _aprFalarSozinho(ex.falar);
+      if (certo && noIdioma) _aprFalarSozinho(ex.falar);
       bancoEl.querySelectorAll('.apr-formar-chip').forEach(function (c) { c.disabled = true; });
       montEl.querySelectorAll('.apr-formar-chip').forEach(function (c) { c.disabled = true; });
       montEl.classList.add(certo ? 'apr-formar-certa' : 'apr-formar-errada');
@@ -1880,7 +2012,7 @@
   /* ── Conclusão da lição: grava XP/ofensiva e mostra resultado ── */
   function _aprConcluirLicao() {
     var L = _aprLicaoAtual, unidadeId = L.unidadeId;
-    var en = _aprEstado.en;
+    var en = _aprProg();
     var jaFeita = L.revisao, fechouUnidade = false;
     if (!L.revisao) {
       var prog = en.units[unidadeId] || (en.units[unidadeId] = { completedLessons: [], xp: 0 });
@@ -1893,7 +2025,7 @@
     }
     var xp = jaFeita ? APR_XP_TREINO : APR_XP_POR_LICAO;
     en.totalXp = (en.totalXp || 0) + xp;
-    var subiu = _aprRegistrarStreak(en);
+    var subiu = _aprRegistrarStreak();
     _aprSalvarLocal();
     _aprSalvarNuvem();
 
@@ -1943,7 +2075,7 @@
         (subiu ? '<div class="apr-resultado-stat"><span>🔥</span>' + en.streak + (en.streak === 1 ? ' dia' : ' dias') + '</div>' : '') +
         '</div>' +
         (L.errosPalavras.length
-          ? '<div class="apr-resultado-olho"><b>Para ficar de olho</b>' + L.errosPalavras.slice(0, 4).map(function (p) { return '<div><span lang="en">' + p.en + '</span> = ' + p.pt + '</div>'; }).join('') + '</div>'
+          ? '<div class="apr-resultado-olho"><b>Para ficar de olho</b>' + L.errosPalavras.slice(0, 4).map(function (p) { return '<div><span lang="' + _aprIdioma + '">' + p.en + '</span> = ' + p.pt + '</div>'; }).join('') + '</div>'
           : '') +
         '<div class="apr-place-acoes">' +
         (seguir ? '<button type="button" class="apr-resultado-btn" id="apr-resultado-seguir">' + seguir.texto + '</button>' : '') +

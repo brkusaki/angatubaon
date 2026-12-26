@@ -8066,6 +8066,22 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
    na unidade atual, a coruja aparece de verdade (personagem, não só
    decoração) — sensação de "seção" do curso, não item de lista. */
 .apr-menu-unidades { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
+/* Troca de idioma (topo do menu) e a escolha da primeira visita */
+.apr-idiomas { display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--border); }
+.apr-idiomas button {
+  flex: 1; min-height: 42px; border: none; border-radius: 999px; background: none; color: var(--muted); cursor: pointer;
+  font-family: var(--font-b); font-size: 14.5px; font-weight: 700; -webkit-tap-highlight-color: transparent;
+}
+.apr-idiomas button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.apr-escolha-idioma { display: flex; gap: 12px; width: 100%; max-width: 360px; margin: 6px 0 18px; }
+.apr-escolha-idioma button {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 8px; cursor: pointer;
+  border-radius: 20px; border: 2px solid var(--border); background: var(--surface); color: var(--text);
+  font-family: var(--font-b); font-size: 17px; font-weight: 800; -webkit-tap-highlight-color: transparent; transition: transform .12s ease;
+}
+.apr-escolha-idioma button:active { transform: scale(.97); }
+.apr-escolha-idioma span { font-size: 42px; line-height: 1.1; }
+.apr-idiomas button:focus-visible, .apr-escolha-idioma button:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
 /* Atalhos do topo: próxima lição + revisão do dia */
 .apr-hoje-linha { display: flex; flex-direction: column; gap: 10px; }
 .apr-hoje {
@@ -8265,9 +8281,10 @@ body.games-fs-open #jogo-baralho.brl-em-jogo .jogo-voltar i {
 .apr-ex-area { position: relative; z-index: 1; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; }
 .apr-ex-instrucao { font-size: 12.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px; }
 .apr-ex-pergunta-row { display: flex; align-items: center; gap: 10px; }
-.apr-ex-pergunta { flex: 1; min-width: 0; overflow-wrap: break-word; font-family: var(--font-h); font-size: 1.7rem; font-weight: 800; color: var(--text); line-height: 1.2; }
-.apr-ex-pergunta.apr-ex-pergunta-m { font-size: 1.2rem; line-height: 1.3; }
-.apr-ex-pergunta.apr-ex-pergunta-p { font-size: 1.02rem; line-height: 1.35; }
+.apr-ex-pergunta { flex: 1; min-width: 0; overflow-wrap: break-word; font-family: var(--font-b); font-size: 1.7rem; font-weight: 800; color: var(--text); line-height: 1.2; }
+/* DM Sans em todos: a Syne é larga demais e quebrava palavra no meio */
+.apr-ex-pergunta.apr-ex-pergunta-m { font-size: 1.4rem; line-height: 1.25; }
+.apr-ex-pergunta.apr-ex-pergunta-p { font-size: 1.15rem; line-height: 1.35; }
 .apr-ex-frase { font-family: var(--font-b); font-size: 1.2rem; font-weight: 600; line-height: 1.4; }
 /* "O que você ouviu?" */
 .apr-ouvir-botoes { display: flex; gap: 10px; }
@@ -8533,6 +8550,14 @@ body.light-mode .apr-audio-btn, body.light-mode .apr-par-item.apr-par-selecionad
 body.light-mode .apr-par-item.apr-par-certa, body.light-mode .apr-ex-opt.apr-certa { color: #15803d; }
 body.light-mode .apr-ex-opt.apr-errada { color: #b91c1c; }
 body.light-mode #apr-streak-num { color: #c2410c; }
+
+/* Celular bem estreito: a palavra mais comprida cabe ao lado do som */
+@media (max-width: 340px) {
+  .apr-ex-topo { gap: 8px; }
+  .apr-ex-bolha { padding: 12px; }
+  .apr-ex-pergunta-row { gap: 6px; }
+  .apr-ex-pergunta-row .apr-audio-btn { width: 40px; }
+}
 
 /* Celular baixo: menos coruja, mais exercício */
 @media (max-height: 620px) {

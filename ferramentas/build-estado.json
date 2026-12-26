@@ -1,9 +1,10 @@
 {
- "versaoSW": 760,
+ "versaoSW": 765,
  "hashes": {
   "404.html": "3c7341e02f5e1f08",
+  "Aprender/conteudo-es.js": "7b405b0d379bae1f",
   "Aprender/conteudo.js": "f323f902cd2a4f19",
-  "Aprender/hub.js": "e42208021ab794a3",
+  "Aprender/hub.js": "ce663cfc41583aa4",
   "Biblioteca/biblioteca.css": "f9da5bb06d4b7cfc",
   "Biblioteca/hub.js": "110f7ff594dbee51",
   "Jogos/2048.css": "e7e60920cdbb0bee",
@@ -82,7 +83,7 @@
   "offline.html": "b710016856bc3225",
   "privacidade.html": "be26a48acd997c2c",
   "social.js": "13e63d1900b1705f",
-  "styles.css": "a54a7940963b43d4",
+  "styles.css": "f6e5849535952986",
   "termos.html": "d89a3d33d6264e38",
   "vendor/leaflet/leaflet.css": "340720efc35ef5dd"
  }

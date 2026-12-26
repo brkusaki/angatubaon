@@ -214,8 +214,30 @@ service cloud.firestore {
         && u.xp >= 0
         && u.xp <= 100000;
     }
+    // Espanhol ("es"): mesmo formato do "en", com a validacao ENXUTA de
+    // proposito. Repetir a completa pra dois idiomas chega perto do corte
+    // de 1.000 expressoes do Firestore (ver statsEntradaValida abaixo). O
+    // app sempre grava as dez unidades, entao aqui nenhuma e opcional.
+    function unidadeEnxutaValida(u) {
+      return u.size() == 2 && u.completedLessons.size() <= 50 && u.xp is int;
+    }
+    function espanholValido(p) {
+      return p.keys().hasOnly(['totalXp', 'streak', 'lastDate', 'placementDone', 'placementLevel', 'units'])
+        && p.totalXp is int && p.totalXp <= 1000000
+        && p.streak is int && p.streak <= 100000
+        && (p.lastDate == null || p.lastDate.size() <= 10)
+        && p.placementDone is bool
+        && p.placementLevel is int
+        && p.units.size() == 10
+        && unidadeEnxutaValida(p.units.u1) && unidadeEnxutaValida(p.units.u2)
+        && unidadeEnxutaValida(p.units.u3) && unidadeEnxutaValida(p.units.u4)
+        && unidadeEnxutaValida(p.units.u5) && unidadeEnxutaValida(p.units.u6)
+        && unidadeEnxutaValida(p.units.u7) && unidadeEnxutaValida(p.units.u8)
+        && unidadeEnxutaValida(p.units.u9) && unidadeEnxutaValida(p.units.u10);
+    }
     function langProgressValido(dados) {
-      return dados.keys().hasOnly(['en', 'atualizadoEm'])
+      return dados.keys().hasOnly(['en', 'es', 'atualizadoEm'])
+        && (!dados.keys().hasAny(['es']) || espanholValido(dados.es))
         && dados.en is map
         && dados.en.keys().hasOnly(['totalXp', 'streak', 'lastDate', 'placementDone', 'placementLevel', 'units'])
         && dados.en.totalXp is int && dados.en.totalXp >= 0 && dados.en.totalXp <= 1000000

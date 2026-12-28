@@ -2846,6 +2846,34 @@
   }
   function medIcone(m) { return m ? '<span class="np-med np-med-' + m + '">' + (m === 'ouro' ? 'Ouro' : m === 'prata' ? 'Prata' : 'Bronze') + '</span>' : ''; }
 
+  // Medidor de quadro: só aparece com ?medir no endereço. Desenha sempre os
+  // mesmos pontos da estrada, sem a trava de 60/120 quadros da tela.
+  var MEDIR = /[?&]medir\b/.test(location.search);
+  var medida = '';
+  function medirQuadros() {
+    var gl = G.renderer.getContext(), px = new Uint8Array(4), t = [], camAntes = cfg.camera;
+    cfg.camera = 'atras';
+    estado = 'correndo';   // liga o retrovisor, como na corrida
+    for (var volta = 0; volta < 2; volta++) [380, 880, 1480, 2180, 2980].forEach(function (s) {
+      posicionarCarroEm(Math.min(s, R.fim - 50));
+      atualizarChao(carro.x, carro.z, true);
+      camInstantanea = true; G.cam.fov = 64;
+      for (var i = 0; i < 35; i++) {
+        var a = performance.now();
+        quadroVisual(1 / 60); renderizar();
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // espera a placa de vídeo terminar
+        if (i >= 5) t.push(performance.now() - a);   // os 5 primeiros aquecem
+      }
+    });
+    cfg.camera = camAntes;
+    t.sort(function (x, y) { return x - y; });
+    var ms = function (p) { return t[Math.floor(t.length * p)].toFixed(1).replace('.', ','); };
+    medida = (cfg.grafico === 'alto' ? 'Alto' : cfg.grafico === 'medio' ? 'Médio' : 'Leve') +
+      ': ' + ms(0.5) + ' ms por quadro (pior 5%: ' + ms(0.95) + ') · ' +
+      G.rtCena.width + '×' + G.rtCena.height + ' · ' + R.def.nome;
+    preview(); telaTitulo();
+  }
+
   function telaTitulo() {
     estado = 'titulo';
     partida(false);
@@ -2872,7 +2900,9 @@
       '<div class="np-botoes">' +
         '<button type="button" class="np-btn np-btn-pri" data-a="dirigir"' + (livre ? '' : ' disabled') + '><i class="fa fa-car"></i> Dirigir</button>' +
         '<button type="button" class="np-btn" data-a="ajuda"><i class="fa fa-circle-question"></i> Como jogar</button>' +
-      '</div>', 'np-titulo');
+        (MEDIR ? '<button type="button" class="np-btn" data-a="medir"><i class="fa fa-gauge-high"></i> Medir</button>' : '') +
+      '</div>' +
+      (MEDIR && medida ? '<div class="np-rota-rec">' + medida + '</div>' : ''), 'np-titulo');
   }
 
   function telaAjuda() {
@@ -2948,6 +2978,7 @@
     else if (a === 'rotaProx') trocarRota(1);
     else if (a === 'retry') comecar(corrida.km);
     else if (a === 'ajuda') telaAjuda();
+    else if (a === 'medir') { b.disabled = true; b.textContent = 'Medindo…'; setTimeout(medirQuadros, 60); }
     else if (a === 'titulo') { preview(); telaTitulo(); }
   }
 

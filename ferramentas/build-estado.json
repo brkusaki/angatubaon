@@ -1,5 +1,5 @@
 {
- "versaoSW": 771,
+ "versaoSW": 772,
  "hashes": {
   "404.html": "3c7341e02f5e1f08",
   "Aprender/aprender.css": "0f55b9f8844ec974",
@@ -43,7 +43,7 @@
   "Jogos/maquina3d.js": "fbee8e50c921978d",
   "Jogos/multiplayer.js": "8bc2153091e334dc",
   "Jogos/naopare.css": "821aa6ffe0d4525c",
-  "Jogos/naopare.js": "72e2b8d003515a3c",
+  "Jogos/naopare.js": "b3773007bc3434d7",
   "Jogos/negocios.css": "5257bc446fd92750",
   "Jogos/negocios.js": "098c57c12dd72a2c",
   "Jogos/party.css": "e0a63480691e7c3f",

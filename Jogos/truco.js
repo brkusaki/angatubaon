@@ -132,16 +132,11 @@
       sem pedido", que não valia a complexidade extra nesta rodada.
    5. Bot do modo solo: na vez dele joga a carta mais fraca que mata a
       maior carta da mesa (ou a mais fraca da mão, se nenhuma mata ou
-      se ele abre a vaza) e nunca pede truco sozinho nem joga carta
-      escondida — isso segue simples de propósito. O que ele já faz
-      com alguma personalidade é RESPONDER a truco (ver
-      _botResponderAumento): mede manilha/3 na mão e vazas ganhas
-      antes de decidir, corre bastante em pedido alto quando está
-      atrás, e ainda tem 10% de coragem pra aceitar do mesmo jeito.
-      Pausas de 1,6-2,2s (_pausaBot) e balões de comentário
-      (_balaoDoBot) completam o ritmo de mesa. Falta blefe de verdade
-      (pedir truco com mão ruim) e contagem de cartas — dá pra evoluir
-      sem mudar a integração.
+      se ele abre a vaza) e nunca joga carta escondida. Truco ele pede,
+      aumenta e blefa (ver _chanceDoBot): estima a chance de ganhar a
+      mão sem olhar as cartas do humano e decide por ela, com sorte no
+      meio pra não ficar previsível. Falta aprender o jeito de quem
+      joga contra ele (ex.: quem blefa muito).
    ══════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -756,9 +751,8 @@
   /* ═══════════════ 3.5. MODO SOLO: BOT LOCAL "CORUJA" (só anfitrião) ═══
      Chamado a partir de _salvarGame() — todo lugar que muda _g e persiste
      já passa por ali, então é o único ponto que precisa "acordar" o bot.
-     O bot só REAGE (joga carta na vez dele, ou responde a um pedido de
-     aumento do time do humano); nunca pede truco por conta própria (ver
-     pendência 5 no cabeçalho). Usa _processarAcao() com um uid sintético
+     Na vez dele o bot joga uma carta ou pede truco; no pedido do humano,
+     aceita, corre ou aumenta. Usa _processarAcao() com um uid sintético
      — pro resto das regras, o bot é só mais um jogador. */
 
   function _talvezAgirComoBot() {
@@ -840,51 +834,104 @@
     _balaoDoBot(timeVencedor === timeBot ? 'fimMao' : 'botPerdeu', 0.25);
   }
 
+  /* Chance (0 a 1) de o bot ganhar a mão. Sorteia várias mãos possíveis
+     pro humano entre as cartas que o bot NÃO viu e termina a mão em cada
+     uma. Não olha as cartas de verdade do humano: a mão dele está no _g
+     (este aparelho é o anfitrião), e espiar seria trapaça. */
+  function _chanceDoBot() {
+    var RODADAS = 150;
+    var jogadores = _jogadoresEfetivos();
+    var timeBot = _timeDoUid(_BOT_UID, jogadores);
+    var uidHumano = Object.keys(jogadores).filter(function (u) { return u !== _BOT_UID; })[0];
+    var minhaMao = _g.maos[_BOT_UID] || [];
+    var mesa = _g.cartasNaMesa || [];
+    var vistas = minhaMao.concat([_g.vira], _g.descarte || [], mesa.map(function (e) { return e.escondida ? '' : e.carta; }));
+    var ocultas = _criarBaralho().filter(function (c) { return vistas.indexOf(c) < 0; });
+    var qtdHumano = (_g.maos[uidHumano] || []).length; // só a quantidade
+    var ganhou = 0;
+
+    // Mata com a mais fraca que mata; se não dá (ou abre a vaza), a mais fraca.
+    function joga(mao, contra) {
+      var mata = contra === null ? [] : mao.filter(function (c) { return _poder(c, _g.manilha) > contra; });
+      var c = _cartaMaisFraca(mata.length ? mata : mao);
+      mao.splice(mao.indexOf(c), 1);
+      return c;
+    }
+
+    for (var r = 0; r < RODADAS; r++) {
+      var sorteio = _embaralhar(ocultas.slice());
+      var maos = {};
+      maos[_BOT_UID] = minhaMao.slice();
+      maos[uidHumano] = sorteio.slice(0, qtdHumano);
+      var vazas = (_g.vazasResultados || []).slice();
+      var naMesa = mesa.slice();
+      var vez = _g.vez, lider = _g.liderVaza, venc = null;
+      while (!venc && (maos[_BOT_UID].length || maos[uidHumano].length)) {
+        while (naMesa.length < 2) {
+          var outra = naMesa[0];
+          var carta = joga(maos[vez], outra && !outra.escondida ? _poder(outra.carta, _g.manilha) : null);
+          naMesa.push({ uid: vez, carta: carta });
+          vez = vez === _BOT_UID ? uidHumano : _BOT_UID;
+        }
+        var res = _avaliarVaza(naMesa, _g.manilha, jogadores);
+        naMesa = [];
+        vazas.push(res.time);
+        lider = vez = res.uid || lider;
+        venc = _avaliarMao(vazas, _g.timeDaMao);
+      }
+      if (venc === timeBot) ganhou++;
+    }
+    return ganhou / RODADAS;
+  }
+
+  // Na vez dele: pede truco com mão boa (nem sempre, senão entrega), com média às
+  // vezes, e de vez em quando com mão ruim (blefe). Não pede se os pontos
+  // que já valem bastam pra fechar a partida, porque só daria chance ao outro.
+  function _botQuerPedir(timeBot) {
+    if (!_meuTeamPodeServidor(_g, timeBot)) return false;
+    if ((_g.pontuacao[timeBot] || 0) + _g.apostaAtual >= PONTOS_PARTIDA) return false;
+    var chance = _chanceDoBot();
+    var vontade = chance >= 0.72 ? 0.30 : chance >= 0.55 ? 0.08 : chance <= 0.30 ? 0.05 : 0.02;
+    if (_g.apostaAtual > 1) vontade *= 0.6; // pedir 6 pra cima é mais raro
+    return Math.random() < vontade;
+  }
+
   function _botJogarCarta() {
     if (!_solo || !_g || _g.vez !== _BOT_UID || _g.pedidoTruco || _g.vencedorMao || _g.vencedorPartida) return;
     var mao = (_g.maos && _g.maos[_BOT_UID]) || [];
     if (!mao.length) return;
+    if (_botQuerPedir(_timeDoUid(_BOT_UID, _jogadoresEfetivos()))) {
+      _processarAcao({ uid: _BOT_UID, tipo: 'pedirAumento', payload: {} });
+      return; // a carta sai depois que o humano aceitar (_salvarGame acorda o bot de novo)
+    }
     _processarAcao({ uid: _BOT_UID, tipo: 'jogarCarta', payload: { carta: _escolherCartaBot(mao), escondida: false } });
   }
 
-  /* Resposta ao truco (v2) — a v1 aceitava quase tudo, o que fazia o bot
-     parecer um caixa eletrônico. Agora ele mede a mão antes:
-       - pedido alto (9 ou 12) sem estar ganhando as vazas  -> corre em 85%;
-       - pedido de 6 com mão fraca (sem manilha e sem 3)    -> corre em 60%;
-       - tem manilha OU está ganhando em vazas              -> aceita sempre;
-       - e em 10% das vezes que decidiu correr, aceita assim mesmo — é a
-         dose de coragem/blefe que faz o bot não ser 100% previsível.
-     Ordem importa: a checagem de "tem manilha / está ganhando" vem depois
-     das de medo, justamente pra poder anular as duas. */
+  /* Resposta ao truco (v3). Correr custa o que já valia; aceitar arrisca o
+     valor novo. A conta "vale a pena aceitar?" dá uma chance mínima de
+     ganhar (33% no truco simples, menos nos pedidos altos). Quem pede costuma
+     ter mão melhor que a média, então a chance estimada leva um desconto, e
+     um sorteio pequeno evita que o bot seja previsível. */
   function _botResponderAumento() {
     if (!_solo || !_g || !_g.pedidoTruco) return;
     var timeBot = _timeDoUid(_BOT_UID, _jogadoresEfetivos());
     if (!timeBot || _g.pedidoTruco.time === timeBot) return; // pedido não é do time adversário do bot
 
-    var vazasBot = (_g.vazasResultados || []).filter(function (v) { return v === timeBot; }).length;
-    var vazasHumano = (_g.vazasResultados || []).filter(function (v) { return v && v !== timeBot; }).length;
-    var ganhando = vazasBot > vazasHumano;
-
-    var mao = (_g.maos && _g.maos[_BOT_UID]) || [];
-    var temManilha = mao.some(function (c) { return _ehManilha(c, _g.manilha); });
-    var temTres = mao.some(function (c) { return _valorCarta(c) === '3'; });
     var valor = _g.pedidoTruco.valor;
+    var pontosHumano = _g.pontuacao[_timeAdversario(timeBot)] || 0;
+    var chance = _chanceDoBot();
+    var desconto = valor === 3 ? 0.12 : 0.22; // pedido alto assusta mais
+    var minima = (1 - _g.apostaAtual / valor) / 2;
+    var palpite = chance - desconto + (Math.random() - 0.5) * 0.16;
+    var resposta = palpite >= minima ? 'aceitar' : 'correr';
 
-    var maoFraca = !temManilha && !temTres;
-    var correr = false;
-    if (valor >= 9 && !ganhando) correr = Math.random() < 0.85;
-    else if (valor === 6 && maoFraca) correr = Math.random() < 0.60;
-    // O truco simples (3) é o pedido que MAIS acontece — depois de aceitar
-    // uma vez, o adversário nem pode repedir na mesma mão (ver pendência 4),
-    // então quase todo pedido que o bot vê é um "TRUCO!" seco. Sem um caso
-    // pra ele aqui, o bot aceitava 100% deles: era essa a sensação de
-    // "aceita tudo". Correr custa 1 ponto; aceitar e perder custa 3, então
-    // fugir com mão ruim é a jogada certa, não covardia.
-    else if (valor === 3 && !ganhando) correr = Math.random() < (maoFraca ? 0.45 : 0.20);
-    if (temManilha || ganhando) correr = false;
-    if (correr && Math.random() < 0.10) correr = false; // coragem
+    // Correr entregaria a partida: aí não tem o que perder.
+    if (pontosHumano + _g.apostaAtual >= PONTOS_PARTIDA) resposta = 'aceitar';
+    // Aumenta com mão muito boa; raramente, no lugar de correr, é blefe.
+    var podeAumentar = _proximoValorAposta(valor) && (_g.pontuacao[timeBot] || 0) + valor < PONTOS_PARTIDA;
+    if (podeAumentar && Math.random() < (chance >= 0.80 ? 0.45 : resposta === 'correr' ? 0.05 : 0)) resposta = 'aumentar';
 
-    _processarAcao({ uid: _BOT_UID, tipo: 'responderAumento', payload: { resposta: correr ? 'correr' : 'aceitar' } });
+    _processarAcao({ uid: _BOT_UID, tipo: 'responderAumento', payload: { resposta: resposta } });
   }
 
   /* ═══════════════ 4. QUALQUER CLIENTE: EMPURRAR AÇÕES ═══════════════ */

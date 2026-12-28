@@ -1,5 +1,5 @@
 {
- "versaoSW": 769,
+ "versaoSW": 771,
  "hashes": {
   "404.html": "3c7341e02f5e1f08",
   "Aprender/aprender.css": "0f55b9f8844ec974",
@@ -67,7 +67,7 @@
   "Jogos/tanques.css": "97cbfaf969f984e9",
   "Jogos/tanques.js": "bf094c2ffdae37ab",
   "Jogos/truco.css": "97ef76b64dd0a343",
-  "Jogos/truco.js": "4eb4ca70e78d6e2c",
+  "Jogos/truco.js": "07c14427e7101c0e",
   "Jogos/uno.css": "bbedad49b0394005",
   "Jogos/uno.js": "dce5fdbce0a12d39",
   "Jogos/voo.css": "6698ecf86741edfb",
@@ -79,8 +79,8 @@
   "futebol-teste/gameplayfootball.worker.js": "3cc01a02d848abe6",
   "futebol-teste/index.html": "2c8fa2555dbfb54a",
   "futebol-teste/isolar.js": "017fd2f6bd3c2f3b",
-  "index.html": "289c03e2027fe4e9",
-  "lojista.js": "ae3228acd554efcb",
+  "index.html": "d6484510058a4028",
+  "lojista.js": "de6c1f052f70c7c9",
   "offline.html": "b710016856bc3225",
   "privacidade.html": "be26a48acd997c2c",
   "social.js": "13e63d1900b1705f",

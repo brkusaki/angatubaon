@@ -4812,6 +4812,37 @@
       return `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);font-size:11px;font-weight:700;color:var(--red);">` +
         `${dd}/${m}${dt === hj ? ' (hoje)' : ''}<button type="button" onclick="mlDiasFechadosRemover('${dt}')" aria-label="Remover" style="background:none;border:none;color:var(--red);font-size:13px;cursor:pointer;padding:0;line-height:1;">×</button></span>`;
     }).join('') : '<span style="font-size:11px;color:var(--muted);">Nenhum dia marcado.</span>';
+
+    // Próximos feriados que ainda não estão marcados: um toque marca.
+    const sug = document.getElementById('ml-fechados-sugestoes');
+    if (!sug) return;
+    const ano = +hj.slice(0, 4);
+    const limite = new Date(Date.parse(hj) + 75 * 86400000).toISOString().slice(0, 10);
+    const prox = _mlFeriados(ano).concat(_mlFeriados(ano + 1))
+      .filter(f => f.data >= hj && f.data <= limite && datas.indexOf(f.data) === -1).slice(0, 4);
+    sug.innerHTML = prox.length ? '<span style="font-size:11px;color:var(--muted);width:100%;">Próximos feriados (toque para marcar):</span>' + prox.map(f =>
+      `<button type="button" onclick="mlDiasFechadosAdd('${f.data}')" style="padding:7px 11px;border-radius:999px;background:var(--surface);border:1px dashed var(--border);color:var(--text);font-size:11px;font-weight:700;cursor:pointer;">+ ${f.data.slice(8)}/${f.data.slice(5, 7)} ${f.nome}</button>`
+    ).join('') : '';
+  }
+  // Feriados nacionais, de São Paulo (9/7) e de Angatuba (11/3), mais
+  // Carnaval e Corpus Christi, que não são feriado nacional mas muita loja fecha.
+  function _mlFeriados(ano) {
+    // Domingo de Páscoa (algoritmo de Meeus/Butcher)
+    const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100;
+    const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const soma = h + l - 7 * m + 114;
+    const pascoa = Date.UTC(ano, Math.floor(soma / 31) - 1, (soma % 31) + 1);
+    const movel = (dias, nome) => ({ data: new Date(pascoa + dias * 86400000).toISOString().slice(0, 10), nome });
+    const fixo = (md, nome) => ({ data: ano + '-' + md, nome });
+    return [
+      fixo('01-01', 'Ano-Novo'), movel(-47, 'Carnaval'), fixo('03-11', 'Aniversário de Angatuba'),
+      movel(-2, 'Sexta-feira Santa'), fixo('04-21', 'Tiradentes'), fixo('05-01', 'Dia do Trabalho'),
+      movel(60, 'Corpus Christi'), fixo('07-09', 'Revolução de 1932'), fixo('09-07', 'Independência'),
+      fixo('10-12', 'N. Sra. Aparecida'), fixo('11-02', 'Finados'), fixo('11-15', 'Proclamação da República'),
+      fixo('11-20', 'Consciência Negra'), fixo('12-25', 'Natal')
+    ].sort((x, y) => x.data < y.data ? -1 : 1);
   }
   async function _mlDiasFechadosSalvar(lista) {
     const json = await apiPost('lojaAtualizarDiasFechados', { token: _lojaToken, datas: lista.join(',') }, { timeout: 25000 });
@@ -4823,10 +4854,10 @@
     } catch (e) {}
     mlDiasFechadosRender(csv);
   }
-  window.mlDiasFechadosAdd = async function () {
+  window.mlDiasFechadosAdd = async function (sugerido) {
     const inp = document.getElementById('ml-fechados-data');
     const box = document.getElementById('ml-fechados-lista');
-    const v = inp ? inp.value : '';
+    const v = sugerido || (inp ? inp.value : '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { mlToast('Escolha a data primeiro.', 'erro'); return; }
     const atual = (box && box.dataset.datas) ? box.dataset.datas.split(',').filter(Boolean) : [];
     if (atual.indexOf(v) !== -1) return;
@@ -4888,7 +4919,7 @@
       const json = await apiPost('lojaGerarLinkLogin', { token: _lojaToken }, { timeout: 25000 });
       if (json.status !== 'ok' || !json.data || !json.data.code) throw new Error(json.msg || 'Falha ao gerar');
       const link = location.origin + '/?entrar=' + json.data.code;
-      if (typeof QRCode === 'undefined') await _injetarScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');
+      if (typeof QRCode === 'undefined') await _injetarScript('/vendor/qrcodejs/qrcode.min.js');
       const ov = document.createElement('div');
       ov.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;padding:16px;';
       ov.innerHTML =
@@ -4921,7 +4952,20 @@
     }
   };
 
-  // Gera um cartaz PNG (nome da loja + QR + link) para imprimir no balcão.
+  // Imagem com CORS (Cloudinary libera). Se o host não liberar, volta null em
+  // vez de "sujar" o canvas e travar o toBlob.
+  function _mlImgCors(src) {
+    return new Promise(ok => {
+      if (!src) return ok(null);
+      const im = new Image(); im.crossOrigin = 'anonymous';
+      const tempo = setTimeout(() => ok(null), 8000);
+      im.onload = () => { clearTimeout(tempo); ok(im.naturalWidth > 0 ? im : null); };
+      im.onerror = () => { clearTimeout(tempo); ok(null); };
+      im.src = src;
+    });
+  }
+
+  // Gera um cartaz PNG (nome, QR com o logo no meio) para imprimir no balcão.
   // A lib de QR só carrega quando o lojista pede (não pesa no app).
   window.mlBaixarQR = async function () {
     const btn = document.getElementById('ml-share-qr-btn');
@@ -4932,30 +4976,55 @@
     const rotulo = btn ? btn.innerHTML : '';
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Gerando…'; }
     try {
-      if (typeof QRCode === 'undefined') await _injetarScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');
-      const tmp = document.createElement('div');
-      new QRCode(tmp, { text: url, width: 760, height: 760, correctLevel: QRCode.CorrectLevel.M });
-      const qrCanvas = tmp.querySelector('canvas');
-      if (!qrCanvas) throw new Error('QR indisponível');
+      if (typeof QRCode === 'undefined') await _injetarScript('/vendor/qrcodejs/qrcode.min.js');
+      try { await Promise.all([document.fonts.load("800 80px 'Syne'"), document.fonts.load("700 40px 'DM Sans'")]); } catch (e) {}
+      const lj = _mlAcharLojaLocal(null, _lojaNome);
+      const [logo, coruja] = await Promise.all([_mlImgCors(lj && lj.logo), _mlImgCors('/webp/owl-phone.webp')]);
+      // Correção H (30%): sobra folga para o logo no meio sem atrapalhar a leitura.
+      const qr = new QRCode(document.createElement('div'), { text: url, width: 100, height: 100, correctLevel: QRCode.CorrectLevel.H })._oQRCode;
+      if (!qr) throw new Error('QR indisponível');
       const W = 1080, H = 1440;
       const c = document.createElement('canvas'); c.width = W; c.height = H;
       const g = c.getContext('2d');
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#111111'; g.textAlign = 'center';
-      g.font = 'bold 64px sans-serif';
-      let titulo = nome || 'Nossa loja';
-      while (g.measureText(titulo).width > W - 120 && titulo.length > 4) titulo = titulo.slice(0, -2);
-      if (titulo !== (nome || 'Nossa loja')) titulo = titulo.trim() + '…';
-      g.fillText(titulo, W / 2, 150);
-      g.font = '40px sans-serif'; g.fillStyle = '#444444';
-      g.fillText('Veja o cardápio e chame no WhatsApp', W / 2, 220);
-      g.drawImage(qrCanvas, (W - 760) / 2, 290, 760, 760);
-      g.font = 'bold 44px sans-serif'; g.fillStyle = '#e11d48';
-      g.fillText('📱 Aponte a câmera do celular', W / 2, 1140);
-      g.font = '34px sans-serif'; g.fillStyle = '#666666';
-      g.fillText(url.replace(/^https?:\/\//, ''), W / 2, 1210, W - 80);
-      g.font = 'bold 38px sans-serif'; g.fillStyle = '#111111';
-      g.fillText('AngatubaON', W / 2, 1350);
+      g.fillStyle = '#e11d48'; g.fillRect(0, 0, W, 300);
+      g.fillStyle = '#ffffff'; g.textAlign = 'center';
+      let tam = 84;
+      const titulo = nome || 'Nossa loja';
+      do { g.font = "800 " + tam + "px 'Syne', sans-serif"; tam -= 4; } while (g.measureText(titulo).width > W - 120 && tam > 40);
+      g.fillText(titulo, W / 2, 150, W - 120);
+      g.font = "700 40px 'DM Sans', sans-serif";
+      g.fillText((lj && Array.isArray(lj.cardapio) && lj.cardapio.length) ? 'Veja o cardápio e peça pelo WhatsApp' : 'Veja tudo da loja e chame no WhatsApp', W / 2, 225);
+
+      // QR: pontos de canto macio, cheios (redondos demais, alguns leitores não leem)
+      const n = qr.getModuleCount(), lado = 740, p = lado / n, x0 = (W - lado) / 2, y0 = 360;
+      const noCanto = (l, k) => (l < 7 && k < 7) || (l < 7 && k >= n - 7) || (l >= n - 7 && k < 7);
+      const meio = logo ? Math.ceil(n * 0.11) + 0.5 : 0; // metade do vão do logo, em pontos
+      g.fillStyle = '#111111';
+      for (let l = 0; l < n; l++) for (let k = 0; k < n; k++) {
+        if (!qr.isDark(l, k) || noCanto(l, k)) continue;
+        if (Math.abs(l + 0.5 - n / 2) < meio && Math.abs(k + 0.5 - n / 2) < meio) continue;
+        g.beginPath(); g.roundRect(x0 + k * p, y0 + l * p, p + 0.4, p + 0.4, p * 0.28); g.fill();
+      }
+      [[0, 0], [n - 7, 0], [0, n - 7]].forEach(([k, l]) => {
+        const x = x0 + k * p, y = y0 + l * p;
+        const caixa = (folga, lado7, raio, cor) => { g.fillStyle = cor; g.beginPath(); g.roundRect(x + folga * p, y + folga * p, lado7 * p, lado7 * p, raio * p); g.fill(); };
+        caixa(0, 7, 1.2, '#be123c'); caixa(1, 5, 0.6, '#ffffff'); caixa(2, 3, 0.6, '#be123c');
+      });
+      if (logo) {
+        const L = (meio * 2 - 0.8) * p, lx = (W - L) / 2, ly = y0 + (lado - L) / 2;
+        const r = Math.min(L / logo.naturalWidth, L / logo.naturalHeight), iw = logo.naturalWidth * r, ih = logo.naturalHeight * r;
+        g.save(); g.beginPath(); g.roundRect(lx, ly, L, L, L * 0.2); g.clip();
+        g.drawImage(logo, lx + (L - iw) / 2, ly + (L - ih) / 2, iw, ih); g.restore();
+      }
+      if (coruja) { const A = 270, L = A * coruja.naturalWidth / coruja.naturalHeight; g.drawImage(coruja, 195 - L / 2, 1140, L, A); }
+      g.textAlign = 'left';
+      g.font = "800 50px 'Syne', sans-serif"; g.fillStyle = '#be123c';
+      g.fillText('Aponte a câmera', 330, 1210, W - 390);
+      g.font = "700 34px 'DM Sans', sans-serif"; g.fillStyle = '#444444';
+      g.fillText('do celular para o código', 330, 1262, W - 390);
+      g.font = "700 36px 'DM Sans', sans-serif"; g.fillStyle = '#111111';
+      g.fillText('angatubaon.com.br', 330, 1330, W - 390);
       const blob = await new Promise(r => c.toBlob(r, 'image/png'));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -5324,9 +5393,100 @@ ${urlCard}`)}`;
     mlInitCapaDrag(mostrarHint); // garante init na 1ª vez; nas seguintes só atualiza cursor/hint
   }
 
+  // Recorte quadrado antes de enviar (logo e foto de item): arrasta com um
+  // dedo, dá zoom com dois ou na barra. Devolve o arquivo recortado, o
+  // original ("Usar inteira", ou se o navegador não abrir a foto) ou null
+  // se a pessoa cancelar.
+  function _mlRecortar(file) {
+    return new Promise(function (resolve) {
+      const src = URL.createObjectURL(file);
+      const img = new Image();
+      img.onerror = () => { URL.revokeObjectURL(src); resolve(file); };
+      img.onload = () => {
+        const T = Math.min(320, window.innerWidth - 64), iw = img.naturalWidth, ih = img.naturalHeight;
+        const cheio = T / Math.min(iw, ih);   // a foto cobre o quadrado
+        const inteiro = T / Math.max(iw, ih); // cabe inteira, com borda branca
+        let esc = cheio, x = (T - iw * esc) / 2, y = (T - ih * esc) / 2;
+        const ov = document.createElement('div');
+        ov.id = 'ml-recorte';
+        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Recortar foto');
+        ov.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;padding:16px;';
+        const bt = 'flex:1;padding:12px 6px;border-radius:10px;font-weight:700;font-size:12px;cursor:pointer;';
+        ov.innerHTML =
+          '<div style="background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;text-align:center;">' +
+            '<div style="font-family:var(--font-h);font-size:15px;font-weight:800;">Ajuste a foto</div>' +
+            '<div style="font-size:12px;color:var(--muted);margin:4px 0 12px;">Arraste para mover e use a barra para o zoom.</div>' +
+            '<div data-quadro style="position:relative;width:' + T + 'px;height:' + T + 'px;overflow:hidden;border-radius:14px;background:#fff;touch-action:none;cursor:move;margin:0 auto;"></div>' +
+            '<input type="range" min="0" max="100" aria-label="Zoom" style="width:100%;margin:14px 0 12px;accent-color:var(--red);" />' +
+            '<div style="display:flex;gap:8px;width:' + T + 'px;">' +
+              '<button type="button" data-acao="cancelar" style="' + bt + 'background:var(--surface2);border:1px solid var(--border);color:var(--text);">Cancelar</button>' +
+              '<button type="button" data-acao="inteira" style="' + bt + 'background:var(--surface2);border:1px solid var(--border);color:var(--text);">Usar inteira</button>' +
+              '<button type="button" data-acao="ok" style="' + bt + 'background:var(--red);border:none;color:#fff;">Pronto</button>' +
+            '</div>' +
+          '</div>';
+        const quadro = ov.querySelector('[data-quadro]'), barra = ov.querySelector('input');
+        img.alt = ''; img.draggable = false;
+        img.style.cssText = 'position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none;';
+        quadro.appendChild(img);
+        const zoomMax = cheio * 4;
+        // Sem deixar vão: maior que o quadro, prende nas bordas; menor, centraliza.
+        const prende = (v, tam) => tam <= T ? (T - tam) / 2 : Math.min(0, Math.max(T - tam, v));
+        const desenha = () => {
+          x = prende(x, iw * esc); y = prende(y, ih * esc);
+          img.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + esc + ')';
+          barra.value = 100 * Math.log(esc / inteiro) / Math.log(zoomMax / inteiro);
+        };
+        const zoom = (nova, cx, cy) => {
+          nova = Math.min(zoomMax, Math.max(inteiro, nova));
+          x = cx - (cx - x) * nova / esc; y = cy - (cy - y) * nova / esc; esc = nova;
+          desenha();
+        };
+        barra.addEventListener('input', () => zoom(inteiro * Math.pow(zoomMax / inteiro, barra.value / 100), T / 2, T / 2));
+        const dedos = new Map();
+        quadro.addEventListener('pointerdown', e => { quadro.setPointerCapture(e.pointerId); dedos.set(e.pointerId, e); });
+        quadro.addEventListener('pointermove', e => {
+          const antes = dedos.get(e.pointerId);
+          if (!antes) return;
+          const outro = [...dedos.values()].find(d => d.pointerId !== e.pointerId);
+          if (outro) {
+            const r = quadro.getBoundingClientRect();
+            const dist = d => Math.hypot(d.clientX - outro.clientX, d.clientY - outro.clientY) || 1;
+            zoom(esc * dist(e) / dist(antes), (e.clientX + outro.clientX) / 2 - r.left, (e.clientY + outro.clientY) / 2 - r.top);
+          } else { x += e.clientX - antes.clientX; y += e.clientY - antes.clientY; desenha(); }
+          dedos.set(e.pointerId, e);
+        });
+        ['pointerup', 'pointercancel'].forEach(ev => quadro.addEventListener(ev, e => dedos.delete(e.pointerId)));
+        const sair = res => { URL.revokeObjectURL(src); ov.remove(); resolve(res); };
+        ov.addEventListener('click', e => {
+          const acao = e.target.closest('[data-acao]')?.dataset.acao;
+          if (acao === 'cancelar') sair(null);
+          else if (acao === 'inteira') sair(file);
+          else if (acao === 'ok') {
+            // Não aumenta foto pequena além do que ela tem
+            const S = Math.round(Math.min(1000, Math.max(200, T / esc)));
+            const c = document.createElement('canvas'); c.width = c.height = S;
+            const g = c.getContext('2d'), k = S / T;
+            g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
+            g.imageSmoothingQuality = 'high';
+            g.drawImage(img, x * k, y * k, iw * esc * k, ih * esc * k);
+            c.toBlob(b => sair(b ? new File([b], 'recorte.jpg', { type: 'image/jpeg' }) : file), 'image/jpeg', 0.92);
+          }
+        });
+        desenha();
+        document.body.appendChild(ov);
+      };
+      img.src = src;
+    });
+  }
+
   async function mlUploadImagem(tipo, input) {
-    const file = input.files[0];
+    let file = input.files[0];
     if (!file) return;
+    if (tipo === 'logo') {
+      file = await _mlRecortar(file);
+      input.value = ''; // deixa escolher a mesma foto de novo
+      if (!file) return;
+    }
     const statusEl = document.getElementById(`ml-up-${tipo}-status`);
 
     // Preview local imediato
@@ -7157,7 +7317,10 @@ ${urlCard}`)}`;
   window.mlCardapioFotoLoteSelecionado = mlCardapioFotoLoteSelecionado;
 
   async function mlCardapioFotoPreview(input) {
-    const file = input.files[0];
+    let file = input.files[0];
+    if (!file) return;
+    file = await _mlRecortar(file);
+    input.value = '';
     if (!file) return;
     const prev = document.getElementById('ml-cardapio-foto-preview');
     const msgEl = document.getElementById('ml-cardapio-form-msg');

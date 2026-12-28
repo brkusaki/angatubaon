@@ -286,7 +286,39 @@ var APRENDER_CONTEUDO_ES = {
     { id: 'p18', unidade: 'u9', pergunta: 'Estou com pressa', opcoes: ['Tengo prisa', 'Estoy en camino', 'Ya llegué', 'No hay señal'], correta: 0 },
     { id: 'p19', unidade: 'u10', pergunta: 'Eu esqueci', opcoes: ['Perdí', 'Me olvidé', 'Encontré', 'Salí'], correta: 1 },
     { id: 'p20', unidade: 'u10', pergunta: 'Estou com sono', opcoes: ['Tengo hambre', 'Estoy contento', 'Tengo sueño', 'Estoy enojado'], correta: 2 }
-  ]
+  ],
+
+  // Figura de cada palavra (Aprender/img/figuras/<nome>.webp). "*" = clara o
+  // bastante pro exercício de escolher a figura.
+  figuras: {
+    "Hola": '1f44b*', "Buenos días": '1f305*', "Buenas noches": '1f319*', "¿Cómo estás?": '1f642', "Muy bien": '1f604', "Gracias": '1f490',
+    "Más o menos": '1f610', "Mucho gusto": '1f91d*', "Disculpa": '1f614', "No entiendo": '1f615*', "¿Puedes repetir?": '1f501*',
+    "Hasta mañana": '1f4c5', "Cuídate": '1faf6', "Uno": '31-fe0f-20e3', "Dos": '32-fe0f-20e3', "Tres": '33-fe0f-20e3', "Cuatro": '34-fe0f-20e3',
+    "Siete": '37-fe0f-20e3', "Ocho": '38-fe0f-20e3', "Nueve": '39-fe0f-20e3', "Diez": '1f51f', "¿Cuántos?": '1f9ee', "Medio kilo": '2696-fe0f*',
+    "Una docena": '1f95a*', "El cambio": '1fa99', "El billete": '1f4b5*', "La moneda": '1fa99*', "El pan": '1f35e*', "El pollo": '1f357*',
+    "El queso": '1f9c0*', "El huevo": '1f95a*', "El jugo": '1f9c3*', "La leche": '1f95b*', "La taza": '2615*', "La manzana": '1f34e*',
+    "La naranja": '1f34a*', "La papa": '1f954*', "La cebolla": '1f9c5*', "El menú": '1f4cb*', "La cuenta": '1f9fe*', "¡Qué rico!": '1f60b*',
+    "La propina": '1f4b0', "Para llevar": '1f961*', "Para comer aquí": '1f37d-fe0f*', "¿Cuánto cuesta?": '1f4b2', "Es muy caro": '1f4b8*',
+    "El descuento": '1f3f7-fe0f*', "En efectivo": '1f4b5*', "¿En qué puedo ayudarte?": '1f64b', "Bienvenido": '1f917', "Abierto": '1f513*',
+    "Cerrado": '1f512*', "La tienda": '1f3ea*', "¿Hacen envíos?": '1f6f5*', "Envío gratis": '1f381', "La tarjeta": '1f4b3*', "La factura": '1f9fe',
+    "¿Algo más?": '2795', "Se acabó": '1f4ed', "No funciona": '1f6ab*', "Ahora vuelvo": '23f3', "¿Dónde está?": '1f4cd', "Allí": '1f449*',
+    "La calle": '1f6e3-fe0f*', "La plaza": '26f2*', "La panadería": '1f956*', "La iglesia": '26ea*', "La escuela": '1f3eb*', "La oficina": '1f3e2*',
+    "La derecha": '27a1-fe0f*', "La izquierda": '2b05-fe0f*', "Todo recto": '2b06-fe0f*', "La cuadra": '1f3d8-fe0f', "¿Cómo llego?": '1f5fa-fe0f*',
+    "Dobla a la izquierda": '21a9-fe0f*', "La parada de autobús": '1f68f*', "Mi madre": '1f469', "Mi padre": '1f468', "Mi hijo": '1f466',
+    "Mi hija": '1f467', "Mi abuelo": '1f474*', "Mi abuela": '1f475*', "Nosotros": '1f465', "Mi novio": '1f491', "Mi vecino": '1f3e1',
+    "Mi jefe": '1f454', "Los niños": '1f9d2*', "El apellido": '1faaa', "El cumpleaños": '1f382*', "Hoy": '1f4c6', "Mañana": '1f304',
+    "Por la mañana": '1f305*', "Por la tarde": '1f324-fe0f*', "Por la noche": '1f303*', "Todos los días": '1f5d3-fe0f', "¿Qué hora es?": '1f550*',
+    "Son las ocho": '1f557*', "Temprano": '23f0*', "Es tarde": '1f31c', "Trabajo": '1f9d1-200d-1f4bb*', "Vivo": '1f3e0*', "Me despierto": '1f971',
+    "Me acuesto": '1f6cc*', "La talla": '1f4cf*', "El color": '1f3a8*', "Rojo": '1f534*', "Amarillo": '1f7e1*', "¿Puedo probármelo?": '1f457*',
+    "Me queda bien": '1f455', "Necesito": '1f6df', "Estoy buscando": '1f50e*', "Un regalo": '1f381*', "Una cita": '1f4c5*', "Está listo": '2705*',
+    "La peluquería": '1f488*', "La dirección": '1f3d8-fe0f', "El paquete": '1f4e6*', "Voy a buscarlo": '1f6cd-fe0f*', "La reunión": '1f4ca*',
+    "El equipo": '1f465*', "Tengo prisa": '1f3c3*', "Llámame": '1f4de*', "Mándame un mensaje": '1f4ac*', "¿Me escuchas?": '1f442*',
+    "No hay señal": '1f4f6*', "Hay un problema": '26a0-fe0f*', "Está roto": '1f528', "Voy a arreglarlo": '1f527*', "No te preocupes": '1f60c',
+    "De acuerdo": '1f44d*', "Avísame": '1f514*', "Estoy en camino": '1f697*', "Ya llegué": '1f3c1*', "Creo que sí": '1f914', "Me gusta": '2764-fe0f*',
+    "No me gusta": '1f44e*', "Compré": '1f6cd-fe0f', "Me encantó": '1f60d*', "La pasé bien": '1f389*', "¿Qué pasó?": '2753', "Perdí": '1f622',
+    "Encontré": '1f50d', "Voy a viajar": '1f9f3*', "Las vacaciones": '1f3d6-fe0f*', "Tengo hambre": '1f374', "Tengo sueño": '1f634*',
+    "Estoy enojado": '1f620*', "Estoy contento": '1f604*', "Exquisito": '1f44c', "Un rato": '23f1-fe0f', "Embarazada": '1f930*'
+  }
 };
 
 window.APRENDER_CONTEUDO_ES = APRENDER_CONTEUDO_ES;

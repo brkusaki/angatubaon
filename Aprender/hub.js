@@ -34,9 +34,9 @@
      Pra somar mais um: uma entrada aqui, o arquivo de conteúdo e a chave
      dele no langProgressValido do firestore.rules (e publicar a regra). */
   var APR_IDIOMAS = {
-    en: { nome: 'inglês', titulo: 'Inglês', bandeira: '🇺🇸', fala: 'en-US', vozes: [/^en[-_]us/i, /^en[-_]gb/i, /^en([-_]|$)/i],
+    en: { nome: 'inglês', titulo: 'Inglês', bandeira: '<svg class="apr-bandeira" viewBox="0 0 32 23" aria-hidden="true"><path fill="#fff" d="M0 0h32v23H0z"/><path fill="#d8344a" d="M0 0h32v3.3H0zM0 6.6h32v3.3H0zM0 13.2h32v3.3H0zM0 19.8h32V23H0z"/><path fill="#2f4a9c" d="M0 0h15v13.2H0z"/><path fill="#fff" d="M3 2.6h2v2H3zM7 2.6h2v2H7zM11 2.6h2v2h-2zM5 5.8h2v2H5zM9 5.8h2v2H9zM3 9h2v2H3zM7 9h2v2H7zM11 9h2v2h-2z"/></svg>', fala: 'en-US', vozes: [/^en[-_]us/i, /^en[-_]gb/i, /^en([-_]|$)/i],
           conteudo: function () { return window.APRENDER_CONTEUDO; } },
-    es: { nome: 'espanhol', titulo: 'Espanhol', bandeira: '🇪🇸', fala: 'es-US', vozes: [/^es[-_](419|us|mx)/i, /^es[-_]es/i, /^es([-_]|$)/i],
+    es: { nome: 'espanhol', titulo: 'Espanhol', bandeira: '<svg class="apr-bandeira" viewBox="0 0 32 23" aria-hidden="true"><path fill="#d8344a" d="M0 0h32v23H0z"/><path fill="#ffc93c" d="M0 5.8h32v11.4H0z"/><circle cx="10" cy="11.5" r="3" fill="#d8344a"/></svg>', fala: 'es-US', vozes: [/^es[-_](419|us|mx)/i, /^es[-_]es/i, /^es([-_]|$)/i],
           arquivo: '/Aprender/conteudo-es.js', conteudo: function () { return window.APRENDER_CONTEUDO_ES; } }
   };
   var _aprIdioma = 'en';                                       // o que está na tela
@@ -44,6 +44,25 @@
   function _aprConteudo() { return _aprInfo().conteudo() || { unidades: [] }; }
   function _aprProg() { return _aprEstado[_aprIdioma]; }        // progresso do idioma da tela
   function _aprRev() { return _aprEstado[_aprIdioma === 'en' ? 'rev' : 'rev_' + _aprIdioma]; } // agenda da revisão
+
+  /* ── Corujas e figuras ───────────────────────────────────────
+     Troque a arte da coruja aqui, num lugar só. As figuras são do Fluent
+     Emoji 3D (Microsoft, licença MIT); o mapa palavra -> figura fica em
+     "figuras", no fim de cada arquivo de conteúdo. "*" no fim quer dizer
+     que a figura é clara o bastante pro exercício de escolher a figura. */
+  var APR_OWL = {
+    oi: '/webp/owl-wave.webp', fala: '/webp/owl-point.webp', escuta: '/webp/owl-curious.webp', ideia: '/webp/owl-idea.webp',
+    pensa: '/webp/owl-thinking.webp', ops: '/webp/owl-surprised.webp', joia: '/webp/owl-thumbsup.webp', festa: '/webp/owl-tada.webp', ri: '/webp/owl-laughing.webp',
+    voa: '/webp/owl-celebrate-flying.webp', trofeu: '/webp/owl-trophy.webp'
+  };
+  // Quem acompanha cada unidade na trilha
+  var APR_OWL_TRILHA = ['oi', 'ideia', 'joia', 'ri', 'escuta', 'festa', 'pensa', 'oi', 'fala', 'voa'];
+  function _aprImg(nome, classe) { return '<img src="/Aprender/img/figuras/' + nome + '.webp" alt=""' + (classe ? ' class="' + classe + '"' : '') + ' loading="lazy">'; }
+  function _aprOwl(pose, classe) { return '<img src="' + APR_OWL[pose] + '" alt="" class="' + classe + '">'; }
+  function _aprFigura(p) {
+    var f = (_aprConteudo().figuras || {})[p.en];
+    return f ? { nome: f.replace('*', ''), clara: f.slice(-1) === '*' } : null;
+  }
 
   /* ── Estado em memória (carregado de localStorage/Firestore) ── */
   // Só "en" e "es" vão pra nuvem. "idioma" (o último escolhido), "dono" (uid da conta que usou por último) e
@@ -388,59 +407,110 @@
     return -1;
   }
 
-  /* ── Áudio (Web Speech API) — só no idioma estudado ──────────
-     Degrada de forma totalmente silenciosa: sem suporte no navegador,
-     _aprSuportaAudio() volta false e nenhum botão de áudio é criado em
-     lugar nenhum — o resto do módulo funciona exatamente igual. */
-  function _aprSuportaAudio() {
-    try { return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'; }
-    catch (e) { return false; }
+  /* ── Áudio ───────────────────────────────────────────────────
+     Cada palavra, exemplo e frase tem uma gravação em
+     /Aprender/audio/<idioma>/<código do texto>.mp3 (geradas com a voz
+     aberta Kokoro, licença Apache; receita em
+     ferramentas/aprender-vozes/). Sem a gravação (sem rede, texto novo),
+     cai na voz do próprio aparelho. */
+  // O mesmo cálculo existe em ferramentas/aprender-vozes/gerar.py.
+  function _aprCodigo(texto) {
+    var h = 2166136261;
+    for (var i = 0; i < texto.length; i++) h = Math.imul(h ^ texto.charCodeAt(i), 16777619) >>> 0;
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+  function _aprUrlFala(texto) { return '/Aprender/audio/' + _aprIdioma + '/' + _aprCodigo(texto) + '.mp3'; }
+
+  // Um tocador só pra fala (uma nova sempre corta a anterior) e outro pros
+  // efeitos. O arquivo vem por fetch e vira blob: assim passa pelo cache do
+  // Service Worker, que não atende os pedidos em pedaços do <audio>.
+  var _aprVoz = new Audio(), _aprEfeito = new Audio(), _aprCorujaVoz = new Audio();
+  var _aprBlobs = {}, _aprPedido = 0;
+  function _aprBaixar(url) {
+    if (!_aprBlobs[url]) {
+      _aprBlobs[url] = fetch(url).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.blob();
+      }).then(function (b) { return URL.createObjectURL(b); });
+      _aprBlobs[url].catch(function () { delete _aprBlobs[url]; });
+    }
+    return _aprBlobs[url];
+  }
+  // O iPhone só deixa tocar som depois de um toque: ao abrir a lição (que é
+  // um toque) os tocadores já são "destravados" com um trecho mudo.
+  var _aprDestravado = false;
+  function _aprDestravar() {
+    if (_aprDestravado) return;
+    _aprDestravado = true;
+    [_aprVoz, _aprEfeito, _aprCorujaVoz].forEach(function (a) {
+      a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+      var pr = a.play(); if (pr && pr.catch) pr.catch(function () {});
+    });
   }
 
-  // Pede a lista de vozes já: no Android ela só chega um pouco depois.
-  if (_aprSuportaAudio()) { try { speechSynthesis.getVoices(); } catch (e) {} }
-
-  // O Android devolve "en_US" (com _), o resto "en-US".
-  function _aprEscolherVoz() {
-    if (!_aprSuportaAudio()) return null;
-    try {
-      var vozes = speechSynthesis.getVoices() || [], ordem = _aprInfo().vozes;
-      for (var i = 0; i < ordem.length; i++) {
-        for (var j = 0; j < vozes.length; j++) if (ordem[i].test(vozes[j].lang)) return vozes[j];
-      }
-      return null;
-    } catch (e) { return null; }
-  }
-
-  // Exercício de ouvir só entra se houver voz DO IDIOMA no aparelho (uma
-  // voz em português lendo inglês ensinaria errado) e se a pessoa não
-  // tocou em "Não posso ouvir agora" desde que abriu o app.
-  var _aprSemOuvir = false;
-  function _aprPodeOuvir() { return !_aprSemOuvir && !!_aprEscolherVoz(); }
-
-  // Fala um texto no idioma estudado (best-effort, nunca lança erro pro chamador).
+  // Toca um texto no idioma estudado. Retorna uma promessa que resolve
+  // quando a fala termina (ou é cortada por outra).
   function _aprFalar(texto, lento) {
-    if (!_aprSuportaAudio() || !texto) return;
+    if (!texto) return Promise.resolve();
+    var pedido = ++_aprPedido;
+    _aprVoz.pause();
+    if (_aprVoz.aoFim) _aprVoz.aoFim();
+    return _aprBaixar(_aprUrlFala(texto)).then(function (src) {
+      if (pedido !== _aprPedido) return;
+      return new Promise(function (fim) {
+        _aprVoz.aoFim = function () { _aprVoz.aoFim = null; fim(); };
+        _aprVoz.onended = _aprVoz.onerror = _aprVoz.aoFim;
+        _aprVoz.src = src;
+        _aprVoz.playbackRate = lento ? 0.62 : 1;
+        var pr = _aprVoz.play();
+        if (pr && pr.catch) pr.catch(function () { if (_aprVoz.aoFim) _aprVoz.aoFim(); });
+      });
+    }).catch(function () { if (pedido === _aprPedido) _aprFalarAparelho(texto, lento); });
+  }
+
+  // Reserva: a voz do aparelho, só se houver uma do idioma (uma voz em
+  // português lendo inglês ensinaria errado). O Android devolve "en_US".
+  function _aprFalarAparelho(texto, lento) {
+    if (typeof speechSynthesis === 'undefined') return;
     try {
-      var tocando = speechSynthesis.speaking || speechSynthesis.pending;
+      var vozes = speechSynthesis.getVoices() || [], ordem = _aprInfo().vozes, voz = null;
+      for (var i = 0; i < ordem.length && !voz; i++) voz = vozes.filter(function (v) { return ordem[i].test(v.lang); })[0];
+      if (!voz) return;
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(texto);
-      u.lang = _aprInfo().fala;
-      u.rate = lento ? 0.55 : 0.92;
-      var voz = _aprEscolherVoz();
-      if (voz) u.voice = voz;
-      // No Chrome do Android, falar colado no cancel() às vezes sai mudo.
-      if (tocando) setTimeout(function () { speechSynthesis.speak(u); }, 60);
-      else speechSynthesis.speak(u);
+      u.voice = voz; u.lang = _aprInfo().fala; u.rate = lento ? 0.55 : 0.92;
+      speechSynthesis.speak(u);
     } catch (e) {}
   }
-  function _aprCalar() { if (_aprSuportaAudio()) { try { speechSynthesis.cancel(); } catch (e) {} } }
+  function _aprCalar() {
+    _aprPedido++;
+    _aprVoz.pause();
+    if (_aprVoz.aoFim) _aprVoz.aoFim();
+    if (typeof speechSynthesis !== 'undefined') { try { speechSynthesis.cancel(); } catch (e) {} }
+  }
+
+  function _aprSonsLigados() { return typeof _uiSonsLigados !== 'function' || _uiSonsLigados(); }
+  // Efeitos (acerto, erro, combo, ficha, licao, unidade) e falas da
+  // Corujinha (f-...): respeitam "Sons do app" da Minha conta.
+  function _aprSom(nome) {
+    if (!_aprSonsLigados()) return;
+    var a = nome.indexOf('f-') === 0 ? _aprCorujaVoz : _aprEfeito;
+    _aprBaixar('/Aprender/audio/sons/' + nome + '.mp3').then(function (src) {
+      if (!_aprenderAberto()) return;
+      a.src = src;
+      var pr = a.play(); if (pr && pr.catch) pr.catch(function () {});
+    }).catch(function () {});
+  }
+
+  // Desligado por "Não posso ouvir agora", até fechar o app.
+  var _aprSemOuvir = false;
+  function _aprPodeOuvir() { return !_aprSemOuvir; }
 
   // Fala que começa sozinha: respeita "Sons do app" (Minha conta) e só sai
   // se a pessoa ainda estiver no mesmo passo da mesma lição.
   // "sempre" é do exercício de ouvir, que não existe sem o som.
   function _aprFalarSozinho(texto, sempre) {
-    if (!sempre && typeof _uiSonsLigados === 'function' && !_uiSonsLigados()) return;
+    if (!sempre && !_aprSonsLigados()) return;
     var licao = _aprLicaoAtual, idx = licao ? licao.idx : -1;
     setTimeout(function () {
       if (licao && _aprLicaoAtual === licao && licao.idx === idx && _aprTela === 'licao' && _aprenderAberto()) _aprFalar(texto);
@@ -453,22 +523,22 @@
     var agora = Date.now();
     var lento = _aprUltFala.texto === texto && agora - _aprUltFala.em < 5000 && !_aprUltFala.lento;
     _aprUltFala = { texto: texto, em: agora, lento: lento };
-    _aprFalar(texto, lento);
+    return _aprFalar(texto, lento);
   }
 
   // Cria o botão de áudio (sempre IRMÃO do botão de opção/pergunta, nunca
   // filho — <button> não pode conter <button>). Retorna null sem suporte.
-  function _aprCriarBotaoAudio(texto, classeExtra) {
-    if (!_aprSuportaAudio()) return null;
+  function _aprCriarBotaoAudio(texto) {
     var b = document.createElement('button');
     b.type = 'button';
-    b.className = 'apr-audio-btn' + (classeExtra ? ' ' + classeExtra : '');
+    b.className = 'apr-som';
     b.setAttribute('aria-label', 'Ouvir ' + texto);
     b.title = 'Toque de novo para ouvir devagar';
     b.innerHTML = '<i class="fa fa-volume-up"></i>';
     b.addEventListener('click', function (e) {
       e.stopPropagation();
-      _aprFalarToque(texto);
+      b.classList.add('apr-tocando');
+      _aprFalarToque(texto).then(function () { b.classList.remove('apr-tocando'); });
     });
     return b;
   }
@@ -481,7 +551,20 @@
     return !!(hub && hub.style.display !== 'none');
   }
 
-  function _abrirAprender() {
+  // O visual (aprender.css) só é baixado aqui. A área abre quando ele
+  // chega, ou em até 4 s se a rede falhar.
+  var _aprCss = new Promise(function (ok) {
+    var l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = '/Aprender/aprender.css';
+    l.onload = l.onerror = ok;
+    setTimeout(ok, 4000);
+    document.head.appendChild(l);
+  });
+
+  function _abrirAprender() { _aprCss.then(_aprAbrirArea); }
+
+  function _aprAbrirArea() {
     var hub = document.getElementById('aprender-hub');
     if (!hub) return;
     // Mútua exclusão: se o hub de jogos estava aberto, fecha antes.
@@ -523,8 +606,8 @@
 
   // Entra no idioma atual: teste de nível na 1ª vez, senão o menu.
   function _aprAbrirIdioma() {
-    var titulo = document.querySelector('#aprender-hub .games-hub-title span');
-    if (titulo) titulo.textContent = _aprInfo().titulo;
+    var lingua = document.getElementById('apr-topo-lingua');
+    if (lingua) lingua.innerHTML = _aprInfo().bandeira + '<span class="apr-lingua-nome">' + _aprInfo().titulo + '</span>';
     if (_aprPrecisaPlacement()) _aprMostrarPlacementIntro();
     else _aprVoltarMenu(); // já renderiza os cards
     _aprRenderStats();
@@ -567,23 +650,47 @@
     tela.innerHTML =
       _aprPlacementTopoHtml(0, 0) +
       '<div class="apr-place-centro">' +
-      '<img src="/webp/owl-wave.webp" alt="" class="apr-place-owl" onerror="this.style.display=\'none\'">' +
-      '<h2 class="apr-resultado-titulo">O que você quer aprender?</h2>' +
-      '<div class="apr-escolha-idioma">' +
-      Object.keys(APR_IDIOMAS).map(function (id) {
-        return '<button type="button" data-idioma="' + id + '"><span>' + APR_IDIOMAS[id].bandeira + '</span>' + APR_IDIOMAS[id].titulo + '</button>';
-      }).join('') +
-      '</div><p class="apr-place-texto">Dá para trocar quando quiser, sem perder nada.</p></div>';
+      '<div class="apr-palco">' + _aprOwl('oi', 'apr-resultado-owl') + '</div>' +
+      '<h2 class="apr-resultado-titulo">Oi! O que você quer aprender?</h2>' +
+      _aprIdiomasHtml(false) +
+      '<p class="apr-place-texto">Dá para trocar quando quiser, sem perder nada.</p><div class="apr-place-acoes"></div></div>';
     document.getElementById('apr-place-sair').addEventListener('click', function () { _sairDoAprender(); });
     tela.querySelectorAll('[data-idioma]').forEach(function (b) {
-      b.addEventListener('click', function () { _aprTrocarIdioma(b.dataset.idioma); });
+      b.addEventListener('click', function () { _aprDestravar(); _aprSom('f-oi'); _aprTrocarIdioma(b.dataset.idioma); });
     });
     _aprMostrarTela('placement');
   }
 
+  // Bandeira do topo: folha pra trocar de idioma. Ocupa um nível do
+  // history, então o "voltar" do celular fecha só ela.
+  function _aprFolhaIdiomas() {
+    if (document.getElementById('apr-folha')) return;
+    var div = document.createElement('div');
+    div.id = 'apr-folha';
+    div.className = 'apr-confirma';
+    div.setAttribute('role', 'dialog');
+    div.setAttribute('aria-label', 'Escolher idioma');
+    div.innerHTML = '<div class="apr-confirma-caixa"><h3>Meus idiomas</h3>' + _aprIdiomasHtml(true) + '</div>';
+    document.getElementById('aprender-hub').appendChild(div);
+    _aprHistIr(2);
+    div.addEventListener('click', function (e) { if (e.target === div) { _aprFecharFolha(); _aprHistIr(1); } });
+    div.querySelectorAll('[data-idioma]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        _aprFecharFolha();
+        if (b.dataset.idioma === _aprIdioma) _aprHistIr(1); else _aprTrocarIdioma(b.dataset.idioma);
+      });
+    });
+  }
+  window._aprFolhaIdiomas = _aprFolhaIdiomas;
+  function _aprFecharFolha() {
+    var f = document.getElementById('apr-folha');
+    if (f) f.remove();
+    return !!f;
+  }
+
   /* ── Botão voltar do celular: desce UM nível por vez ───────────
-     Cada nível empilha uma entrada no history (menu 1, unidade 2, lição
-     3). Quem recebe o "voltar" é o handler único do app.js, que chama
+     Cada nível empilha uma entrada no history (trilha 1; lição, guia ou
+     troca de idioma 2). Quem recebe o "voltar" é o handler único do app.js, que chama
      _fecharAprender(true); antes disso fechava o hub inteiro e jogava
      fora a lição em andamento. */
   function _aprHistIr(nivel) {
@@ -598,11 +705,11 @@
   function _aprVoltarNivel() {
     var s = history.state;
     if (!s || s.modal !== 'aprender-hub') return false;
+    if (_aprFecharFolha()) return true;
     if (_aprTela === 'licao' && _aprPedirSaida()) return true;
     _aprCalar();
     _aprLicaoAtual = null;
-    if ((s.apr || 1) >= 2 && _aprUnidadeAtualId) _aprAbrirUnidade(_aprUnidadeAtualId);
-    else if (_aprTela === 'placement' && _aprPlacementFase === 'quiz') _aprMostrarPlacementIntro(_aprPlacementRefazer);
+    if (_aprTela === 'placement' && _aprPlacementFase === 'quiz') _aprMostrarPlacementIntro(_aprPlacementRefazer);
     else { _aprPlacementFase = null; _aprVoltarMenu(); }
     return true;
   }
@@ -613,6 +720,7 @@
     if (viaPopstate && _aprVoltarNivel()) return;
     _aprCalar();
     _aprFecharConfirma();
+    _aprFecharFolha();
     _aprLicaoAtual = null;
     _aprPlacement = null;
     hub.style.display = 'none';
@@ -645,68 +753,52 @@
   window._sairDoAprender = _sairDoAprender;
 
   /* ── Navegação entre as 4 telas do hub ─────────────────────── */
-  // BUG real do botão "preso embaixo" (relatado mesmo após tirar o rodapé
-  // da área que rola): #aprender-hub é o container de tela cheia (fixed,
-  // 100dvh, overflow-y:auto) e .games-hub-head (título "Aprender Inglês")
-  // continua visível e ocupando espaço ACIMA de qualquer sub-tela. Como
-  // cada sub-tela (unidade/licão/resultado) também reivindica 100vh de
-  // altura, a soma (cabeçalho + sub-tela de 100vh) estoura a altura do
-  // container fixo — e é ESSE overflow do #aprender-hub que obriga a
-  // rolar pra ver o rodapé, não o scroll interno do #apr-exercicio-corpo
-  // (que já está correto). Correção: esconder .games-hub-head assim que
-  // qualquer sub-tela abre — mesmo mecanismo já usado no hub de jogos
-  // (ver #games-hub.jogo-ativo no styles.css) — cada sub-tela já tem seu
-  // próprio botão de voltar/fechar/continuar, então a saída nunca fica
-  // bloqueada, só precisa passar pelo menu de novo pra sair do módulo.
+  // Só uma tela aparece por vez; todas têm altura 100% do hub, que já
+  // desconta a área segura do iPhone. O topo (bandeira, ofensiva, XP) é só
+  // da trilha.
   var _aprTela = 'menu';
   function _aprMostrarTela(nome) {
     _aprTela = nome;
-    if (nome === 'unidade') _aprHistIr(2);
-    else if (nome === 'licao' || nome === 'resultado') _aprHistIr(_aprLicaoAtual && _aprLicaoAtual.revisao ? 2 : 3);
+    if (nome === 'unidade' || nome === 'licao' || nome === 'resultado') _aprHistIr(2);
     else if (nome === 'placement') _aprHistIr(_aprPlacementFase === 'quiz' || _aprPlacementRefazer ? 2 : 1);
     else _aprHistIr(1);
+    var telas = { menu: 'apr-menu-unidades', unidade: 'apr-tela-unidade', licao: 'apr-tela-licao', resultado: 'apr-tela-resultado', placement: 'apr-tela-placement' };
+    Object.keys(telas).forEach(function (k) {
+      var el = document.getElementById(telas[k]);
+      if (el) el.style.display = (k !== nome) ? 'none' : (k === 'unidade' ? 'block' : 'flex');
+    });
+    var topo = document.getElementById('apr-topo');
+    if (topo) topo.style.display = (nome === 'menu') ? 'flex' : 'none';
     var hub = document.getElementById('aprender-hub');
-    var menu = document.getElementById('apr-menu-unidades');
-    var tUnidade = document.getElementById('apr-tela-unidade');
-    var tLicao = document.getElementById('apr-tela-licao');
-    var tResultado = document.getElementById('apr-tela-resultado');
-    var tPlacement = document.getElementById('apr-tela-placement');
-    var faixa = document.getElementById('apr-stats-faixa');
-    [menu, tUnidade, tLicao, tResultado, tPlacement].forEach(function (el) { if (el) el.style.display = 'none'; });
-    if (nome === 'menu' && menu) menu.style.display = 'flex'; // flex: é o que faz valer o espaço entre os cards
-    if (nome === 'unidade' && tUnidade) tUnidade.style.display = 'block';
-    if (nome === 'licao' && tLicao) tLicao.style.display = 'flex';
-    if (nome === 'resultado' && tResultado) tResultado.style.display = 'flex';
-    if (nome === 'placement' && tPlacement) tPlacement.style.display = 'flex';
-    // A faixa de ofensiva/XP só aparece no menu principal (mesma lógica
-    // do hub de jogos, que some a faixa durante uma partida).
-    if (faixa) faixa.style.display = (nome === 'menu') ? 'flex' : 'none';
-    if (hub) { hub.classList.toggle('apr-tela-ativa', nome !== 'menu'); hub.scrollTop = 0; }
+    if (hub) hub.scrollTop = 0;
   }
 
   function _aprRenderStats() {
-    var faixa = document.getElementById('apr-stats-faixa');
-    if (!faixa) return;
+    var chama = document.getElementById('apr-topo-chama');
+    var num = document.getElementById('apr-streak-num'), xp = document.getElementById('apr-xp-pill');
     var en = _aprProg();
-    var hoje = _aprDataStr(0), ontem = _aprDataStr(-1);
-    var vivo = (en.lastDate === hoje || en.lastDate === ontem);
-    faixa.classList.toggle('streak-apagada', !vivo && !!en.streak);
-    var numEl = document.getElementById('apr-streak-num');
-    var subEl = document.getElementById('apr-streak-sub');
-    var xpEl = document.getElementById('apr-xp-pill');
-    if (numEl) numEl.textContent = en.streak + (en.streak === 1 ? ' dia' : ' dias');
-    if (subEl) {
-      if (!en.streak) subEl.textContent = 'Complete uma lição pra começar sua ofensiva!';
-      else if (!vivo) subEl.textContent = 'Sua ofensiva esfriou! Estude pra reacender 🔥';
-      else if (en.lastDate === hoje) {
-        var prox = _aprProxMarco(en.streak);
-        subEl.textContent = prox ? ((prox - en.streak === 1 ? 'Falta 1' : 'Faltam ' + (prox - en.streak)) + ' pra ' + prox + ' dias 🎯') : 'Você está on fire! 🔥';
-      } else {
-        subEl.textContent = 'Estude hoje pra manter a ofensiva!';
-      }
-    }
-    if (xpEl) xpEl.textContent = '⭐ ' + (en.totalXp || 0) + ' XP';
+    if (chama) chama.classList.toggle('apr-apagada', en.lastDate !== _aprDataStr(0));
+    if (num) num.textContent = _aprStreakViva() ? en.streak : 0;
+    if (xp) xp.textContent = en.totalXp || 0;
   }
+  function _aprStreakViva() {
+    var d = _aprProg().lastDate;
+    return d === _aprDataStr(0) || d === _aprDataStr(-1);
+  }
+
+  // Toque na chama ou na estrela do topo: explica o número.
+  function _aprExplicar(qual) {
+    var en = _aprProg(), n = en.streak, dias = n === 1 ? '1 dia seguido' : n + ' dias seguidos';
+    if (qual === 'xp') { _aprAvisar('Você tem ' + (en.totalXp || 0) + ' XP em ' + _aprInfo().nome + '. Cada lição nova vale ' + APR_XP_POR_LICAO + '.'); return; }
+    if (!n) _aprAvisar('Complete uma lição para começar sua ofensiva!');
+    else if (!_aprStreakViva()) _aprAvisar('Sua ofensiva apagou. Uma lição acende de novo!');
+    else if (en.lastDate !== _aprDataStr(0)) _aprAvisar(dias + '! Estude hoje para não perder.');
+    else {
+      var prox = _aprProxMarco(n), falta = prox - n;
+      _aprAvisar(dias + '!' + (prox ? (falta === 1 ? ' Falta 1' : ' Faltam ' + falta) + ' para chegar a ' + prox + '.' : ''));
+    }
+  }
+  window._aprExplicar = _aprExplicar;
 
   /* ── Tela 0: teste de nivelamento (placement) ──────────────────
      Antes do menu de unidades, na primeira visita de quem nunca estudou
@@ -743,7 +835,7 @@
   // total = 0 é a intro: só o X, sem barra nem contador.
   function _aprPlacementTopoHtml(n, total) {
     return '<div class="apr-licao-topo apr-place-topo">' +
-      '<button type="button" class="apr-licao-fechar" id="apr-place-sair" aria-label="Sair do teste"><i class="fa fa-times"></i></button>' +
+      '<button type="button" class="apr-fechar" id="apr-place-sair" aria-label="Sair do teste"><i class="fa fa-times"></i></button>' +
       (total
         ? '<div class="apr-licao-barra"><div class="apr-licao-barra-fill" style="width:' + Math.round((n / total) * 100) + '%"></div></div>' +
           '<div class="apr-place-contador">' + n + '/' + total + '</div>'
@@ -761,13 +853,12 @@
     tela.innerHTML =
       _aprPlacementTopoHtml(0, 0) +
       '<div class="apr-place-centro">' +
-      '<img src="/webp/owl-idea.webp" alt="" class="apr-place-owl" onerror="this.style.display=\'none\'">' +
-      '<div class="apr-resultado-eyebrow">Antes de começar</div>' +
+      '<div class="apr-palco">' + _aprOwl('ideia', 'apr-resultado-owl') + '</div>' +
       '<h2 class="apr-resultado-titulo">Qual o seu nível de ' + _aprInfo().nome + '?</h2>' +
-      '<p class="apr-place-texto">O teste começa fácil e para sozinho quando achar o seu nível (no máximo umas ' + total + ' perguntas). Assim você não perde tempo com lição fácil demais.</p>' +
+      '<p class="apr-place-texto">O teste começa fácil e para sozinho quando achar o seu nível: são no máximo umas ' + total + ' perguntas.</p>' +
       '<div class="apr-place-acoes">' +
-      '<button type="button" class="apr-resultado-btn" id="apr-place-iniciar">Fazer o teste</button>' +
-      '<button type="button" class="apr-place-btn-sec" id="apr-place-pular">' + (refazer ? 'Agora não' : 'Começar do zero') + '</button>' +
+      '<button type="button" class="apr-btn" id="apr-place-iniciar">Fazer o teste</button>' +
+      '<button type="button" class="apr-btn apr-btn-leve" id="apr-place-pular">' + (refazer ? 'Agora não' : 'Começar do zero') + '</button>' +
       '</div></div>';
     var btnSair = document.getElementById('apr-place-sair');
     if (btnSair) btnSair.addEventListener('click', function () {
@@ -778,7 +869,7 @@
       else _sairDoAprender();
     });
     var btnIniciar = document.getElementById('apr-place-iniciar');
-    if (btnIniciar) btnIniciar.addEventListener('click', function () { _aprIniciarPlacement(); });
+    if (btnIniciar) btnIniciar.addEventListener('click', function () { _aprDestravar(); _aprIniciarPlacement(); });
     var btnPular = document.getElementById('apr-place-pular');
     if (btnPular) btnPular.addEventListener('click', function () { _aprPularPlacement(); });
     _aprMostrarTela('placement');
@@ -812,10 +903,9 @@
     var correta = p.opcoes[p.correta];
     tela.innerHTML =
       _aprPlacementTopoHtml(_aprPlacement.idx, total) +
-      '<div class="apr-ex-topo">' +
-      '<img src="/webp/owl-point.webp" alt="" class="apr-ex-owl" onerror="this.style.display=\'none\'">' +
+      '<h2 class="apr-enunciado">Como se diz em ' + _aprInfo().nome + '?</h2>' +
+      '<div class="apr-ex-topo">' + _aprOwl('fala', 'apr-ex-owl') +
       '<div class="apr-ex-bolha">' +
-      '<div class="apr-ex-instrucao">Traduza para o ' + _aprInfo().nome + ':</div>' +
       '<div class="apr-ex-pergunta' + _aprTamPergunta(p.pergunta) + '">' + p.pergunta + '</div>' +
       '</div></div>' +
       '<div class="apr-ex-area"><div class="apr-ex-opcoes" id="apr-place-opcoes"></div></div>';
@@ -842,6 +932,7 @@
           if (b.textContent === correta) b.classList.add('apr-certa');
           else if (b === btn) b.classList.add('apr-errada');
         });
+        _aprSom(acertou ? 'acerto' : 'erro');
         if (acertou && navigator.vibrate) { try { navigator.vibrate(35); } catch (e) {} }
         setTimeout(function () {
           if (!_aprPlacement) return; // saiu do teste enquanto o feedback rodava
@@ -932,33 +1023,33 @@
     var owl, titulo, texto;
     var ondeEsta = unidades[_aprUnidadeAtualIdx()];
     if (_aprPlacementRefazer && !xpGanho && ondeEsta) {
-      owl = '/webp/owl-thumbsup.webp';
+      owl = 'joia';
       titulo = 'Você já está no lugar certo';
       texto = 'O teste não liberou unidade nova. Siga de onde parou: <b>' + ondeEsta.titulo + '</b>.';
     } else if (!nivel) {
-      owl = '/webp/owl-wave.webp';
+      owl = 'oi';
       titulo = 'Vamos começar do começo!';
-      texto = 'Sem pressa — você começa pela primeira unidade e constrói a base direitinho.';
+      texto = 'Sem pressa: a primeira unidade já ensina a cumprimentar todo mundo.';
     } else if (!proxima) {
-      owl = '/webp/owl-trophy.webp';
-      titulo = 'Você mandou muito bem! 🏆';
+      owl = 'trofeu';
+      titulo = 'Você mandou muito bem!';
       texto = 'Acertou tudo: todas as unidades disponíveis já entraram como concluídas. Conteúdo novo vem por aí!';
     } else {
-      owl = (nivel >= 2) ? '/webp/owl-trophy.webp' : '/webp/owl-thumbsup.webp';
-      titulo = 'Nível encontrado! 🎉';
+      owl = (nivel >= 2) ? 'trofeu' : 'joia';
+      titulo = 'Nível encontrado!';
       texto = 'Você já domina ' + nivel + (nivel === 1 ? ' unidade' : ' unidades') +
         '. Vamos direto para <b>' + proxima.titulo + '</b>.';
     }
     tela.innerHTML =
       (nivel ? _aprConfeteHtml() : '') +
       '<div class="apr-place-centro">' +
-      '<img src="' + owl + '" alt="" class="apr-resultado-owl" onerror="this.style.display=\'none\'">' +
-      '<div class="apr-resultado-eyebrow">Teste de nível</div>' +
+      '<div class="apr-palco">' + _aprOwl(owl, 'apr-resultado-owl') + '</div>' +
       '<h2 class="apr-resultado-titulo">' + titulo + '</h2>' +
       '<p class="apr-place-texto">' + texto + '</p>' +
-      (xpGanho ? '<div class="apr-resultado-stats"><div class="apr-resultado-stat apr-resultado-xp"><span>⭐</span>+' + xpGanho + ' XP</div></div>' : '') +
-      '<button type="button" class="apr-resultado-btn" id="apr-place-ver">Ver unidades</button>' +
+      (xpGanho ? '<div class="apr-resultado-stats"><div class="apr-stat apr-stat-xp"><small>XP ganho</small><div>' + _aprImg('2b50') + '+' + xpGanho + '</div></div></div>' : '') +
+      '<div class="apr-place-acoes"><button type="button" class="apr-btn" id="apr-place-ver">Ir para a trilha</button></div>' +
       '</div>';
+    _aprSom(nivel ? 'licao' : 'acerto');
     var btn = document.getElementById('apr-place-ver');
     if (btn) btn.addEventListener('click', function () {
       _aprPlacementFase = null;
@@ -969,96 +1060,102 @@
     _aprMostrarTela('placement');
   }
 
-  /* ── Tela 1: menu de unidades ──────────────────────────────── */
+  /* ── Tela 1: a trilha ────────────────────────────────────────
+     Todas as unidades numa coluna só: uma faixa colorida e, embaixo, as
+     lições em zigue-zague. Tocar numa lição abre um cartão com o nome
+     dela e o botão de começar. */
+  var APR_ZIGUE = [0, -46, -70, -46, 0, 46, 70, 46];
+  var _aprNoNovo = null; // "u1/l3": lição recém-liberada, pra animar
+
   function _aprRenderMenu() {
     var wrap = document.getElementById('apr-menu-unidades');
     if (!wrap) return;
-    var unidades = _aprUnidades();
-    var atualIdx = _aprUnidadeAtualIdx();
-    var html = _aprIdiomasHtml() + _aprHojeHtml(atualIdx);
-    unidades.forEach(function (u, idx) {
-      var prog = _aprProgressoUnidade(u.id);
-      var total = u.licoes.length;
-      var feitas = u.licoes.filter(function (l) { return prog.completedLessons.indexOf(l.id) !== -1; }).length;
-      var desbloqueada = _aprUnidadeDesbloqueada(idx);
-      var completa = feitas === total;
-      var atual = idx === atualIdx;
-      // Coruja da unidade atual: presença de personagem real na tela de
-      // unidades (não só decoração) — só aparece na unidade em andamento
-      // e ainda não concluída (a concluída já tem a owl-trophy no ícone).
-      html += '<button type="button" class="apr-unidade-card' +
-        (desbloqueada ? '' : ' apr-unidade-bloqueada') +
-        (completa ? ' apr-unidade-completa' : '') +
-        (atual ? ' apr-unidade-atual' : '') +
-        '" data-unidade="' + u.id + '"' + (desbloqueada ? '' : ' aria-disabled="true"') + '>' +
-        (atual && !completa ? '<img src="/webp/owl-wave.webp" class="apr-unidade-atual-owl" alt="" onerror="this.style.display=\'none\'">' : '') +
-        '<div class="apr-unidade-icone">' + (desbloqueada ? u.icone : '<i class="fa fa-lock"></i>') +
-        (completa ? '<img src="/webp/owl-trophy.webp" class="apr-unidade-owl-mini" alt="" onerror="this.style.display=\'none\'">' : '') +
-        '</div>' +
-        '<div class="apr-unidade-corpo">' +
-        '<div class="apr-unidade-titulo">' + u.titulo + '</div>' +
-        '<div class="apr-unidade-sub">Nível ' + (idx + 1) + ' · ' + (completa ? 'concluída ✓' : feitas + '/' + total + ' lições') + '</div>' +
-        '<div class="apr-unidade-barra"><div class="apr-unidade-barra-fill" style="width:' + Math.round((total ? feitas / total : 0) * 100) + '%"></div></div>' +
-        '</div>' +
-        (desbloqueada ? '<i class="fa fa-chevron-right apr-unidade-seta"></i>' : '') +
-        '</button>';
+    var unidades = _aprUnidades(), atualIdx = _aprUnidadeAtualIdx(), passo = 0;
+    var html = _aprRevisarHtml();
+    unidades.forEach(function (u, iU) {
+      var prog = _aprProgressoUnidade(u.id), aberta = _aprUnidadeDesbloqueada(iU);
+      var iL = iU === atualIdx ? _aprLicaoAtualIdx(u, iU, prog) : -1;
+      var completa = u.licoes.every(function (l) { return prog.completedLessons.indexOf(l.id) !== -1; });
+      html += '<section class="apr-trecho' + (aberta ? '' : ' apr-trecho-preso') + '" data-unidade="' + u.id + '">' +
+        '<div class="apr-faixa"><div class="apr-faixa-txt"><small>Unidade ' + (iU + 1) + '</small><h2>' + u.titulo + '</h2></div>' +
+        '<button type="button" data-guia="' + u.id + '" aria-label="Guia da unidade ' + u.titulo + '"><i class="fa fa-book"></i></button></div>' +
+        '<div class="apr-trilha">';
+      u.licoes.forEach(function (l, i) {
+        var feita = prog.completedLessons.indexOf(l.id) !== -1, atual = i === iL;
+        var solta = feita || _aprLicaoDesbloqueada(u, iU, i);
+        html += '<div class="apr-no' + (atual ? ' apr-no-atual' : '') + (solta ? '' : ' apr-no-preso') + (_aprNoNovo === u.id + '/' + l.id ? ' apr-no-novo' : '') +
+          '" style="--x:' + APR_ZIGUE[passo++ % APR_ZIGUE.length] + 'px">' +
+          (atual ? '<div class="apr-no-balao">' + (_aprTemProgresso(_aprProg()) ? 'Continuar' : 'Começar') + '</div>' : '') +
+          '<button type="button" data-unidade="' + u.id + '" data-licao="' + l.id + '" aria-label="' + l.titulo + (feita ? ', concluída' : (solta ? '' : ', bloqueada')) + '">' +
+          '<i class="fa ' + (feita ? 'fa-check' : (solta ? 'fa-star' : 'fa-lock')) + '"></i></button></div>';
+      });
+      // Coruja do lado oposto ao da curva das lições do meio
+      var lado = APR_ZIGUE[(passo - 3 + APR_ZIGUE.length) % APR_ZIGUE.length] > 0 ? 'esq' : 'dir';
+      html += '<div class="apr-no apr-no-fim' + (completa ? '' : ' apr-no-preso') + '" title="Fim da unidade">' + _aprImg('1f3c6') + '</div>' +
+        _aprOwl(APR_OWL_TRILHA[iU % APR_OWL_TRILHA.length], 'apr-trilha-coruja apr-lado-' + lado) + '</div></section>';
     });
     if (atualIdx !== -1 && _aprPlacementPerguntas().length) {
-      html += '<button type="button" class="apr-place-btn-sec apr-menu-teste" id="apr-menu-teste">Pular unidades: teste de nível</button>';
+      html += '<button type="button" class="apr-btn apr-btn-leve apr-menu-teste" id="apr-menu-teste">Já sabe mais? Faça o teste de nível</button>';
     }
     wrap.innerHTML = html;
-    wrap.querySelectorAll('.apr-unidade-card').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (!btn.classList.contains('apr-unidade-bloqueada')) { _aprAbrirUnidade(btn.dataset.unidade); return; }
-        _aprAvisar('Termine “' + unidades[atualIdx].titulo + '” para chegar aqui');
-      });
-    });
-    wrap.querySelectorAll('.apr-idiomas button').forEach(function (b) {
-      b.addEventListener('click', function () { if (b.dataset.idioma !== _aprIdioma) _aprTrocarIdioma(b.dataset.idioma); });
-    });
+    _aprNoNovo = null;
+    wrap.querySelectorAll('.apr-no > button').forEach(function (b) { b.addEventListener('click', function () { _aprAbrirPop(b); }); });
+    wrap.querySelectorAll('[data-guia]').forEach(function (b) { b.addEventListener('click', function () { _aprAbrirUnidade(b.dataset.guia); }); });
     var teste = document.getElementById('apr-menu-teste');
     if (teste) teste.addEventListener('click', function () { _aprMostrarPlacementIntro(true); });
-    var cont = document.getElementById('apr-hoje-continuar');
-    if (cont) cont.addEventListener('click', function () {
-      _aprUnidadeAtualId = cont.dataset.unidade;
-      _aprAbrirLicao(cont.dataset.unidade, cont.dataset.licao);
-    });
     var rev = document.getElementById('apr-hoje-revisar');
     if (rev) rev.addEventListener('click', _aprAbrirRevisao);
+  }
+
+  // Cartão da lição, embaixo do botão tocado. Tocar de novo fecha.
+  function _aprAbrirPop(botao) {
+    var no = botao.parentNode, antigo = document.querySelector('.apr-pop');
+    var mesmo = antigo && antigo.previousElementSibling === no;
+    if (antigo) antigo.remove();
+    if (mesmo) return;
+    var u = _aprUnidade(botao.dataset.unidade), l = _aprLicao(u, botao.dataset.licao), i = u.licoes.indexOf(l);
+    var feita = _aprProgressoUnidade(u.id).completedLessons.indexOf(l.id) !== -1, preso = no.classList.contains('apr-no-preso');
+    var pop = document.createElement('div');
+    pop.className = 'apr-pop' + (preso ? ' apr-pop-preso' : '');
+    pop.style.setProperty('--x', no.style.getPropertyValue('--x'));
+    pop.innerHTML = '<b>' + l.titulo + '</b><p>' + (preso ? 'Termine as lições anteriores para abrir esta.' : 'Lição ' + (i + 1) + ' de ' + u.licoes.length) + '</p>' +
+      (preso ? '' : '<button type="button" class="apr-btn" id="apr-pop-ir">' + (feita ? 'Treinar de novo  +' + APR_XP_TREINO : 'Começar  +' + APR_XP_POR_LICAO) + ' XP</button>');
+    no.parentNode.insertBefore(pop, no.nextSibling);
+    var ir = document.getElementById('apr-pop-ir');
+    if (ir) ir.addEventListener('click', function () { _aprAbrirLicao(u.id, l.id); });
+    var r = pop.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - 12) pop.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }
+
+  // Deixa a lição atual no meio da tela.
+  function _aprRolarAteAtual() {
+    var hub = document.getElementById('aprender-hub'), no = document.querySelector('.apr-no-atual');
+    if (!hub || !no) return;
+    var y = no.getBoundingClientRect().top - hub.getBoundingClientRect().top + hub.scrollTop - hub.clientHeight * 0.45;
+    if (y > 160) hub.scrollTop = y; // na 1ª unidade fica no topo, com a revisão à vista
   }
 
   function _aprAvisar(texto) {
     if (typeof showToastSimples === 'function') showToastSimples(texto, '/webp/owl-tip.webp');
   }
 
-  function _aprIdiomasHtml() {
+  // Lista de idiomas. comProgresso: marca o atual e mostra o XP de cada um.
+  function _aprIdiomasHtml(comProgresso) {
     return '<div class="apr-idiomas" role="group" aria-label="Idioma">' + Object.keys(APR_IDIOMAS).map(function (id) {
-      return '<button type="button" data-idioma="' + id + '" aria-pressed="' + (id === _aprIdioma) + '">' + APR_IDIOMAS[id].bandeira + ' ' + APR_IDIOMAS[id].titulo + '</button>';
+      var info = APR_IDIOMAS[id], atual = comProgresso && id === _aprIdioma, xp = _aprEstado[id].totalXp;
+      return '<button type="button" data-idioma="' + id + '"' + (comProgresso ? ' aria-pressed="' + atual + '"' : '') + '>' + info.bandeira +
+        '<span>' + info.titulo + (comProgresso ? '<small>' + (_aprEstado[id].placementDone ? xp + ' XP' : 'Ainda não começou') + '</small>' : '') + '</span>' +
+        (atual ? '<i class="fa fa-check"></i>' : '') + '</button>';
     }).join('') + '</div>';
   }
 
-  // Os dois atalhos do topo do menu: a próxima lição e a revisão do dia.
-  function _aprHojeHtml(atualIdx) {
-    var html = '';
-    var u = _aprUnidades()[atualIdx];
-    if (u) {
-      var iL = _aprLicaoAtualIdx(u, atualIdx, _aprProgressoUnidade(u.id));
-      var l = u.licoes[iL];
-      if (l) {
-        html += '<button type="button" class="apr-hoje apr-hoje-continuar" id="apr-hoje-continuar" data-unidade="' + u.id + '" data-licao="' + l.id + '">' +
-          '<span class="apr-hoje-ico"><i class="fa fa-play"></i></span>' +
-          '<span class="apr-hoje-txt"><b>' + (_aprTemProgresso(_aprProg()) ? 'Continuar' : 'Começar') + '</b><small>' + u.titulo + ' · ' + l.titulo + '</small></span></button>';
-      }
-    }
+  function _aprRevisarHtml() {
     var aprendidas = _aprPalavrasAprendidas().length;
-    if (aprendidas) {
-      var fila = _aprFilaRevisao().length;
-      html += '<button type="button" class="apr-hoje apr-hoje-revisar' + (fila ? ' apr-hoje-pendente' : '') + '" id="apr-hoje-revisar">' +
-        '<span class="apr-hoje-ico"><i class="fa ' + (fila ? 'fa-redo' : 'fa-check') + '"></i></span>' +
-        '<span class="apr-hoje-txt"><b>' + (fila ? 'Revisar ' + Math.min(fila, APR_REV_POR_VEZ) + (fila === 1 ? ' palavra' : ' palavras') : 'Revisão em dia') + '</b>' +
-        '<small>' + aprendidas + ' palavras aprendidas' + (fila ? '' : ' · treinar mesmo assim') + '</small></span></button>';
-    }
-    return html ? '<div class="apr-hoje-linha">' + html + '</div>' : '';
+    if (!aprendidas) return '';
+    var fila = _aprFilaRevisao().length, n = Math.min(fila, APR_REV_POR_VEZ);
+    return '<button type="button" class="apr-revisar" id="apr-hoje-revisar">' + _aprImg(fila ? '1f9e0' : '1f4aa') +
+      '<span><b>' + (fila ? 'Revisar ' + n + (n === 1 ? ' palavra' : ' palavras') : 'Revisão em dia') + '</b>' +
+      '<small>' + (fila ? 'Antes que elas fujam da memória' : aprendidas + ' palavras aprendidas. Toque para treinar') + '</small></span></button>';
   }
 
   /* ── Revisão do dia (repetição espaçada) ───────────────────────
@@ -1124,97 +1221,51 @@
     if (!palavras.length) return;
     var passos = [];
     var pares = palavras.length >= 8 ? palavras.splice(0, 4) : [];
-    palavras.forEach(function (p, i) { passos.push(i % 3 === 1 ? _aprGerarOuvir(p, []) : _aprGerarEscolha(p, [])); });
+    palavras.forEach(function (p, i) { passos.push(i % 3 === 1 ? _aprGerarOuvir(p, []) : (i % 3 === 2 ? _aprGerarFigura(p, []) : _aprGerarEscolha(p, []))); });
     if (pares.length) passos.splice(3, 0, _aprGerarParear(pares));
     _aprIniciarLicao({ revisao: true, passos: passos });
   }
 
-  /* ── Tela 2: lições de uma unidade ─────────────────────────── */
+  /* ── Tela 2: guia da unidade ─────────────────────────────────
+     Todas as palavras (com som e figura) e as dicas, lição por lição. */
   var _aprUnidadeAtualId = null;
 
-  // SEM linha conectora (removida a pedido — só as bolhas, mais "ar" entre
-  // elas, sensação de caminho que sobe/desce sem poluição visual). Volta a
-  // ser flexbox simples em coluna: .apr-licao-esq/.apr-licao-dir (ver
-  // styles.css) alternam a margem lateral pra dar o zigue-zague só com o
-  // posicionamento das próprias bolhas, sem precisar de SVG nem CSS Grid.
   function _aprAbrirUnidade(unidadeId) {
-    var unidade = _aprUnidade(unidadeId);
-    if (!unidade) return;
+    var u = _aprUnidade(unidadeId), tela = document.getElementById('apr-tela-unidade');
+    if (!u || !tela) return;
     _aprUnidadeAtualId = unidadeId;
-    var idxUnidade = _aprUnidades().indexOf(unidade);
-    var prog = _aprProgressoUnidade(unidadeId);
-    var licaoAtualIdx = _aprLicaoAtualIdx(unidade, idxUnidade, prog);
-
-    var head = document.getElementById('apr-unidade-head');
-    if (head) {
-      head.innerHTML = '<div class="apr-unidade-head-icone">' + unidade.icone + '</div>' +
-        '<h2 class="apr-unidade-head-titulo">' + unidade.titulo + '</h2>' +
-        '<img src="/webp/owl-wave.webp" class="apr-unidade-head-owl" alt="" onerror="this.style.display=\'none\'">';
-    }
-    var lista = document.getElementById('apr-lista-licoes');
-    if (lista) {
-      lista.setAttribute('data-unidade', unidadeId); // dá cor própria às bolhas (ver CSS)
-      var html = '';
-      unidade.licoes.forEach(function (l, idx) {
-        var feita = prog.completedLessons.indexOf(l.id) !== -1;
-        var desbloqueada = _aprLicaoDesbloqueada(unidade, idxUnidade, idx);
-        html += '<button type="button" class="apr-licao-item' +
-          (feita ? ' apr-licao-feita' : '') + (desbloqueada ? '' : ' apr-licao-bloqueada') +
-          (idx === licaoAtualIdx ? ' apr-licao-atual' : '') +
-          (idx % 2 === 0 ? ' apr-licao-esq' : ' apr-licao-dir') +
-          '" data-licao="' + l.id + '"' + (desbloqueada ? '' : ' aria-disabled="true"') + '>' +
-          '<div class="apr-licao-bolha">' + (feita ? '<i class="fa fa-check"></i>' : (desbloqueada ? (idx + 1) : '<i class="fa fa-lock"></i>')) +
-          (feita ? '<i class="fa fa-star apr-licao-star"></i>' : '') +
-          '</div>' +
-          '<div class="apr-licao-titulo">' + l.titulo + '</div>' +
-          '</button>';
-      });
-      lista.innerHTML = html;
-      lista.querySelectorAll('.apr-licao-item').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          if (btn.classList.contains('apr-licao-bloqueada')) _aprAvisar('Faça a lição anterior primeiro');
-          else _aprAbrirLicao(unidadeId, btn.dataset.licao);
-        });
-      });
-      _aprRenderPalavras(lista, unidade, prog);
-    }
+    tela.innerHTML = '<div class="apr-guia-topo"><button type="button" class="apr-fechar" id="apr-guia-voltar" aria-label="Voltar para a trilha"><i class="fa fa-chevron-left"></i></button>' +
+      '<h2>' + u.titulo + '</h2></div><div class="apr-guia-corpo"></div>';
+    var corpo = tela.querySelector('.apr-guia-corpo');
+    u.licoes.forEach(function (l) {
+      var h = document.createElement('h3');
+      h.textContent = l.titulo;
+      corpo.appendChild(h);
+      _aprPalavrasDaLicao(l).forEach(function (p) { corpo.appendChild(_aprCriarLinhaPalavra(p)); });
+      l.blocos.forEach(function (b) { if (b.dica) corpo.insertAdjacentHTML('beforeend', _aprDicaHtml(b.dica)); });
+    });
+    document.getElementById('apr-guia-voltar').addEventListener('click', _aprVoltarMenu);
     _aprMostrarTela('unidade');
-    var telaU = document.getElementById('apr-tela-unidade');
-    if (telaU) telaU.scrollTop = 0;
+    tela.scrollTop = 0;
   }
+  function _aprDicaHtml(dica) { return '<div class="apr-dica">' + _aprImg('1f4a1') + '<span>' + dica + '</span></div>'; }
 
-  // "Palavras desta unidade": o que já foi aprendido aqui, pra consultar e
-  // ouvir sem refazer a lição. Fechado por padrão.
-  function _aprRenderPalavras(lista, unidade, prog) {
-    var antigo = document.getElementById('apr-palavras');
-    if (antigo) antigo.remove();
-    var palavras = [];
-    unidade.licoes.forEach(function (l) { if (prog.completedLessons.indexOf(l.id) !== -1) palavras = palavras.concat(_aprPalavrasDaLicao(l)); });
-    if (!palavras.length) return;
-    var det = document.createElement('details');
-    det.id = 'apr-palavras';
-    det.className = 'apr-palavras';
-    det.innerHTML = '<summary>Palavras que você já viu aqui (' + palavras.length + ')</summary>';
-    palavras.forEach(function (p) { det.appendChild(_aprCriarLinhaPalavra(p)); });
-    lista.parentNode.appendChild(det);
-  }
-
-  // Linha inglês + português com som (tela "Vamos aprender" e lista acima).
+  // Linha idioma + português com figura e som.
   function _aprCriarLinhaPalavra(p) {
-    var row = document.createElement('div');
+    var row = document.createElement('div'), fig = _aprFigura(p);
     row.className = 'apr-voc-item';
-    row.innerHTML = '<div class="apr-voc-textos"><div class="apr-voc-en" lang="' + _aprIdioma + '">' + p.en + '</div><div class="apr-voc-pt">' + p.pt + '</div></div>';
+    row.innerHTML = (fig ? _aprImg(fig.nome) : '') + '<div class="apr-voc-textos"><div class="apr-voc-en" lang="' + _aprIdioma + '">' + p.en + '</div><div class="apr-voc-pt">' + p.pt + '</div></div>';
     var som = _aprCriarBotaoAudio(p.en);
-    if (som) {
-      row.appendChild(som);
-      row.addEventListener('click', function () { _aprFalarToque(p.en); });
-    }
+    row.appendChild(som);
+    row.addEventListener('click', function () { som.click(); });
     return row;
   }
 
   function _aprVoltarMenu() {
-    _aprRenderMenu();
+    _aprCalar();
     _aprMostrarTela('menu');
+    _aprRenderMenu();
+    _aprRolarAteAtual();
   }
   window._aprVoltarMenu = _aprVoltarMenu;
 
@@ -1285,8 +1336,25 @@
     return { tipo: 'escolha', direcao: direcao, pergunta: enPt ? palavra.en : palavra.pt, opcoes: opcoes, correta: correta, _refPalavra: palavra };
   }
 
-  // "Ouça e escolha": só o som, 4 opções em inglês. Sem voz em inglês no
-  // aparelho, vira uma múltipla escolha comum.
+  // "Qual destas é ...?": 4 cartões com figura. Só com palavra de figura
+  // clara e outras 3 de figura diferente; senão vira múltipla escolha.
+  function _aprGerarFigura(palavra, excluirExtra) {
+    var fig = _aprFigura(palavra);
+    if (!fig || !fig.clara) return _aprGerarEscolha(palavra, excluirExtra);
+    var uAlvo = 0, usadas = [fig.nome], fora = excluirExtra.map(function (p) { return p.en; }).concat([palavra.en]);
+    _aprPalavrasGlobais().forEach(function (x) { if (x.p === palavra) uAlvo = x.u; });
+    var outras = _aprEmbaralhar(_aprPalavrasGlobais()).filter(function (x) {
+      var f = _aprFigura(x.p);
+      return f && f.clara && fora.indexOf(x.p.en) === -1 && !_aprSaoParecidas(palavra.en, x.p.en);
+    }).sort(function (a, b) { return Math.abs(a.u - uAlvo) - Math.abs(b.u - uAlvo); }).filter(function (x) {
+      var n = _aprFigura(x.p).nome;
+      return usadas.length < 4 && usadas.indexOf(n) === -1 && usadas.push(n);
+    }).map(function (x) { return x.p; });
+    if (outras.length < 3) return _aprGerarEscolha(palavra, excluirExtra);
+    return { tipo: 'figura', cartoes: _aprEmbaralhar([palavra].concat(outras)), correta: palavra.en, _refPalavra: palavra };
+  }
+
+  // "Ouça e escolha": só o som, 4 opções no idioma.
   function _aprGerarOuvir(palavra, excluirExtra) {
     if (!_aprPodeOuvir()) return _aprGerarEscolha(palavra, excluirExtra);
     var ex = _aprGerarEscolha(palavra, excluirExtra, 'pt-en');
@@ -1355,8 +1423,12 @@
     var passos = [], sobram = [];
     (licao.blocos || []).forEach(function (bloco) {
       passos.push({ tipo: 'ensinarPar', titulo: licao.titulo, palavras: bloco.palavras, exemplo: bloco.exemplo, dica: bloco.dica });
-      var ordem = _aprEmbaralhar(bloco.palavras);
-      passos.push(_aprGerarEscolha(ordem[0], ordem.slice(1)));
+      // Palavra com figura clara vai primeiro: abre com o exercício visual
+      var ordem = _aprEmbaralhar(bloco.palavras).sort(function (a, b) {
+        var fa = _aprFigura(a), fb = _aprFigura(b);
+        return (fb && fb.clara ? 1 : 0) - (fa && fa.clara ? 1 : 0);
+      });
+      passos.push(_aprGerarFigura(ordem[0], ordem.slice(1)));
       sobram = sobram.concat(ordem.slice(1));
     });
     var todas = _aprPalavrasDaLicao(licao);
@@ -1385,10 +1457,27 @@
       acertos: 0, totalPontuavel: 0, combo: 0, inicio: Date.now(), pct: 0,
       errosPalavras: [], errosFrases: [], reforcoAdicionado: false, passoAtual: null
     };
+    _aprDestravar();
     _aprFecharConfirma();
     _aprGarantirComboBadge();
+    _aprPrepararSons(dados.passos);
     _aprMostrarTela('licao');
     _aprRenderPasso();
+  }
+
+  // Baixa as falas da lição antes da hora: o toque responde na hora e a
+  // lição segue com som mesmo se a rede cair no meio.
+  function _aprPrepararSons(passos) {
+    var textos = {};
+    passos.forEach(function (x) {
+      (x.palavras || x._palavras || x.cartoes || []).forEach(function (p) { textos[p.en] = 1; });
+      if (x._refPalavra) textos[x._refPalavra.en] = 1;
+      if (x.exemplo) textos[x.exemplo.en] = 1;
+      if (x.falar) textos[x.falar] = 1;
+      if (x.tipo === 'escolha' && x.direcao === 'pt-en') x.opcoes.forEach(function (t) { textos[t] = 1; });
+    });
+    Object.keys(textos).forEach(function (t) { _aprBaixar(_aprUrlFala(t)).catch(function () {}); });
+    if (_aprSonsLigados()) ['acerto', 'erro', 'ficha', 'combo', 'licao'].forEach(function (n) { _aprBaixar('/Aprender/audio/sons/' + n + '.mp3').catch(function () {}); });
   }
 
   // Despacha o passo atual do roteiro. Ao chegar no fim, decide o reforço
@@ -1426,43 +1515,59 @@
     _aprRenderPasso();
   }
 
-  // Tela "Vamos aprender": as palavras de UM bloco (inglês em destaque +
-  // tradução + áudio), uma frase de exemplo e, às vezes, uma dica curta,
-  // antes do exercício imediato. Usa o container #apr-exercicio-corpo.
+  // Tela "Palavras novas": um cartão por palavra (figura, som, tradução),
+  // um exemplo na boca da coruja e, às vezes, uma dica. As falas tocam
+  // sozinhas em sequência, com o cartão da vez aceso.
   function _aprRenderEnsinarPar(passo) {
     var corpo = document.getElementById('apr-exercicio-corpo');
     if (!corpo) return;
     _aprLicaoAtual.passoAtual = passo;
-    var owl = _aprSortear(['/webp/owl-wave.webp', '/webp/owl-idea.webp', '/webp/owl-point.webp']);
     corpo.innerHTML =
-      '<div class="apr-ensinar-topo">' +
-      '<img src="' + owl + '" alt="" class="apr-ensinar-owl" onerror="this.style.display=\'none\'">' +
-      '<div class="apr-ensinar-cabecalho">' +
-      '<div class="apr-ex-instrucao">Vamos aprender</div>' +
-      '<h2 class="apr-ensinar-titulo">' + passo.titulo + '</h2>' +
-      '</div></div>' +
-      '<div class="apr-voc-lista" id="apr-voc-lista"></div>' +
+      '<h2 class="apr-enunciado">Palavras novas</h2>' +
+      '<div class="apr-novas' + (passo.palavras.length > 2 ? ' apr-novas-3' : '') + '" id="apr-novas"></div>' +
       (passo.exemplo
-        ? '<div class="apr-exemplo"><div class="apr-exemplo-label">Exemplo</div>' +
-          '<div class="apr-exemplo-row"><div class="apr-exemplo-en" lang="' + _aprIdioma + '">' + passo.exemplo.en + '</div></div>' +
-          '<div class="apr-exemplo-pt">' + passo.exemplo.pt + '</div></div>'
+        ? '<div class="apr-exemplo"><div class="apr-ex-topo">' + _aprOwl(_aprSortear(['fala', 'oi', 'ideia']), 'apr-ex-owl') +
+          '<div class="apr-ex-bolha"><div class="apr-ex-pergunta-row"><div class="apr-ex-pergunta"><div class="apr-exemplo-en" lang="' + _aprIdioma + '">' + passo.exemplo.en + '</div>' +
+          '<div class="apr-exemplo-pt">' + passo.exemplo.pt + '</div></div></div></div></div></div>'
         : '') +
-      (passo.dica ? '<div class="apr-dica"><i class="fa fa-lightbulb"></i><span>' + passo.dica + '</span></div>' : '');
+      (passo.dica ? _aprDicaHtml(passo.dica) : '');
 
-    var lista = document.getElementById('apr-voc-lista');
-    passo.palavras.forEach(function (p) { lista.appendChild(_aprCriarLinhaPalavra(p)); });
+    var grade = document.getElementById('apr-novas');
+    var cartoes = passo.palavras.map(function (p) {
+      var fig = _aprFigura(p), c = document.createElement('button');
+      c.type = 'button';
+      c.className = 'apr-nova';
+      c.setAttribute('aria-label', 'Ouvir ' + p.en + ', ' + p.pt);
+      c.innerHTML = (fig ? _aprImg(fig.nome) : '<i class="fa fa-volume-up"></i>') + '<b lang="' + _aprIdioma + '">' + p.en + '</b><span>' + p.pt + '</span>';
+      c.addEventListener('click', function () { seguir = false; acender(c, _aprFalarToque(p.en)); });
+      grade.appendChild(c);
+      return c;
+    });
     if (passo.exemplo) {
-      var somEx = _aprCriarBotaoAudio(passo.exemplo.en);
-      if (somEx) corpo.querySelector('.apr-exemplo-row').appendChild(somEx);
+      var som = _aprCriarBotaoAudio(passo.exemplo.en);
+      som.addEventListener('click', function () { seguir = false; });
+      var linha = corpo.querySelector('.apr-exemplo .apr-ex-pergunta-row');
+      linha.insertBefore(som, linha.firstChild);
     }
-    _aprFalarSozinho((passo.exemplo && passo.exemplo.en) || passo.palavras.map(function (p) { return p.en; }).join(', '));
 
-    // O botão "Continuar" mora em #apr-licao-rodape — elemento IRMÃO de
-    // #apr-exercicio-corpo (ver index.html), fora da área que rola.
+    var seguir = _aprSonsLigados(), licao = _aprLicaoAtual, idx = licao.idx;
+    function acender(c, fala) {
+      cartoes.forEach(function (x) { x.classList.toggle('apr-falando', x === c); });
+      return fala.then(function () { if (c) c.classList.remove('apr-falando'); });
+    }
+    function daVez() { return seguir && _aprLicaoAtual === licao && licao.idx === idx && _aprTela === 'licao' && _aprenderAberto(); }
+    var fila = new Promise(function (ok) { setTimeout(ok, 450); });
+    passo.palavras.forEach(function (p, i) {
+      fila = fila.then(function () { if (daVez()) return acender(cartoes[i], _aprFalar(p.en)); })
+        .then(function () { return new Promise(function (ok) { setTimeout(ok, 260); }); });
+    });
+    if (passo.exemplo) fila.then(function () { if (daVez()) _aprFalar(passo.exemplo.en); });
+
+    // O botão mora em #apr-licao-rodape, irmão da área que rola.
     var rodape = document.getElementById('apr-licao-rodape');
     if (rodape) {
-      rodape.classList.remove('apr-licao-rodape-oculto'); // desfaz estado deixado por um "parear" anterior
-      rodape.innerHTML = '<button type="button" class="apr-resultado-btn apr-ensinar-praticar" id="apr-ensinar-praticar">Continuar</button>';
+      rodape.className = 'apr-licao-rodape';
+      rodape.innerHTML = '<button type="button" class="apr-btn" id="apr-ensinar-praticar">Continuar</button>';
       document.getElementById('apr-ensinar-praticar').addEventListener('click', function () { _aprProximoPasso(); });
     }
   }
@@ -1475,12 +1580,9 @@
   window._aprSairLicao = _aprSairLicao;
 
   function _aprSairDeVez() {
-    var revisao = _aprLicaoAtual && _aprLicaoAtual.revisao;
     _aprFecharConfirma();
-    _aprCalar();
     _aprLicaoAtual = null;
-    if (revisao || !_aprUnidadeAtualId) _aprVoltarMenu();
-    else _aprAbrirUnidade(_aprUnidadeAtualId);
+    _aprVoltarMenu();
   }
 
   function _aprFecharConfirma() {
@@ -1493,7 +1595,7 @@
   // saída. Um segundo "voltar" com a pergunta aberta sai de verdade.
   function _aprPedirSaida() {
     if (_aprFecharConfirma() || !_aprLicaoAtual || !_aprLicaoAtual.idx) return false;
-    _aprHistIr(_aprLicaoAtual.revisao ? 2 : 3); // o "voltar" gastou a entrada: devolve
+    _aprHistIr(2); // o "voltar" gastou a entrada: devolve
     var div = document.createElement('div');
     div.id = 'apr-confirma';
     div.className = 'apr-confirma';
@@ -1501,11 +1603,11 @@
     div.setAttribute('aria-label', 'Sair da lição?');
     div.innerHTML =
       '<div class="apr-confirma-caixa">' +
-      '<img src="/webp/owl-surprised.webp" alt="" onerror="this.style.display=\'none\'">' +
+      '<img src="' + APR_OWL.ops + '" alt="">' +
       '<h3>Sair agora?</h3>' +
       '<p>' + (_aprLicaoAtual.revisao ? 'As palavras que você já respondeu ficam salvas.' : 'Se sair, esta lição recomeça do início.') + '</p>' +
-      '<button type="button" class="apr-resultado-btn" id="apr-confirma-ficar">Continuar aqui</button>' +
-      '<button type="button" class="apr-place-btn-sec" id="apr-confirma-sair">Sair</button>' +
+      '<button type="button" class="apr-btn" id="apr-confirma-ficar">Continuar aqui</button>' +
+      '<button type="button" class="apr-btn apr-btn-leve" id="apr-confirma-sair">Sair</button>' +
       '</div>';
     document.getElementById('apr-tela-licao').appendChild(div);
     document.getElementById('apr-confirma-ficar').addEventListener('click', _aprFecharConfirma);
@@ -1549,14 +1651,11 @@
     var el = document.getElementById('apr-licao-combo');
     if (!el) return;
     var combo = (_aprLicaoAtual && _aprLicaoAtual.combo) || 0;
-    if (combo >= 2) {
-      el.textContent = '🔥 Combo x' + combo;
-      el.classList.remove('apr-combo-pop');
-      void el.offsetWidth; // reforça a animação a cada novo acerto
-      el.classList.add('apr-combo-pop');
-    } else {
-      el.textContent = '';
-    }
+    el.classList.remove('apr-combo-pop');
+    if (combo < 2) { el.textContent = ''; return; }
+    el.innerHTML = '<span>' + _aprImg('1f525') + combo + ' seguidas</span>';
+    void el.offsetWidth; // reinicia a animação a cada novo acerto
+    el.classList.add('apr-combo-pop');
   }
 
   /* ── Rodapé fixo dos exercícios: botão VERIFICAR → feedback → CONTINUAR.
@@ -1588,8 +1687,7 @@
       _aprPontuar(acertou);
       _aprMostrarFeedback(acertou, _aprDetalheFeedback(ex, acertou));
       btn.textContent = 'Continuar';
-      btn.classList.remove('apr-ex-verificar-certa', 'apr-ex-verificar-errada');
-      btn.classList.add(acertou ? 'apr-ex-verificar-certa' : 'apr-ex-verificar-errada');
+            btn.classList.add(acertou ? 'apr-btn-certo' : 'apr-btn-erro');
       btn.dataset.fase = 'continuar';
       btn.disabled = false;
     } else {
@@ -1615,52 +1713,63 @@
     return '<b>' + p.en + '</b> = ' + p.pt;
   }
 
-  // Coruja "em repouso" no topo do exercício — varia por tipo pra dar a
-  // sensação de personagem reagindo ao que está acontecendo na tela (aponta
-  // pra pergunta, "pensa" na lacuna, procura os pares). Some pro estado de
-  // acerto/erro em _aprMostrarFeedback.
-  function _aprOwlIdle(tipo) {
-    if (tipo === 'parear') return _aprSortear(['/webp/owl-search.webp', '/webp/owl-point.webp']);
-    if (tipo === 'ouvir') return '/webp/owl-curious.webp';
-    if (tipo === 'formar') return _aprSortear(['/webp/owl-idea.webp', '/webp/owl-point.webp']);
-    return _aprSortear(['/webp/owl-point.webp', '/webp/owl-wave.webp', '/webp/owl-idea.webp']);
-  }
-
+  // Cada exercício: um enunciado grande, a cena (coruja e balão) e a área
+  // de resposta. "figura" e "ouvir" dispensam a cena.
   function _aprRenderExercicioPasso(ex) {
     if (!_aprLicaoAtual) return;
     var corpo = document.getElementById('apr-exercicio-corpo');
     if (!corpo) return;
     _aprLicaoAtual.passoAtual = ex;
-    // Personagem sempre presente: a coruja + a "bolha de fala" com a
-    // instrução/pergunta ficam fixas aqui; cada tipo de exercício só
-    // preenche a bolha e a área de opções abaixo. O botão VERIFICAR/
-    // CONTINUAR mora em #apr-licao-rodape — irmão de #apr-exercicio-corpo,
-    // fora da área que rola (ver comentário em _aprRenderEnsinarPar e o
-    // index.html). "parear" começa com o rodapé oculto (cada par já se
-    // confere sozinho no toque).
-    corpo.innerHTML =
-      '<div class="apr-ex-topo">' +
-      '<img src="' + _aprOwlIdle(ex.tipo) + '" alt="" class="apr-ex-owl" id="apr-ex-owl" onerror="this.style.display=\'none\'">' +
-      '<div class="apr-ex-bolha" id="apr-ex-bolha"></div>' +
-      '</div>' +
+    var lingua = _aprInfo().nome;
+    var enunciado = {
+      escolha: ex.direcao === 'en-pt' ? 'O que isto quer dizer?' : 'Como se diz em ' + lingua + '?',
+      figura: 'Qual destas é', ouvir: 'O que você ouviu?', parear: 'Toque nos pares',
+      formar: ex.lingua === 'en' ? 'Escreva em ' + lingua : 'Escreva em português'
+    }[ex.tipo];
+    var comCena = ex.tipo === 'escolha' || ex.tipo === 'formar';
+    corpo.innerHTML = '<h2 class="apr-enunciado">' + enunciado + '</h2>' +
+      (comCena
+        ? '<div class="apr-ex-topo">' + '<img src="' + APR_OWL[ex.tipo === 'formar' ? 'pensa' : _aprSortear(['fala', 'oi', 'ideia'])] + '" alt="" class="apr-ex-owl" id="apr-ex-owl">' +
+          '<div class="apr-ex-bolha" id="apr-ex-bolha"></div></div>'
+        : '') +
       '<div class="apr-ex-area" id="apr-ex-area"></div>';
     var bolha = document.getElementById('apr-ex-bolha');
     var area = document.getElementById('apr-ex-area');
     _aprExVerificarFn = null;
     var rodape = document.getElementById('apr-licao-rodape');
     if (rodape) {
-      rodape.classList.toggle('apr-licao-rodape-oculto', ex.tipo === 'parear');
-      rodape.innerHTML = '<button type="button" class="apr-resultado-btn apr-ex-verificar" id="apr-ex-verificar" disabled>Verificar</button>';
-    }
-    var btnVerificar = document.getElementById('apr-ex-verificar');
-    if (btnVerificar) {
-      btnVerificar.dataset.fase = 'verificar';
-      btnVerificar.addEventListener('click', _aprExOnClickRodape);
+      // "parear" se confere sozinho a cada toque: o botão só aparece no fim
+      rodape.className = 'apr-licao-rodape' + (ex.tipo === 'parear' ? ' apr-licao-rodape-oculto' : '');
+      rodape.innerHTML = '<button type="button" class="apr-btn" id="apr-ex-verificar" disabled>Verificar</button>';
+      var btn = document.getElementById('apr-ex-verificar');
+      btn.dataset.fase = 'verificar';
+      btn.addEventListener('click', _aprExOnClickRodape);
     }
     if (ex.tipo === 'escolha') _aprRenderEscolha(bolha, area, ex);
-    else if (ex.tipo === 'ouvir') _aprRenderOuvir(bolha, area, ex);
-    else if (ex.tipo === 'parear') _aprRenderParear(bolha, area, ex);
+    else if (ex.tipo === 'figura') _aprRenderFigura(area, ex);
+    else if (ex.tipo === 'ouvir') _aprRenderOuvir(area, ex);
+    else if (ex.tipo === 'parear') _aprRenderParear(area, ex);
     else if (ex.tipo === 'formar') _aprRenderFormar(bolha, area, ex);
+  }
+
+  // Balão: som na frente (quando o texto é no idioma) e o texto.
+  function _aprPreencherBolha(bolha, texto, classe, som) {
+    bolha.innerHTML = '<div class="apr-ex-pergunta-row"><div class="apr-ex-pergunta' + classe + '"' + (som ? ' lang="' + _aprIdioma + '"' : '') + '>' + texto + '</div></div>';
+    if (som) bolha.firstChild.insertBefore(_aprCriarBotaoAudio(som), bolha.firstChild.firstChild);
+  }
+
+  function _aprRenderFigura(area, ex) {
+    area.insertAdjacentHTML('beforebegin', '<div class="apr-alvo">“' + ex._refPalavra.pt + '”?</div>');
+    area.innerHTML = '<div class="apr-figs" id="apr-ex-opcoes"></div>';
+    var grade = document.getElementById('apr-ex-opcoes');
+    ex.cartoes.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'apr-fig';
+      b.innerHTML = _aprImg(_aprFigura(p).nome) + '<span lang="' + _aprIdioma + '">' + p.en + '</span>';
+      grade.appendChild(b);
+    });
+    _aprLigarOpcoes(grade.querySelectorAll('.apr-fig'), ex.cartoes.map(function (p) { return p.en; }), ex.correta, true);
   }
 
   // Letra menor pra frase longa (empurrava o botão de som pra fora da tela)
@@ -1672,18 +1781,19 @@
 
   // Só o som e 4 opções em inglês. "Não posso ouvir agora" troca este
   // passo (e os próximos de ouvir) por uma múltipla escolha comum.
-  function _aprRenderOuvir(bolha, area, ex) {
+  function _aprRenderOuvir(area, ex) {
     var p = ex._refPalavra;
-    bolha.innerHTML =
-      '<div class="apr-ex-instrucao">O que você ouviu?</div>' +
+    area.innerHTML =
       '<div class="apr-ouvir-botoes">' +
-      '<button type="button" class="apr-audio-btn apr-ouvir-normal" aria-label="Ouvir"><i class="fa fa-volume-up"></i></button>' +
-      '<button type="button" class="apr-audio-btn apr-ouvir-lento" aria-label="Ouvir devagar">Devagar</button>' +
-      '</div>';
-    bolha.querySelector('.apr-ouvir-normal').addEventListener('click', function () { _aprFalar(p.en); });
-    bolha.querySelector('.apr-ouvir-lento').addEventListener('click', function () { _aprFalar(p.en, true); });
-    area.innerHTML = '<div class="apr-ex-opcoes" id="apr-ex-opcoes"></div>' +
-      '<button type="button" class="apr-ouvir-pular" id="apr-ouvir-pular">Não posso ouvir agora</button>';
+      '<button type="button" class="apr-som apr-ouvir-normal" aria-label="Ouvir"><i class="fa fa-volume-up"></i></button>' +
+      '<button type="button" class="apr-som apr-ouvir-lento" aria-label="Ouvir devagar">' + _aprImg('1f422') + '</button>' +
+      '</div>' +
+      '<div class="apr-ex-opcoes" id="apr-ex-opcoes"></div>' +
+      '<button type="button" class="apr-btn apr-btn-leve apr-ouvir-pular" id="apr-ouvir-pular">Não posso ouvir agora</button>';
+    function tocar(b, lento) { b.classList.add('apr-tocando'); _aprFalar(p.en, lento).then(function () { b.classList.remove('apr-tocando'); }); }
+    var normal = area.querySelector('.apr-ouvir-normal'), devagar = area.querySelector('.apr-ouvir-lento');
+    normal.addEventListener('click', function () { tocar(normal, false); });
+    devagar.addEventListener('click', function () { tocar(devagar, true); });
     _aprMontarOpcoes(ex.opcoes, ex.correta, false); // sem som nas opções: entregaria a resposta
     document.getElementById('apr-ouvir-pular').addEventListener('click', function () {
       if (!_aprLicaoAtual) return;
@@ -1702,119 +1812,81 @@
   // en-pt, nas opções quando pt-en (a própria _aprMontarOpcoes decide).
   function _aprRenderEscolha(bolha, area, ex) {
     var enPt = (ex.direcao === 'en-pt');
-    var pergLabel = enPt ? 'Traduza para o português:' : 'Traduza para o ' + _aprInfo().nome + ':';
-    var audioPergunta = enPt ? _aprCriarBotaoAudio(ex.pergunta) : null;
-    if (audioPergunta) {
-      bolha.innerHTML =
-        '<div class="apr-ex-instrucao">' + pergLabel + '</div>' +
-        '<div class="apr-ex-pergunta-row"><div class="apr-ex-pergunta' + _aprTamPergunta(ex.pergunta) + '" lang="' + _aprIdioma + '">' + ex.pergunta + '</div></div>';
-      bolha.querySelector('.apr-ex-pergunta-row').appendChild(audioPergunta);
-    } else {
-      bolha.innerHTML =
-        '<div class="apr-ex-instrucao">' + pergLabel + '</div>' +
-        '<div class="apr-ex-pergunta' + _aprTamPergunta(ex.pergunta) + '">' + ex.pergunta + '</div>';
-    }
+    _aprPreencherBolha(bolha, ex.pergunta, _aprTamPergunta(ex.pergunta), enPt ? ex.pergunta : null);
     area.innerHTML = '<div class="apr-ex-opcoes" id="apr-ex-opcoes"></div>';
-    // en-pt: pergunta em inglês, opções em português — então as opções
-    // só são em inglês (e ganham áudio) no sentido pt-en. Mesmo valor do
-    // hub.min.js publicado (o fonte passava enPt, invertido).
-    _aprMontarOpcoes(ex.opcoes, ex.correta, /* opcoesEmIngles */ !enPt);
+    _aprMontarOpcoes(ex.opcoes, ex.correta, !enPt);
+    if (enPt) _aprFalarSozinho(ex.pergunta);
   }
 
-  // Monta os botões de opção (reaproveitado por escolha).
-  // Estilo Duolingo: tocar numa opção só SELECIONA (destaque azul) e
-  // libera o botão VERIFICAR do rodapé; a conferência de verdade (travar,
-  // marcar certo/errado, feedback) só roda quando o usuário toca em
-  // Verificar — ver _aprExVerificarFn/_aprExOnClickRodape. opcoesEmIngles
-  // controla se cada opção ganha um botão de áudio ao lado (irmão, nunca
-  // aninhado — <button> não pode conter <button>).
-  function _aprMontarOpcoes(opcoes, correta, opcoesEmIngles) {
+  // Botões de opção. Tocar só SELECIONA e libera o Verificar; a
+  // conferência (travar, marcar certo e errado) roda no Verificar.
+  // comSom: as opções são no idioma, então falam ao toque.
+  function _aprMontarOpcoes(opcoes, correta, comSom) {
     var wrap = document.getElementById('apr-ex-opcoes');
     if (!wrap) return;
-    var selecionada = null;
-    var comAudio = !!opcoesEmIngles && _aprSuportaAudio();
-    var botoes = [];
-    wrap.innerHTML = '';
-    opcoes.forEach(function (opt) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'apr-ex-opt';
-      btn.textContent = opt;
-      btn.addEventListener('click', function () {
-        if (btn.disabled) return;
-        if (comAudio) _aprFalar(opt); // idem: estava no hub.min.js publicado
-        botoes.forEach(function (b) { b.classList.remove('apr-ex-opt-selecionada'); });
-        btn.classList.add('apr-ex-opt-selecionada');
-        selecionada = opt;
+    wrap.innerHTML = opcoes.map(function (o) { return '<button type="button" class="apr-ex-opt"' + (comSom ? ' lang="' + _aprIdioma + '"' : '') + '>' + o + '</button>'; }).join('');
+    _aprLigarOpcoes(wrap.querySelectorAll('.apr-ex-opt'), opcoes, correta, comSom);
+  }
+
+  function _aprLigarOpcoes(botoes, valores, correta, comSom) {
+    var escolhida = -1;
+    botoes.forEach(function (b, i) {
+      b.addEventListener('click', function () {
+        if (b.disabled) return;
+        if (comSom && _aprSonsLigados()) _aprFalar(valores[i]);
+        botoes.forEach(function (x) { x.classList.toggle('apr-ex-opt-selecionada', x === b); });
+        escolhida = i;
         _aprExHabilitarVerificar();
       });
-      botoes.push(btn);
-      if (comAudio) {
-        var row = document.createElement('div');
-        row.className = 'apr-ex-opt-row';
-        row.appendChild(btn);
-        var botaoAudio = _aprCriarBotaoAudio(opt);
-        if (botaoAudio) row.appendChild(botaoAudio);
-        wrap.appendChild(row);
-      } else {
-        wrap.appendChild(btn);
-      }
     });
     _aprExVerificarFn = function () {
-      var acertou = (selecionada === correta);
+      var acertou = valores[escolhida] === correta;
       var pular = document.getElementById('apr-ouvir-pular');
       if (pular) pular.remove();
-      botoes.forEach(function (b) {
+      botoes.forEach(function (b, i) {
         b.disabled = true;
-        if (b.textContent === correta) b.classList.add('apr-certa');
-        else if (b.textContent === selecionada) b.classList.add('apr-errada');
+        b.classList.remove('apr-ex-opt-selecionada');
+        if (valores[i] === correta) b.classList.add('apr-certa');
+        else if (i === escolhida) b.classList.add('apr-errada');
       });
       if (acertou && navigator.vibrate) { try { navigator.vibrate(35); } catch (e) {} }
       return acertou;
     };
   }
 
-  /* ── Feedback de acerto/erro: a coruja do topo muda de cara, a tela
-     pisca e uma faixa no rodapé diz o resultado e, no erro, a resposta
-     certa. A faixa fica ACIMA do botão e só sai no Continuar: antes ela
-     cobria o botão por quase 1 segundo e sumia antes de dar pra ler. ── */
-  var _aprTextosCerto = ['Muito bem! 🎉', 'Isso aí! 🙌', 'Mandou bem!', 'Perfeito!', 'Você arrasou!'];
+  /* ── Resposta: o rodapé inteiro muda de cor e diz o resultado e, no
+     erro, a resposta certa. Fica até o Continuar. A Corujinha fala só de
+     vez em quando (3 e 6 seguidas, 1º erro), pra não cansar nem cobrir a
+     pronúncia. ── */
+  var _aprTextosCerto = ['Muito bem!', 'Isso aí!', 'Mandou bem!', 'Perfeito!', 'Arrasou!'];
   var _aprTextosErrado = ['Quase!', 'Não foi dessa vez', 'Essa volta já já'];
-  var _aprOwlsCerto = ['/webp/owl-thumbsup.webp', '/webp/owl-celebrate-pro.webp', '/webp/owl-tada.webp', '/webp/owl-love.webp'];
-  var _aprOwlsErrado = ['/webp/owl-surprised.webp', '/webp/owl-thinking.webp'];
 
   function _aprSortear(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
   function _aprMostrarFeedback(acertou, detalhe) {
-    var tela = document.getElementById('apr-tela-licao');
-    if (!tela) return;
-    if (typeof _uiSom === 'function') _uiSom(acertou ? 'sucesso' : 'erro');
-    var owl = acertou ? _aprSortear(_aprOwlsCerto) : _aprSortear(_aprOwlsErrado);
-    var texto = acertou ? _aprSortear(_aprTextosCerto) : _aprSortear(_aprTextosErrado);
+    var L = _aprLicaoAtual, combo = (L && L.combo) || 0;
+    if (acertou && combo && combo % 3 === 0) {
+      _aprSom('combo');
+      if (combo <= 6) _aprSom(combo === 3 ? _aprSortear(['f-isso', 'f-mandou', 'f-bom']) : _aprSortear(['f-voando', 'f-arrasou']));
+    } else _aprSom(acertou ? 'acerto' : 'erro');
+    if (!acertou && L && !L.jaErrou) { L.jaErrou = true; _aprSom(_aprSortear(['f-quase', 'f-denovo'])); }
 
-    // A coruja-personagem no topo do exercício reage na hora.
+    // A coruja da cena reage na hora.
     var owlEl = document.getElementById('apr-ex-owl');
     if (owlEl) {
-      owlEl.src = owl;
-      owlEl.classList.remove('apr-ex-owl-reagindo');
-      void owlEl.offsetWidth; // força reflow pra reiniciar a animação
+      owlEl.src = APR_OWL[acertou ? _aprSortear(['joia', 'festa', 'ri']) : 'ops'];
+      void owlEl.offsetWidth; // reinicia a animação
       owlEl.classList.add('apr-ex-owl-reagindo');
     }
-
-    // Flash de cor forte na tela inteira — "cores saturadas em acerto/erro".
-    tela.classList.remove('apr-tela-flash-certa', 'apr-tela-flash-errada');
-    void tela.offsetWidth;
-    tela.classList.add(acertou ? 'apr-tela-flash-certa' : 'apr-tela-flash-errada');
-    setTimeout(function () { tela.classList.remove('apr-tela-flash-certa', 'apr-tela-flash-errada'); }, 700);
-
     var rodape = document.getElementById('apr-licao-rodape');
     if (!rodape) return;
+    rodape.classList.add(acertou ? 'apr-rodape-certa' : 'apr-rodape-errada');
     var div = document.createElement('div');
     div.className = 'apr-feedback-banner ' + (acertou ? 'apr-feedback-certa' : 'apr-feedback-errada');
     div.setAttribute('role', 'status');
     div.innerHTML =
-      '<i class="fa ' + (acertou ? 'fa-check-circle' : 'fa-times-circle') + ' apr-feedback-icone"></i>' +
-      '<div class="apr-feedback-texto">' + texto + (detalhe ? '<small>' + detalhe + '</small>' : '') + '</div>';
+      '<i class="fa ' + (acertou ? 'fa-check' : 'fa-times') + ' apr-feedback-icone"></i>' +
+      '<div class="apr-feedback-texto">' + _aprSortear(acertou ? _aprTextosCerto : _aprTextosErrado) + (detalhe ? '<small>' + detalhe + '</small>' : '') + '</div>';
     rodape.insertBefore(div, rodape.firstChild);
   }
 
@@ -1830,13 +1902,12 @@
     return a;
   }
 
-  function _aprRenderParear(bolha, area, ex) {
+  function _aprRenderParear(area, ex) {
     var esquerda = _aprEmbaralhar(ex.pares.map(function (p) { return p[0]; }));
     var direita = _aprEmbaralhar(ex.pares.map(function (p) { return p[1]; }));
     var mapaCorreto = {};
     ex.pares.forEach(function (p) { mapaCorreto[p[0]] = p[1]; });
 
-    bolha.innerHTML = '<div class="apr-ex-instrucao">Toque para formar os pares:</div>';
     area.innerHTML =
       '<div class="apr-par-colunas">' +
       '<div class="apr-par-col" id="apr-par-esq"></div>' +
@@ -1850,26 +1921,12 @@
     var total = ex.pares.length;
     var erradas = {};
 
-    // Item simples (coluna esquerda, português — sem áudio).
     function criarItem(valor) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'apr-par-item';
       b.textContent = valor;
       return b;
-    }
-
-    // Item com botão de áudio ao lado (coluna direita, inglês). O botão é
-    // IRMÃO do item numa div wrapper, nunca filho dele.
-    function criarItemComAudio(valor) {
-      var b = criarItem(valor);
-      var botaoAudio = _aprCriarBotaoAudio(valor);
-      if (!botaoAudio) return { el: b, btn: b };
-      var row = document.createElement('div');
-      row.className = 'apr-par-item-row';
-      row.appendChild(b);
-      row.appendChild(botaoAudio);
-      return { el: row, btn: b };
     }
 
     function palavraDe(pt) { return ex._palavras.filter(function (p) { return p.pt === pt; })[0]; }
@@ -1884,7 +1941,7 @@
       sel[lado] = { valor: valor, el: el };
       el.classList.remove('apr-par-errada');
       el.classList.add('apr-par-selecionada');
-      if (lado === 'dir' && typeof _uiSonsLigados === 'function' && _uiSonsLigados()) _aprFalar(valor);
+      if (lado === 'dir' && _aprSonsLigados()) _aprFalar(valor);
       if (sel.esq && sel.dir) conferir();
     }
 
@@ -1896,6 +1953,7 @@
       if (mapaCorreto[e.valor] !== d.valor) {
         erradas[e.valor] = true;
         _aprRegistrarErroPalavra(palavraDe(e.valor));
+        _aprSom('erro');
         [e.el, d.el].forEach(function (x) {
           x.classList.add('apr-par-errada');
           setTimeout(function () { x.classList.remove('apr-par-errada'); }, 420);
@@ -1905,6 +1963,7 @@
       [e.el, d.el].forEach(function (x) { x.classList.remove('apr-par-errada'); x.classList.add('apr-par-certa'); x.disabled = true; });
       _aprRevMarcar(palavraDe(e.valor), !erradas[e.valor]);
       matched++;
+      if (matched < total) _aprSom('ficha');
       if (matched < total || !_aprLicaoAtual) return;
       // Último par: libera o CONTINUAR. Só conta como acerto sem nenhum
       // erro no caminho (antes valia 100% mesmo chutando tudo).
@@ -1917,7 +1976,7 @@
         btnPar.textContent = 'Continuar';
         btnPar.disabled = false;
         btnPar.dataset.fase = 'continuar';
-        btnPar.classList.add('apr-ex-verificar-certa');
+        btnPar.classList.add('apr-btn-certo');
       }
       _aprMostrarFeedback(true, limpo ? '' : 'Os pares que você errou voltam no final.');
     }
@@ -1928,10 +1987,10 @@
       colEsq.appendChild(b);
     });
     direita.forEach(function (valor) {
-      var item = criarItemComAudio(valor);
-      item.btn.lang = _aprIdioma;
-      item.btn.addEventListener('click', function () { tocar('dir', valor, item.btn); });
-      colDir.appendChild(item.el);
+      var b = criarItem(valor);
+      b.lang = _aprIdioma;
+      b.addEventListener('click', function () { tocar('dir', valor, b); });
+      colDir.appendChild(b);
     });
   }
 
@@ -1943,12 +2002,8 @@
     var partes = ex.partes || [];
     var todas = _aprEmbaralhar(partes.concat(ex.distratores || []));
     var noIdioma = ex.lingua === 'en';
-    var audioPergunta = noIdioma ? null : _aprCriarBotaoAudio(ex.falar);
-
-    bolha.innerHTML =
-      '<div class="apr-ex-instrucao">Monte a frase em ' + (noIdioma ? _aprInfo().nome : 'português') + ':</div>' +
-      '<div class="apr-ex-pergunta-row"><div class="apr-ex-pergunta apr-ex-frase">' + ex.mostrar + '</div></div>';
-    if (audioPergunta) bolha.querySelector('.apr-ex-pergunta-row').appendChild(audioPergunta);
+    _aprPreencherBolha(bolha, ex.mostrar, ' apr-ex-frase', noIdioma ? null : ex.falar);
+    if (!noIdioma) _aprFalarSozinho(ex.falar);
 
     area.innerHTML =
       '<div class="apr-formar-montagem apr-formar-vazio" id="apr-formar-montagem"></div>' +
@@ -1968,7 +2023,7 @@
         if (chip.disabled) return;
         chip.disabled = true;
         chip.classList.add('apr-formar-chip-usado');
-        if (noIdioma && typeof _uiSonsLigados === 'function' && _uiSonsLigados()) _aprFalar(palavra);
+        _aprSom('ficha');
         var chipMontada = document.createElement('button');
         chipMontada.type = 'button';
         chipMontada.className = 'apr-formar-chip apr-formar-chip-montada';
@@ -2001,12 +2056,12 @@
     };
   }
 
-  // Formata a duração da lição pro card de resultado: "42s" ou "2m 05s".
+  // Formata a duração da lição pro card de resultado: "42s" ou "2:05".
   function _aprFormatarDuracao(ms) {
     var s = Math.max(0, Math.round(ms / 1000));
     if (s < 60) return s + 's';
     var m = Math.floor(s / 60), r = s % 60;
-    return m + 'm ' + String(r).padStart(2, '0') + 's';
+    return m + ':' + String(r).padStart(2, '0');
   }
 
   /* ── Conclusão da lição: grava XP/ofensiva e mostra resultado ── */
@@ -2031,21 +2086,9 @@
 
     var total = L.totalPontuavel;
     var pct = total ? L.acertos / total : 1;
-    var owl, titulo;
-    if (pct >= 1) {
-      owl = _aprSortear(['/webp/owl-trophy.webp', '/webp/owl-celebrate-flying.webp']);
-      titulo = _aprSortear(['Perfeito! 🏆', 'Mandou muito bem!', 'Você arrasou!', 'Impecável!']);
-    } else if (pct >= 0.8) {
-      owl = _aprSortear(['/webp/owl-celebrate-pro.webp', '/webp/owl-tada.webp']);
-      titulo = _aprSortear(['Muito bem!', 'Ótimo trabalho!', 'Mandou bem!']);
-    } else if (pct >= 0.4) {
-      owl = '/webp/owl-thumbsup.webp';
-      titulo = _aprSortear(['Você está indo bem!', 'Continue assim!']);
-    } else {
-      owl = '/webp/owl-idea.webp';
-      titulo = _aprSortear(['Cada passo conta!', 'Vamos praticar mais!']);
-    }
-    if (fechouUnidade) { owl = '/webp/owl-trophy.webp'; titulo = _aprUnidade(unidadeId).titulo + ' ✓'; }
+    var owl = fechouUnidade || pct >= 1 ? _aprSortear(['trofeu', 'voa']) : (pct >= 0.8 ? 'festa' : (pct >= 0.4 ? 'joia' : 'ideia'));
+    var elogio = pct >= 1 ? _aprSortear(['Nenhum erro. Impecável!', 'Tudo certo de primeira!'])
+      : (pct >= 0.8 ? 'Quase perfeito!' : (pct >= 0.4 ? 'Você está indo bem!' : 'Cada passo conta. Continue!'));
 
     // Pra onde ir agora: próxima lição (ou unidade), mais revisão, ou voltar.
     var unidades = _aprUnidades(), seguir = null;
@@ -2055,9 +2098,10 @@
     } else {
       var iU = unidades.indexOf(_aprUnidade(unidadeId)), prox = null;
       unidades[iU].licoes.forEach(function (l, i, ls) { if (l.id === L.licaoId) prox = ls[i + 1]; });
+      if (!jaFeita) _aprNoNovo = prox ? unidadeId + '/' + prox.id : (unidades[iU + 1] ? unidades[iU + 1].id + '/' + unidades[iU + 1].licoes[0].id : null);
       if (prox) seguir = { texto: 'Próxima lição', ir: function () { _aprAbrirLicao(unidadeId, prox.id); } };
       else if (unidades[iU + 1] && _aprUnidadeDesbloqueada(iU + 1)) {
-        seguir = { texto: 'Próxima unidade', ir: function () { _aprLicaoAtual = null; _aprAbrirUnidade(unidades[iU + 1].id); } };
+        seguir = { texto: 'Próxima unidade', ir: _aprSairDeVez };
       }
     }
 
@@ -2065,21 +2109,21 @@
     if (corpo) {
       corpo.innerHTML =
         (pct >= 0.8 || fechouUnidade ? _aprConfeteHtml() : '') +
-        '<img src="' + owl + '" alt="" class="apr-resultado-owl" onerror="this.style.display=\'none\'">' +
-        '<div class="apr-resultado-eyebrow">' + (L.revisao ? 'Revisão concluída!' : (fechouUnidade ? 'Unidade concluída! 🎉' : 'Lição concluída!')) + '</div>' +
-        '<h2 class="apr-resultado-titulo">' + titulo + '</h2>' +
+        '<div class="apr-palco">' + _aprOwl(owl, 'apr-resultado-owl') + '</div>' +
+        '<h2 class="apr-resultado-titulo">' + (L.revisao ? 'Revisão concluída!' : (fechouUnidade ? 'Unidade concluída!' : 'Lição concluída!')) + '</h2>' +
+        '<p class="apr-resultado-sub">' + (fechouUnidade ? 'Você terminou “' + _aprUnidade(unidadeId).titulo + '”.' : elogio) + '</p>' +
         '<div class="apr-resultado-stats">' +
-        '<div class="apr-resultado-stat apr-resultado-xp"><span>⭐</span>+' + xp + ' XP</div>' +
-        '<div class="apr-resultado-stat"><span>🎯</span>' + Math.round(pct * 100) + '%</div>' +
-        '<div class="apr-resultado-stat"><span>⏱️</span>' + _aprFormatarDuracao(Date.now() - L.inicio) + '</div>' +
-        (subiu ? '<div class="apr-resultado-stat"><span>🔥</span>' + en.streak + (en.streak === 1 ? ' dia' : ' dias') + '</div>' : '') +
+        '<div class="apr-stat apr-stat-xp"><small>XP ganho</small><div>' + _aprImg('2b50') + '+' + xp + '</div></div>' +
+        '<div class="apr-stat apr-stat-nota"><small>Acertos</small><div>' + _aprImg('1f3af') + Math.round(pct * 100) + '%</div></div>' +
+        '<div class="apr-stat apr-stat-tempo"><small>Tempo</small><div>' + _aprImg('23f1-fe0f') + _aprFormatarDuracao(Date.now() - L.inicio) + '</div></div>' +
         '</div>' +
+        (subiu ? '<div class="apr-resultado-fogo">' + _aprImg('1f525') + '<span><b>' + en.streak + (en.streak === 1 ? ' dia de ofensiva' : ' dias de ofensiva') + '</b><small>Volte amanhã para ela crescer.</small></span></div>' : '') +
         (L.errosPalavras.length
           ? '<div class="apr-resultado-olho"><b>Para ficar de olho</b>' + L.errosPalavras.slice(0, 4).map(function (p) { return '<div><span lang="' + _aprIdioma + '">' + p.en + '</span> = ' + p.pt + '</div>'; }).join('') + '</div>'
           : '') +
         '<div class="apr-place-acoes">' +
-        (seguir ? '<button type="button" class="apr-resultado-btn" id="apr-resultado-seguir">' + seguir.texto + '</button>' : '') +
-        '<button type="button" class="' + (seguir ? 'apr-place-btn-sec' : 'apr-resultado-btn') + '" id="apr-resultado-continuar">' + (L.revisao ? 'Voltar ao menu' : 'Voltar às lições') + '</button>' +
+        (seguir ? '<button type="button" class="apr-btn" id="apr-resultado-seguir">' + seguir.texto + '</button>' : '') +
+        '<button type="button" class="' + (seguir ? 'apr-btn apr-btn-leve' : 'apr-btn') + '" id="apr-resultado-continuar">' + 'Voltar para a trilha' + '</button>' +
         '</div>';
       document.getElementById('apr-resultado-continuar').addEventListener('click', _aprSairDeVez);
       var btnSeguir = document.getElementById('apr-resultado-seguir');
@@ -2087,15 +2131,19 @@
     }
     _aprMostrarTela('resultado');
     _aprRenderStats();
+    if (corpo) corpo.scrollTop = 0;
+    _aprSom(fechouUnidade ? 'unidade' : 'licao');
+    var fala = fechouUnidade ? 'f-unidade' : (L.revisao ? 'f-revisao' : (pct >= 0.8 ? 'f-licao' : null));
+    if (fala) setTimeout(function () { if (_aprTela === 'resultado') _aprSom(fala); }, 900);
   }
 
   // Confete simples em CSS puro (sem lib): uma dezena de tarjetas coloridas
   // caindo com posição/cor/atraso aleatórios. Só aparece em lições muito
   // bem-sucedidas (pct >= 0.8) pra manter especial a sensação de conquista.
-  var APR_CONFETE_CORES = ['#38bdf8', '#22c55e', '#fbbf24', '#a855f7', '#fb923c', '#f472b6'];
+  var APR_CONFETE_CORES = ['#58c0ff', '#4fd37f', '#ffb21a', '#9b7bff', '#ff7272', '#ff8fd0'];
   function _aprConfeteHtml() {
     var pecas = '';
-    for (var i = 0; i < 22; i++) {
+    for (var i = 0; i < 40; i++) {
       var esquerda = Math.round(Math.random() * 100);
       var atraso = (Math.random() * 0.35).toFixed(2);
       var cor = APR_CONFETE_CORES[i % APR_CONFETE_CORES.length];

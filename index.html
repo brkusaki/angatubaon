@@ -1983,59 +1983,36 @@
          Aprender/hub.js + Aprender/conteudo.js, carregados sob demanda (ver
          _carregarHubAprender em app.js) — este bloco é só o esqueleto. ══ -->
     <div id="aprender-hub" style="display:none;">
-      <div class="games-hub-head">
-        <div class="games-hub-bar">
-          <button type="button" id="aprender-sair-btn" class="games-sair-btn" onclick="_sairDoAprender()" aria-label="Voltar para a tela inicial" title="Voltar ao início">
-            <i class="fa fa-chevron-left"></i>
-          </button>
-        </div>
-        <h2 class="games-hub-title">Aprender <span>Inglês</span></h2>
-        <p class="games-hub-sub">Um pouquinho todo dia 🦉</p>
+      <!-- Topo da trilha: sair, idioma, ofensiva e XP -->
+      <div class="apr-topo" id="apr-topo">
+        <button type="button" id="aprender-sair-btn" class="apr-topo-voltar" onclick="_sairDoAprender()" aria-label="Voltar para a tela inicial"><i class="fa fa-chevron-left"></i></button>
+        <button type="button" id="apr-topo-lingua" class="apr-topo-lingua" onclick="_aprFolhaIdiomas()" aria-label="Trocar de idioma"></button>
+        <button type="button" id="apr-topo-chama" class="apr-topo-chama" onclick="_aprExplicar('ofensiva')" aria-label="Sua ofensiva"><img src="/Aprender/img/figuras/1f525.webp" alt="" loading="lazy"><span id="apr-streak-num">0</span></button>
+        <button type="button" class="apr-topo-xp" onclick="_aprExplicar('xp')" aria-label="Seus pontos"><img src="/Aprender/img/figuras/2b50.webp" alt="" loading="lazy"><span id="apr-xp-pill">0</span></button>
       </div>
 
-      <!-- Faixa de ofensiva + XP do módulo (preenchida via JS) -->
-      <div id="apr-stats-faixa" class="streak-faixa" style="display:none;">
-        <div class="streak-chama" id="apr-streak-chama">🔥</div>
-        <div class="streak-txt">
-          <div class="streak-num" id="apr-streak-num">0 dias</div>
-          <div class="streak-sub" id="apr-streak-sub">Complete uma lição pra começar sua ofensiva!</div>
-        </div>
-        <div class="apr-xp-pill" id="apr-xp-pill">⭐ 0 XP</div>
-      </div>
+      <!-- TELA: escolha do idioma e teste de nível (1ª visita) -->
+      <div id="apr-tela-placement" class="apr-tela-placement" style="display:none;"></div>
 
-      <!-- TELA: teste de nivelamento (só na 1ª visita de quem nunca
-           estudou) — intro, quiz e resumo são desenhados aqui dentro
-           pelo Aprender/hub.js (seção "Tela 0"). -->
-      <div id="apr-tela-placement" class="jogo-tela apr-tela-placement" style="display:none;"></div>
-
-      <!-- TELA: menu de unidades -->
+      <!-- TELA: a trilha -->
       <div id="apr-menu-unidades" class="apr-menu-unidades"></div>
 
-      <!-- TELA: lições de uma unidade -->
-      <div id="apr-tela-unidade" class="jogo-tela apr-tela-unidade" style="display:none;">
-        <button type="button" class="jogo-voltar" onclick="_aprVoltarMenu()"><i class="fa fa-chevron-left"></i> Voltar às unidades</button>
-        <div id="apr-unidade-head" class="apr-unidade-head"></div>
-        <div id="apr-lista-licoes" class="apr-lista-licoes"></div>
-      </div>
+      <!-- TELA: guia da unidade (palavras e dicas) -->
+      <div id="apr-tela-unidade" class="apr-tela-unidade" style="display:none;"></div>
 
-      <!-- TELA: exercícios da lição -->
-      <div id="apr-tela-licao" class="jogo-tela apr-tela-licao" style="display:none;">
+      <!-- TELA: exercícios da lição. O rodapé é IRMÃO do corpo que rola:
+           fica sempre à vista, sem position fixed. -->
+      <div id="apr-tela-licao" class="apr-tela-licao" style="display:none;">
         <div class="apr-licao-topo">
-          <button type="button" class="apr-licao-fechar" onclick="_aprSairLicao()" aria-label="Sair da lição"><i class="fa fa-times"></i></button>
+          <button type="button" class="apr-fechar" onclick="_aprSairLicao()" aria-label="Sair da lição"><i class="fa fa-times"></i></button>
           <div class="apr-licao-barra"><div class="apr-licao-barra-fill" id="apr-licao-barra-fill"></div></div>
         </div>
         <div id="apr-exercicio-corpo" class="apr-exercicio-corpo"></div>
-        <!-- Rodapé do botão (Começar a praticar / Verificar / Continuar) —
-             IRMÃO do corpo que rola, não filho dele. Sem position:sticky/
-             fixed/absolute: como #apr-tela-licao é flex-column de altura
-             fixa e #apr-exercicio-corpo é quem tem flex:1 + scroll próprio,
-             este elemento sempre sobra por último, grudado embaixo, sem
-             nunca fazer parte da área que rola (ver Aprender/hub.js). -->
         <div id="apr-licao-rodape" class="apr-licao-rodape"></div>
       </div>
 
       <!-- TELA: resultado da lição -->
-      <div id="apr-tela-resultado" class="jogo-tela apr-tela-resultado" style="display:none;"></div>
+      <div id="apr-tela-resultado" class="apr-tela-resultado" style="display:none;"></div>
     </div>
 
     <div class="footer">

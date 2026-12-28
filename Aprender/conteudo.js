@@ -1170,7 +1170,43 @@ var APRENDER_CONTEUDO = {
     // u10 — Conversas reais
     { id: 'p19', unidade: 'u10', pergunta: 'Eu comprei', opcoes: ['I went', 'I bought', 'I liked it', "I'll go"], correta: 1 },
     { id: 'p20', unidade: 'u10', pergunta: 'Com licença', opcoes: ["I'm sorry", 'Excuse me', "It's my fault", 'No worries'], correta: 1 }
-  ]
+  ],
+
+  // Figura de cada palavra (Aprender/img/figuras/<nome>.webp). "*" = clara o
+  // bastante pro exercício de escolher a figura.
+  figuras: {
+    "Hello": '1f44b*', "Good morning": '1f305', "Good night": '1f319', "Please": '1f64f', "Thank you": '1f490', "How are you?": '1f642',
+    "This is my friend": '1f9d1-200d-1f91d-200d-1f9d1', "Can you help me?": '1f6df', "No problem": '1f44c', "I don't understand": '1f615',
+    "Could you repeat, please?": '1f501', "See you tomorrow": '1f4c5', "Take care": '1faf6', "Have a nice day": '2600-fe0f',
+    "Have a good trip": '2708-fe0f*', "One": '31-fe0f-20e3', "Two": '32-fe0f-20e3', "Three": '33-fe0f-20e3', "Four": '34-fe0f-20e3',
+    "Five": '35-fe0f-20e3', "Six": '36-fe0f-20e3', "Seven": '37-fe0f-20e3', "Eight": '38-fe0f-20e3', "Nine": '39-fe0f-20e3', "Ten": '1f51f',
+    "One apple": '1f34e*', "How many?": '1f9ee', "A dozen, please": '1f95a', "Half a kilo, please": '2696-fe0f', "Table one": '1fa91',
+    "Order number three": '1f4dd', "Room four": '1f6cf-fe0f*', "Aisle six": '1f6d2', "Bread": '1f35e*', "Water": '1f4a7*', "Chicken": '1f357*',
+    "Fruit": '1f347', "The menu, please": '1f4cb', "Delicious": '1f60b', "The bill, please": '1f9fe', "Coffee": '2615*', "Juice": '1f9c3*',
+    "Cold": '1f9ca*', "Hot": '1f525*', "Onion": '1f9c5*', "Potato": '1f954*', "Orange": '1f34a*', "Lettuce": '1f96c*', "To go": '1f961*',
+    "For here": '1f37d-fe0f*', "I'll have the chicken": '1f357', "How much is it?": '1f4b2', "It's cheap": '1fa99', "Discount": '1f3f7-fe0f*',
+    "Cash": '1f4b5*', "Can I help you?": '1f64b', "Welcome!": '1f917', "Closed": '1f512*', "We open at nine": '1f558', "Lunch break": '1f96a',
+    "Back in 10 minutes": '23f3', "Credit card": '1f4b3*', "Free delivery": '1f381', "Do you deliver?": '1f6f5*', "One moment, please": '23f1-fe0f',
+    "Let me check": '1f50d', "It's out of stock": '1f4ed', "Anything else?": '2795', "Where is it?": '1f4cd', "Over there": '1f449',
+    "The street": '1f6e3-fe0f*', "The square": '26f2*', "The market": '1f3ea*', "The pharmacy": '1f48a*', "The bank": '1f3e6*',
+    "The bakery": '1f956*', "Left": '2b05-fe0f*', "Right": '27a1-fe0f*', "Straight ahead": '2b06-fe0f*', "Turn left": '21a9-fe0f',
+    "It's five minutes away": '23f2-fe0f', "The bus stop": '1f68f*', "The gas station": '26fd*', "Downtown": '1f3d9-fe0f*',
+    "The parking lot": '1f17f-fe0f*', "How do I get there?": '1f5fa-fe0f', "My mother": '1f469', "My father": '1f468', "My son": '1f466',
+    "My daughter": '1f467', "My grandmother": '1f475*', "My grandfather": '1f474*', "Our house": '1f3e0*', "Their car": '1f697*',
+    "This is my wife": '1f470', "My husband": '1f935', "My neighbor": '1f3e1', "My boss": '1f454', "My co-worker": '1f4bc',
+    "My teacher": '1f9d1-200d-1f3eb*', "The kids": '1f9d2*', "Nice to meet you": '1f91d', "Today": '1f4c6', "Tomorrow": '1f304',
+    "In the morning": '1f305*', "In the afternoon": '1f324-fe0f*', "At night": '1f303*', "What time is it?": '1f550*', "It's eight o'clock": '1f557*',
+    "Early": '23f0*', "It's late": '1f31c', "I work": '1f9d1-200d-1f4bb', "I live": '1f3e0', "Next week": '1f5d3-fe0f', "This weekend": '1f3d6-fe0f',
+    "The size": '1f4cf*', "The color": '1f3a8*', "Small": '1f42d', "Large": '1f418', "The fitting room": '1f457*', "It fits": '1f455',
+    "I'm looking for": '1f50e', "The receipt": '1f9fe*', "It's broken": '1f528', "The warranty": '1f6e1-fe0f', "An appointment": '1f4c5*',
+    "It's ready": '2705', "The delivery": '1f4e6*', "The address": '1f3d8-fe0f', "I'll pick it up": '1f6cd-fe0f', "The meeting": '1f4ca*',
+    "The team": '1f465*', "I'm busy": '1f62b', "Could you call me?": '1f4de*', "Can you send it?": '1f4e4', "Of course": '1f44d*', "Not now": '270b',
+    "I'll call you back": '260e-fe0f', "Send me a message": '1f4ac*', "Can you hear me?": '1f442*', "The signal is bad": '1f4f6*',
+    "There's a problem": '26a0-fe0f*', "It doesn't work": '1f6ab', "I'll fix it": '1f527*', "Don't worry": '1f60c', "Let me know": '1f514',
+    "I'm on my way": '1f3c3*', "I think so": '1f914', "I agree": '1f91d', "I'm not sure": '1f937*', "I went": '1f463', "I bought": '1f6cd-fe0f*',
+    "It was great": '1f929', "I liked it": '2764-fe0f', "We had lunch": '1f35d*', "She called me": '1f4f1*', "I'm going to travel": '1f9f3*',
+    "I'm sorry": '1f614', "What do you think?": '1f4ad', "I love it": '1f60d*', "That's true": '1f4af', "It was fun": '1f389*', "No worries": '1f60e'
+  }
 };
 
 // Roda em script clássico — var de topo já vira window.APRENDER_CONTEUDO,

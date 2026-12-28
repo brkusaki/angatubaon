@@ -66,7 +66,7 @@ self.addEventListener('notificationclick', function (event) {
   );
 });
 
-const CACHE = 'angatubaon-v765';
+const CACHE = 'angatubaon-v769';
 // Cache separado dos assets dos jogos (sprites, sons, músicas, vídeos
 // dos minigames). Fica de fora do CACHE principal de propósito: o
 // activate() abaixo NUNCA apaga o CACHE_JOGOS quando o app atualiza
@@ -97,6 +97,9 @@ const CACHE_JOGOS = 'angatubaon-jogos-v5';
 // esta versão, e o activate() descarta a cópia velha. Vale o mesmo para
 // as capas: trocou a imagem de alguma? sobe a versão (ou muda o nome).
 const CACHE_BIB = 'angatubaon-biblioteca-v1';
+// Vozes e figuras do Aprender: idem. Suba o número se REGRAVAR uma voz (o
+// nome do arquivo vem do texto, então a URL não muda).
+const CACHE_APR = 'angatubaon-aprender-v1';
 const STATIC = [
   '/',
   '/index.html',
@@ -117,6 +120,8 @@ const STATIC = [
   '/Aprender/conteudo.js',
   '/Aprender/conteudo-es.js',
   '/Aprender/hub.min.js',
+  '/Aprender/aprender.css',
+  '/fonts/nunito-latin-var.woff2',
   '/img/igreja-noite.jpg',
   '/img/igreja-dia.jpg',
   '/webp/owl-badge.webp',
@@ -186,7 +191,7 @@ self.addEventListener('activate', e => {
     caches.keys().then(keys =>
       Promise.all(
         keys
-          .filter(k => k.startsWith('angatubaon-') && k !== CACHE && k !== CACHE_JOGOS && k !== CACHE_BIB)
+          .filter(k => k.startsWith('angatubaon-') && k !== CACHE && k !== CACHE_JOGOS && k !== CACHE_BIB && k !== CACHE_APR)
           .map(k => caches.delete(k))
       )
     )
@@ -235,9 +240,12 @@ self.addEventListener('fetch', e => {
   const pathBib = new URL(url).pathname;
   const isLivro = pathBib.startsWith('/Biblioteca/livros/') || pathBib.startsWith('/Biblioteca/capas/');
 
-  if (isLivro) {
+  // Vozes e figuras do Aprender: cache-first no CACHE_APR.
+  const isAprender = pathBib.startsWith('/Aprender/audio/') || pathBib.startsWith('/Aprender/img/');
+
+  if (isLivro || isAprender) {
     e.respondWith(
-      caches.open(CACHE_BIB).then(c =>
+      caches.open(isAprender ? CACHE_APR : CACHE_BIB).then(c =>
         c.match(e.request).then(r => {
           if (r) return r;
           return fetch(e.request).then(resp => {

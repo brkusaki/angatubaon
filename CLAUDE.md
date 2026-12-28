@@ -66,6 +66,6 @@ Tudo no escopo global (indentado 2 espaços); handlers inline do `index.html` ch
 
 ## Outras pastas
 - `Jogos/`: `hub.js` (hub, ranking, perfil) + um `X.js`/`X.css` por jogo; `Jogos/assets/` sprites e sons (cache dos jogos); `Jogos/caca-folclore/` roda em iframe.
-- `Biblioteca/` (leitor + livros JSON), `Aprender/` (lições), `admin.html` (painel do admin).
+- `Biblioteca/` (leitor + livros JSON), `Aprender/` (lições; visual em `aprender.css`, sem minificar; frase ou palavra nova precisa de voz: `ferramentas/aprender-vozes/gerar.py`), `admin.html` (painel do admin).
 - `webp/` mascote coruja, `img/` fotos, `icons/` PWA, `sons/` e `musicas/` áudio, `fonts/` fontes servidas daqui.
 - `ferramentas/`: build, ícones, scripts PowerShell (o PC do Bruno é Windows) — ver `ferramentas/LEIA-ME.md`.

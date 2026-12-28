@@ -21,3 +21,21 @@ jobs:
         run: npm run build:checar
       - name: ESLint
         run: npm run lint
+
+  # Testes no navegador (celular simulado). Em job separado para a
+  # conferência rápida acima não esperar por eles.
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --retries=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: relatorio-testes, path: playwright-report, retention-days: 7 }

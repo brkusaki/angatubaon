@@ -35,7 +35,7 @@ powershell -ExecutionPolicy Bypass -File ferramentas\gas-configurar.ps1
 
 ## GitHub Actions
 
-`.github/workflows/verificar.yml` (copiado de `ferramentas/github-verificar.yml` pelo instalador) roda a cada push. Ele não publica nada: só falha (X vermelho e e-mail do GitHub) se um `.min.js` ficou desatualizado, se um global sumiu, se a versão do SW não subiu, ou se o ESLint achou erro.
+`.github/workflows/verificar.yml` (copiado de `ferramentas/github-verificar.yml` pelo instalador) roda a cada push. Ele não publica nada: só falha (X vermelho e e-mail do GitHub) se um `.min.js` ficou desatualizado, se um global sumiu, se a versão do SW não subiu, ou se o ESLint achou erro. Também roda os testes de `testes/` num celular simulado, sem internet.
 
 ## Imagens, áudio e vídeo
 

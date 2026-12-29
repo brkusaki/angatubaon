@@ -1020,6 +1020,23 @@
     G.cena.add(G.agua);
   }
   var _de = { d: 0, y: 0, i: 0 };
+  // altura de um canto da grade do chão (perto da pista ele afunda)
+  function alturaCanto(x, z) {
+    var h = relevo(x, z);
+    if (R) {
+      distEstrada(R, x, z, _de);
+      if (_de.d < 30) h = lerp(_de.y - 0.35, h, suave(6.5, 24, _de.d));
+    }
+    return h;
+  }
+  // altura do chão que se vê em (x, z): mesmos triângulos da grade
+  function alturaChao(x, z) {
+    var C = CHAO_C, x0 = Math.floor(x / C) * C, z0 = Math.floor(z / C) * C, fx = (x - x0) / C, fz = (z - z0) / C;
+    var b = alturaCanto(x0, z0 + C), d = alturaCanto(x0 + C, z0);
+    if (fx + fz <= 1) { var a = alturaCanto(x0, z0); return a + fx * (d - a) + fz * (b - a); }
+    var c = alturaCanto(x0 + C, z0 + C);
+    return c + (1 - fx) * (b - c) + (1 - fz) * (d - c);
+  }
   function atualizarChao(px, pz, forcar) {
     var cx = Math.round(px / CHAO_C) * CHAO_C, cz = Math.round(pz / CHAO_C) * CHAO_C;
     if (!forcar && Math.abs(cx - G.chaoCx) < 24 && Math.abs(cz - G.chaoCz) < 24) return;
@@ -1030,12 +1047,7 @@
     for (var j = 0; j <= CHAO_N; j++) {
       for (var i = 0; i <= CHAO_N; i++, k++) {
         var x = cx - meio + i * CHAO_C, z = cz - meio + j * CHAO_C;
-        var h = relevo(x, z);
-        if (R) {
-          distEstrada(R, x, z, _de);
-          if (_de.d < 30) h = lerp(_de.y - 0.35, h, suave(6.5, 24, _de.d));
-        }
-        p.setXYZ(k, x, h, z);
+        p.setXYZ(k, x, alturaCanto(x, z), z);
         uv.setXY(k, x / (G.uvChao || 7), z / (G.uvChao || 7));
       }
     }
@@ -1159,6 +1171,11 @@
     var agua = R.def.agua;
     function livre(x, z, folga) { if (agua != null && relevo(x, z) < agua + 0.35) return false; distEstrada(R, x, z, tmp); return tmp.d > folga; }
     function ponto(i, lat) { var th = R.th[i]; return { x: R.x[i] - Math.cos(th) * lat, z: R.z[i] + Math.sin(th) * lat, th: th }; }
+    R.gente = lugaresGente(ponto, livre);
+    // abre o capim e o mato entre o carro que chega e a pessoa
+    function tapa(s, lat) {
+      return R.gente.some(function (g) { return g.lado * lat > 0 && Math.abs(lat) < 11 && s > g.s - 22 && s < g.s + 4; });
+    }
     for (var i = 2; i < R.n - 2; i++) {
       var s = i * DS, bl = blocos[Math.floor(s / BLOCO)], tipo = trechoEm(s);
       if (s > R.fim - 10) continue;
@@ -1207,13 +1224,13 @@
         }
         if (tipo !== 'cana' && rnd() < (tipo === 'mata' ? 0.3 : 0.12)) {
           var pa = ponto(i, lado * (8.2 + rnd() * 7));
-          if (livre(pa.x, pa.z, 8)) bl.arbusto.push([pa.x, relevo(pa.x, pa.z) + 0.3, pa.z, 1.1 + rnd() * 1.2, 0.9 + rnd() * 0.8, rnd() * 6]);
+          if (livre(pa.x, pa.z, 8)) (tapa(s, lado) ? [] : bl.arbusto).push([pa.x, relevo(pa.x, pa.z) + 0.3, pa.z, 1.1 + rnd() * 1.2, 0.9 + rnd() * 0.8, rnd() * 6]);
         }
         // Tufos de capim na beira da estrada
         if (tipo !== 'cana') for (var tc2 = 0; tc2 < 2; tc2++) {
           var latc = lado * (5.4 + rnd() * (tc2 ? 9 : 2.5)), pcp = ponto(i, latc);
           if (!livre(pcp.x, pcp.z, 5.2)) continue;
-          bl.capim.push([pcp.x, relevo(pcp.x, pcp.z) - 0.25, pcp.z, 0.9 + rnd() * 0.9, 0.55 + rnd() * 0.6, rnd() * 6]);
+          (tapa(s, latc) ? [] : bl.capim).push([pcp.x, relevo(pcp.x, pcp.z) - 0.25, pcp.z, 0.9 + rnd() * 0.9, 0.55 + rnd() * 0.6, rnd() * 6]);
         }
         // Cerca do pasto
         if (tipo === 'pasto' && i % 2 === 0) {
@@ -1398,6 +1415,109 @@
     capela.position.set(pf.x, R.y[Math.min(ifim, R.n - 1)] - 0.2, pf.z);
     capela.rotation.y = pf.th;
     if (!R.def.semFim) grp.add(capela);
+  }
+
+  /* ── Gente na beira da estrada ──────────────────────────────────
+     Só enfeite: fica além de onde o carro chega (7,6 m do meio), não
+     tem colisão nem muda a corrida. Não existe no gráfico Leve. Os
+     modelos são preparados por ferramentas/naopare/preparar-gente.mjs.
+     Aparece uma pessoa por vez. */
+  var GENTE_ARQ = ['sitiante-v1', 'dona-lenco-v1', 'lavrador-v1', 'dona-coque-v1'];
+  var GENTE_GESTO = ['parado', 'apontar', 'acenar'];
+  var GENTE_LAT = 8.15;
+  var GENTE_COR = 0.11;   // escurece: no farol, a cor cheia estoura e vira vulto branco
+  var GENTE_LUAR = 0.03, GENTE_LUAR_PERTO = 0.11;
+  var GENTE_ALTURA = 1.06;   // um nadinha maior, para ler na tela do celular
+  var gente = null, carregandoGente = false, semGente = false;   // semGente: só o medidor usa
+
+  function lugaresGente(ponto, livre) {
+    var lista = [], s = 425, n = 0, pulos = [500, 600, 700, 800];
+    while (s < R.fim - 250) {
+      var i = Math.round(s / DS), lado = n % 2 ? -1 : 1;
+      R.curvas.forEach(function (cv) { if (s > cv.s0 - 25 && s < cv.s1) lado = -cv.dir; });   // lado de fora: o farol pega de frente
+      var p = ponto(i, lado * GENTE_LAT);
+      if (!livre(p.x, p.z, GENTE_LAT - 0.4)) { lado = -lado; p = ponto(i, lado * GENTE_LAT); }
+      if (livre(p.x, p.z, GENTE_LAT - 0.4)) {
+        var antes = ponto(i - 8, 0);   // olha para quem vem, 16 m antes
+        lista.push({ s: s, lado: lado, x: p.x, y: alturaChao(p.x, p.z) - 0.03, z: p.z, rumo: Math.atan2(antes.x - p.x, antes.z - p.z), quem: n % GENTE_ARQ.length, gesto: GENTE_GESTO[n % GENTE_GESTO.length] });
+      }
+      s += pulos[Math.min(n, pulos.length - 1)];
+      n++;
+    }
+    return lista;
+  }
+
+  function montarPessoa(g) {
+    var o = g.scene, p = { obj: o, mix: new T.AnimationMixer(o), acoes: {}, cabeca: o.getObjectByName('Cabeca'), yaw: 0, onde: null, mats: [] };
+    o.traverse(function (m) {
+      if (!m.isMesh) return;
+      m.castShadow = true;   // sombra do farol
+      var mat = m.material;
+      p.mats.push(mat);
+      mat.color.setScalar(GENTE_COR); mat.roughness = 1; mat.metalness = 0; mat.envMapIntensity = 0.25;
+      mat.emissiveMap = mat.map; mat.emissive.setScalar(GENTE_LUAR);   // fora do farol não vira só um borrão preto
+      if (mat.map) { mat.map.magFilter = T.LinearFilter; mat.map.minFilter = T.LinearMipmapLinearFilter; mat.map.generateMipmaps = true; mat.map.anisotropy = 4; mat.map.needsUpdate = true; }
+    });
+    g.animations.forEach(function (c) { p.acoes[c.name] = p.mix.clipAction(c); });
+    p.limpa = p.cabeca.quaternion.clone();
+    G.cena.add(o);
+    // prepara o sombreador e a textura agora, para não engasgar quando ele aparecer
+    G.renderer.setRenderTarget(G.rtCena);
+    G.renderer.compile(o, G.cam, G.cena);
+    G.renderer.setRenderTarget(null);
+    p.mats.forEach(function (mt) { if (mt.map) G.renderer.initTexture(mt.map); });
+    o.visible = false;
+    return p;
+  }
+
+  function carregarGente() {
+    carregandoGente = true;
+    var gl = new T.GLTFLoader();
+    Promise.all(GENTE_ARQ.map(function (nome) {
+      return new Promise(function (ok) {
+        gl.load(PASTA + 'gente/' + nome + '.glb', ok, undefined, function () { ok(null); });
+      });
+    })).then(function (l) { gente = l.map(function (g) { return g && montarPessoa(g); }); });
+  }
+
+  var _qg = null, _eixoG = null;
+  function atualizarGente(dt) {
+    var leve = cfg.grafico === 'leve';
+    if (!leve && !carregandoGente) carregarGente();   // baixa só com o jogo aberto
+    if (!gente) return;
+    var onde = null;
+    if (!leve && !semGente && R.gente) for (var i = 0; i < R.gente.length; i++) {
+      var d = R.gente[i].s - carro.s;
+      if (d > -70 && d < 170) { onde = R.gente[i]; break; }
+    }
+    for (var k = 0; k < gente.length; k++) if (gente[k]) gente[k].obj.visible = !!onde && onde.quem === k;
+    var p = onde && gente[onde.quem];
+    if (!p) return;
+    if (p.onde !== onde) {   // chegou num lugar novo
+      p.onde = onde; p.yaw = 0;
+      p.obj.position.set(onde.x, onde.y, onde.z);
+      p.obj.rotation.y = onde.rumo;
+      p.obj.scale.setScalar(GENTE_ALTURA);
+      p.mix.stopAllAction();
+      var a = p.acoes[onde.gesto];
+      a.reset().play();
+      a.timeScale = onde.gesto === 'parado' ? 0.7 : 0.5;   // gesto lento
+      p.cabeca.quaternion.copy(p.limpa);
+    }
+    // o mixer só regrava o osso quando a animação muda: volta ao valor limpo antes
+    p.cabeca.quaternion.copy(p.limpa);
+    p.mix.update(dt);
+    p.limpa.copy(p.cabeca.quaternion);
+    // a cabeça acompanha o carro, devagar
+    var alvo = clamp(angDif(Math.atan2(carro.x - onde.x, carro.z - onde.z), onde.rumo), -1.25, 1.25);
+    p.yaw = lerp(p.yaw, alvo, Math.min(1, dt * 2.2));
+    // perto o farol já não pega: o luar sobe para o rosto e a roupa aparecerem
+    var luar = lerp(GENTE_LUAR_PERTO, GENTE_LUAR, suave(14, 34, Math.hypot(carro.x - onde.x, carro.z - onde.z)));
+    p.mats.forEach(function (mt) { mt.emissive.setScalar(luar); });
+    if (!_qg) { _qg = new T.Quaternion(); _eixoG = new T.Vector3(); }
+    p.cabeca.parent.getWorldQuaternion(_qg).invert();
+    _eixoG.set(0, 1, 0).applyQuaternion(_qg);
+    p.cabeca.quaternion.premultiply(_qg.setFromAxisAngle(_eixoG, p.yaw));
   }
 
   /* ── Carro (hatch de rali, primitivas) ───────────────────────── */
@@ -2686,6 +2806,7 @@
     G.fogo.atualizar(dt, 2.2, 1.4);
     G.chama.atualizar(dt, 2.6, 1.1);
     posicionarMula(dt);
+    atualizarGente(dt);
     atualizarNevoa(dt);
     atualizarChao(c.x, c.z, false);
 
@@ -2851,25 +2972,27 @@
   var MEDIR = /[?&]medir\b/.test(location.search);
   var medida = '';
   function medirQuadros() {
-    var gl = G.renderer.getContext(), px = new Uint8Array(4), t = [], camAntes = cfg.camera;
+    var gl = G.renderer.getContext(), px = new Uint8Array(4), camAntes = cfg.camera;
+    var comGente = !!gente && cfg.grafico !== 'leve', t = [[], []];   // t[1] = sem ninguém na beira
     cfg.camera = 'atras';
     estado = 'correndo';   // liga o retrovisor, como na corrida
-    for (var volta = 0; volta < 2; volta++) [380, 880, 1480, 2180, 2980].forEach(function (s) {
+    for (var volta = 0; volta < (comGente ? 4 : 2); volta++) [380, 880, 1480, 2180, 2980].forEach(function (s) {
       posicionarCarroEm(Math.min(s, R.fim - 50));
       atualizarChao(carro.x, carro.z, true);
       camInstantanea = true; G.cam.fov = 64;
+      semGente = volta % 2 === 1;   // alterna, para o aquecimento do celular pesar igual nos dois
       for (var i = 0; i < 35; i++) {
         var a = performance.now();
         quadroVisual(1 / 60); renderizar();
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // espera a placa de vídeo terminar
-        if (i >= 5) t.push(performance.now() - a);   // os 5 primeiros aquecem
+        if (i >= 5) t[comGente && semGente ? 1 : 0].push(performance.now() - a);   // os 5 primeiros aquecem
       }
     });
-    cfg.camera = camAntes;
-    t.sort(function (x, y) { return x - y; });
-    var ms = function (p) { return t[Math.floor(t.length * p)].toFixed(1).replace('.', ','); };
+    cfg.camera = camAntes; semGente = false;
+    var ms = function (l, p) { l.sort(function (x, y) { return x - y; }); return l[Math.floor(l.length * p)].toFixed(1).replace('.', ','); };
     medida = (cfg.grafico === 'alto' ? 'Alto' : cfg.grafico === 'medio' ? 'Médio' : 'Leve') +
-      ': ' + ms(0.5) + ' ms por quadro (pior 5%: ' + ms(0.95) + ') · ' +
+      ': ' + ms(t[0], 0.5) + ' ms por quadro (pior 5%: ' + ms(t[0], 0.95) + ')' +
+      (comGente ? ' com gente · ' + ms(t[1], 0.5) + ' (' + ms(t[1], 0.95) + ') sem gente' : '') + ' · ' +
       G.rtCena.width + '×' + G.rtCena.height + ' · ' + R.def.nome;
     preview(); telaTitulo();
   }
@@ -3253,6 +3376,8 @@
      feito aqui, osso por osso). Carro: "Lowpoly Abandoned Simple Car
      Prop" (rashad-brahimli, Sketchfab, CC BY). Tronco, pedra, texturas
      de terra/chão/casca e o céu (Moonlit Golf): Poly Haven, CC0.
+     Pessoas da beira (gente/): "low-poly-characters-rigged-animated" (Kayque
+     Rotondo, CC0), arredondadas e envelhecidas.
      Os .blend de origem ficam em "Claude outputs/naopare" (fora do site).
      Se algum arquivo falhar, o jogo usa as primitivas de antes.
   ══════════════════════════════════════════════════════════════ */

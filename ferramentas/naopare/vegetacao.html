@@ -1,0 +1,135 @@
+<!doctype html><meta charset="utf-8"><title>Vegetação do Não Pare</title>
+<!-- Modela capim, cana, copas e arbustos em 3D e fotografa cada um de frente.
+     Quem abre esta página é o assar-vegetacao.mjs (na mesma pasta). -->
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","ez":"/ez-tree-pkg/build/ez-tree.es.js"}}</script>
+<script type="module">
+import * as T from 'three';
+import { Tree, TreePreset } from 'ez';
+const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const mix = (a, b, t) => a + (b - a) * t;
+const r3 = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+r3.toneMapping = T.NoToneMapping; r3.setClearColor(0, 0);
+r3.shadowMap.enabled = true; r3.shadowMap.type = T.PCFShadowMap;
+
+/* Fita curva (lâmina de capim, folha de cana, folha de eucalipto) */
+function Fitas() {
+  const p = [], n = [], c = [], idx = [];
+  return {
+    // o: origem; d0: direção inicial; cai: quanto a ponta cai; larg, comp; cor0 -> cor1
+    fita(o, d0, comp, larg, cai, cor0, cor1, seg = 6, perfil = t => 1 - t * t * 0.95, giro = 0) {
+      const d = d0.clone().normalize(), pos = o.clone(), lado = new T.Vector3(-d.z, 0, d.x);
+      if (lado.lengthSq() < 1e-4) lado.set(1, 0, 0);
+      lado.normalize().applyAxisAngle(d, giro);
+      const base = p.length / 3;
+      for (let i = 0; i <= seg; i++) {
+        const t = i / seg, w = larg * perfil(t) / 2, nn = new T.Vector3().crossVectors(lado, d).normalize();
+        if (nn.y < 0) nn.negate();
+        for (const s of [-1, 1]) {
+          p.push(pos.x + lado.x * w * s, pos.y + lado.y * w * s, pos.z + lado.z * w * s);
+          const q = nn.clone().addScaledVector(lado, s * 0.45).normalize(); n.push(q.x, q.y, q.z);
+          c.push(mix(cor0[0], cor1[0], t), mix(cor0[1], cor1[1], t), mix(cor0[2], cor1[2], t));
+        }
+        if (i < seg) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+        pos.addScaledVector(d, comp / seg);
+        d.y -= cai / seg; d.normalize();
+      }
+    },
+    malha() {
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3));
+      g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.setIndex(idx);
+      const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 }));
+      m.castShadow = m.receiveShadow = true; return m;
+    }
+  };
+}
+const lin = h => { const c = new T.Color(h); return [c.r, c.g, c.b]; };
+const escuro = (c, k) => c.map(v => v * k);
+
+/* Faixa de capim: várias touceiras de altura diferente lado a lado, ralas em
+   cima e nas pontas, para emendar com a vizinha e não virar uma moita redonda */
+function capim(sem, alto) {
+  const r = rng(sem), F = Fitas();
+  const cores = (alto ? ['#8a7c4c', '#7a7440', '#94875a', '#666b36', '#9c8e62'] : ['#6d6a36', '#5a6330', '#7b7342', '#505a2a', '#857a4c']).map(lin);
+  const T0 = Array.from({ length: alto ? 7 : 11 }, (_, i, a) => { const u = (i + 0.5) / (alto ? 7 : 11) * 2 - 1; return { x: u * 0.72 + (r() - 0.5) * 0.12, h: (0.45 + r() * 0.55) * (1 - 0.45 * u * u), n: alto ? 34 : 38 }; });
+  for (const q of T0) for (let i = 0; i < q.n; i++) {
+    const o = new T.Vector3(q.x + (r() - 0.5) * 0.17, 0, (r() - 0.5) * 0.3), abre = 0.1 + r() * r() * (alto ? 0.6 : 1.1), b = r() * 6.283;
+    const d = new T.Vector3(Math.cos(b) * abre, 1, Math.sin(b) * abre), c = cores[Math.floor(r() * 5)];
+    const comp = q.h * (alto ? 0.95 : 0.85) * (0.3 + 0.7 * Math.pow(r(), 0.8));
+    F.fita(o, d, comp, (alto ? 0.011 : 0.013) + r() * 0.009, 0.3 + r() * (alto ? 1.1 : 1.6), escuro(c, 0.45), escuro(c, 0.85 + r() * 0.3), 7, t => 1 - t ** 2.4, r() * 3);
+  }
+  if (alto) for (let i = 0; i < 15; i++) {   // pendões
+    const q = T0[Math.floor(r() * T0.length)], a = r() * 6.283, o = new T.Vector3(q.x + (r() - 0.5) * 0.14, 0, 0), d = new T.Vector3(Math.cos(a) * 0.2, 1, Math.sin(a) * 0.2), c = lin('#9c8c62'), comp = q.h * (0.95 + r() * 0.15);
+    F.fita(o, d, comp, 0.007, 0.25, escuro(c, 0.5), c, 6, () => 1);
+    const topo = o.clone().addScaledVector(d.clone().normalize(), comp * 0.92);
+    for (let k = 0; k < 14; k++) F.fita(topo.clone().add(new T.Vector3((r() - 0.5) * 0.02, -r() * 0.12, 0)), new T.Vector3((r() - 0.5) * 1.6, 0.9, r() - 0.5), 0.03 + r() * 0.03, 0.008, 0.8, c, c, 2, () => 1);
+  }
+  return F.malha();
+}
+function cana(sem) {
+  const r = rng(sem), F = Fitas(), g = new T.Group(), cores = ['#5d6a30', '#4d5a28', '#74773c', '#8a8450'].map(lin);
+  for (let i = 0; i < 15; i++) {
+    const x = (r() - 0.5) * 0.36, z = (r() - 0.5) * 0.3, h = 0.55 + r() * 0.16, c = lin(['#7a7440', '#6a5a38', '#80804a'][i % 3]);
+    const cm = new T.Mesh(new T.CylinderGeometry(0.009, 0.012, h, 6), new T.MeshStandardMaterial({ color: new T.Color(...c), roughness: 0.8 })); cm.position.set(x, h / 2, z); cm.rotation.z = (r() - 0.5) * 0.12; cm.castShadow = cm.receiveShadow = true; g.add(cm);
+    for (let n = 0; n < 9; n++) { const no = new T.Mesh(new T.CylinderGeometry(0.0125, 0.0125, 0.004, 6), new T.MeshStandardMaterial({ color: 0x3a3018 })); no.position.set(x, h * (n + 0.5) / 9, z); g.add(no); }
+    for (let k = 0; k < 17; k++) {
+      const a = r() * 6.283, y = h * (0.3 + 0.72 * Math.sqrt(r())), cc = cores[y < h * 0.5 ? 3 : Math.floor(r() * 3)];
+      F.fita(new T.Vector3(x, y, z), new T.Vector3(Math.cos(a) * 0.55, 1.15, Math.sin(a) * 0.55), 0.24 + r() * 0.2, 0.012 + r() * 0.008, 1.5 + r() * 1.2, escuro(cc, 0.5), cc, 9, t => Math.min(1, t * 6 + 0.4) * (1 - t ** 3), r() * 1.5);
+    }
+  }
+  // palha seca pendurada embaixo
+  for (let i = 0; i < 90; i++) {
+    const c = lin(['#8f7d50', '#7a6840', '#9c8c60'][i % 3]), a = r() * 6.283;
+    F.fita(new T.Vector3((r() - 0.5) * 0.38, 0.12 + r() * 0.42, (r() - 0.5) * 0.3), new T.Vector3(Math.cos(a), 0.5 - r(), Math.sin(a)), 0.12 + r() * 0.16, 0.008 + r() * 0.007, 2 + r(), escuro(c, 0.45), escuro(c, 0.8), 6, t => 1 - t ** 3, r() * 2);
+  }
+  g.add(F.malha()); return g;
+}
+/* Copa de eucalipto: galhos finos subindo e cachos de folha comprida pendurada */
+function eucalipto(sem) {
+  const r = rng(sem), F = Fitas(), g = new T.Group(), cores = ['#4c5f45', '#5d6f52', '#3d5038', '#76835f', '#6b6a4a'].map(lin);
+  const casca = lin('#8c8272');
+  for (let i = 0; i < 34; i++) {
+    const t0 = i / 34, y = 0.03 + t0 * 0.84, a = i * 2.4 + r(), comp = (0.40 - 0.22 * t0) * (0.45 + r() * 0.75) * Math.min(1, 0.55 + t0 * 2.2);
+    const d = new T.Vector3(Math.cos(a), 0.55 + r() * 0.7, Math.sin(a)).normalize(), o = new T.Vector3(0, y, 0);
+    F.fita(o, d, comp, 0.009, 0.25, escuro(casca, 0.5), escuro(casca, 0.6), 4, t => 1 - t * 0.7);
+    for (let k = 0; k < 4; k++) {
+      const q = o.clone().addScaledVector(d, comp * (0.55 + 0.17 * k)).add(new T.Vector3((r() - 0.5) * 0.09, (r() - 0.5) * 0.05, (r() - 0.5) * 0.09));
+      const nf = 15 + Math.floor(r() * 12), tom = 0.75 + r() * 0.5;
+      for (let f = 0; f < nf; f++) {
+        const c = escuro(cores[Math.floor(r() * 5)], tom);
+        F.fita(q.clone().add(new T.Vector3((r() - 0.5) * 0.085, (r() - 0.5) * 0.06, (r() - 0.5) * 0.085)), new T.Vector3((r() - 0.5) * 1.5, -0.5 - r(), (r() - 0.5) * 1.5), 0.028 + r() * 0.024, 0.0062 + r() * 0.0035, 0.5, c, c, 3, t => Math.sin(Math.min(1, t * 1.05 + 0.12) * 3.1), r() * 3);
+      }
+    }
+  }
+  const tr = new T.Mesh(new T.CylinderGeometry(0.004, 0.02, 0.88, 6), new T.MeshStandardMaterial({ color: new T.Color(...casca), roughness: 1 })); tr.position.y = 0.44; g.add(tr);
+  g.add(F.malha()); return g;
+}
+/* Copas largas e arbustos: ez-tree (MIT) */
+async function arvore(nome, sem, cor, op = {}) {
+  const t = new Tree(); t.loadPreset(nome); t.options.seed = sem; t.options.leaves.tint = cor; Object.assign(t.options.leaves, op); t.generate();
+  await new Promise(ok => setTimeout(ok, 2500));   // as folhas carregam sozinhas
+  t.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true;
+    const novo = new T.MeshStandardMaterial({ map: m.material.map, color: m.material.color, alphaTest: m.material.alphaTest || 0, side: T.DoubleSide, roughness: 1 }); m.material = novo; } });
+  return t;
+}
+
+window.presets = Object.keys(TreePreset);
+window.fotografar = async function (tipo, sem, W, H, extra) {
+  const cena = new T.Scene(); let o;
+  if (tipo === 'capim-alto') o = capim(sem, true); else if (tipo === 'capim') o = capim(sem, false);
+  else if (tipo === 'cana') o = cana(sem); else if (tipo === 'eucalipto') o = eucalipto(sem);
+  else o = await arvore(tipo, sem, extra.cor, extra.folhas);
+  cena.add(o); o.updateMatrixWorld(true);
+  const b = new T.Box3().setFromObject(o), t = b.getSize(new T.Vector3()), m = b.getCenter(new T.Vector3());
+  // corta = parte de baixo que fica fora (o tronco é outra peça no jogo)
+  const y0 = b.min.y + t.y * (extra.corta || 0), alt = b.max.y - y0, larg = Math.max(Math.abs(b.min.x), Math.abs(b.max.x)) * 2 * (extra.aperta || 1);
+  const cam = new T.OrthographicCamera(-larg / 2, larg / 2, b.max.y, y0, 0.01, t.z * 4 + 20); cam.position.set(0, 0, b.max.z + 2);
+  // luz macia de todo lado, com um pouco mais de cima: guarda volume sem fixar a hora do dia
+  cena.add(new T.HemisphereLight(0xffffff, 0x777777, 1.9));
+  const s = new T.DirectionalLight(0xffffff, 1.9); s.position.set(m.x + t.y * 0.4, b.max.y + t.y, b.max.z + t.y * 1.1); s.target.position.copy(m); cena.add(s, s.target);
+  s.castShadow = true; s.shadow.mapSize.set(2048, 2048); const e = Math.max(t.x, t.y, t.z) * 0.8; Object.assign(s.shadow.camera, { left: -e, right: e, top: e, bottom: -e, near: 0.01, far: e * 8 }); s.shadow.bias = -0.0005; s.shadow.normalBias = t.y * 0.002; s.shadow.radius = 3;
+  r3.setPixelRatio(1); r3.setSize(W, H, false); r3.render(cena, cam);
+  return { png: r3.domElement.toDataURL('image/png'), larg, alt };
+};
+window.pronto = true;
+</script>

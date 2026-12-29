@@ -914,7 +914,6 @@
       pm.dispose();
       ceu.visible = false; lua.visible = false;
       cena.fog.color.setRGB(0.02, 0.023, 0.038);
-      montarHorizonte();
     }
     cena.add(new T.HemisphereLight(0x6c6cb0, 0x24160e, AST && AST.tx.ceu ? 1.25 : 1.1));
     var luar = new T.DirectionalLight(0x9aa0d8, 1.3);
@@ -936,19 +935,6 @@
     montarPos();
     montarNevoa();
     G.estradaObj = null;
-  }
-
-  // Faixa de neblina no horizonte: sem ela o chão termina numa linha reta contra o céu
-  function montarHorizonte() {
-    var geo = new T.CylinderGeometry(290, 290, 90, 40, 1, true); geo.translate(0, 15, 0);
-    var m = new T.Mesh(geo, new T.ShaderMaterial({
-      uniforms: { uCor: { value: G.cena.fog.color } },
-      vertexShader: 'varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 uCor; varying float vY; void main(){ gl_FragColor = vec4(uCor, 1.0 - smoothstep(-6.0, 34.0, vY)); }',
-      transparent: true, depthWrite: false, side: T.BackSide
-    }));
-    m.frustumCulled = false; m.renderOrder = -1;
-    G.horizonte = m; G.cena.add(m);
   }
 
   // Névoa rasteira: tufos grandes e suaves na beira do chão, clareados quando caem no facho do farol
@@ -1154,6 +1140,7 @@
 
   function recortar() {
     var leve = cfg.grafico === 'leve';
+    if (G.capelaCorpo) G.capelaCorpo.visible = Math.hypot(G.capela.position.x - carro.x, G.capela.position.z - carro.z) < G.alcance + 15;
     for (var i = 0; i < G.pecas.length; i++) {
       var p = G.pecas[i], dx = p.x - carro.x, dz = p.z - carro.z, a = G.alcance + p.r;
       p.o.visible = dx * dx + dz * dz < a * a && !(leve && p.extra);
@@ -1214,8 +1201,13 @@
     var matBalz = new T.MeshBasicMaterial({ color: 0xd8dccf });
     var geoLapide = new T.BoxGeometry(0.62, 0.95, 0.14); geoLapide.translate(0, 0.42, 0);
     var geoCruzV = new T.BoxGeometry(0.11, 1.15, 0.09); geoCruzV.translate(0, 0.52, 0);
+    var cenM = AST && AST.cenario ? AST.cenario.scene : null;
+    function modelo(nome) { var o = cenM && cenM.getObjectByName(nome); if (!o) return null; o.updateMatrixWorld(true); return o.geometry.clone().applyMatrix4(o.matrixWorld); }
     var geoCruzH = new T.BoxGeometry(0.55, 0.1, 0.09);
     var matLapide = new T.MeshStandardMaterial({ color: 0x7d7a72, roughness: 0.95, metalness: 0 });
+    var mCupim = modelo('cupim'), mLapide = modelo('lapide'), mCruz = modelo('cruz');
+    if (mCupim) { geoCupim = mCupim; matCupim = new T.MeshLambertMaterial({ vertexColors: true }); }
+    if (mLapide && mCruz) { geoLapide = mLapide; geoCruzV = mCruz; matLapide = new T.MeshLambertMaterial({ vertexColors: true }); }
     // Trechos: eucaliptal, pasto, canavial (mudam a cada 300-600 m)
     var trechos = [], st = 0;
     var tipos = R.def.biomas || ['eucalipto', 'pasto', 'cana', 'mata'];
@@ -1402,7 +1394,7 @@
       inst(geoRefl, matBalz, bl.balz, 'refl');
       inst(geoLapide, matLapide, bl.lapide, 'tronco');
       inst(geoCruzV, matLapide, bl.cruzV, 'tronco');
-      inst(geoCruzH, matLapide, bl.cruzH, 'tronco');
+      if (!mCruz) inst(geoCruzH, matLapide, bl.cruzH, 'tronco');
     });
     // Arame da cerca (duas linhas) nos trechos de pasto
     var arame = [];
@@ -1485,15 +1477,16 @@
     var ifim = Math.round((R.fim + 40) / DS), pf = ponto(Math.min(ifim, R.n - 1), 0);
     var capela = new T.Group();
     var matCal = new T.MeshStandardMaterial({ color: 0x5f5a53, roughness: 0.95, metalness: 0 });
-    var corpo = new T.Mesh(new T.BoxGeometry(9, 6, 12), matCal); corpo.position.y = 3; capela.add(corpo);
-    var tel = new T.Mesh(new T.ConeGeometry(8.7, 3.4, 4), new T.MeshLambertMaterial({ color: 0x6a2a1c })); tel.position.y = 7.7; tel.rotation.y = Math.PI / 4; capela.add(tel);
-    var torre = new T.Mesh(new T.BoxGeometry(3, 11, 3), matCal); torre.position.set(0, 5.5, 5.5); capela.add(torre);
-    var cruzT = new T.Mesh(new T.BoxGeometry(0.25, 1.6, 0.25), matCruz); cruzT.position.set(0, 12, 5.5); capela.add(cruzT);
-    var porta = new T.Mesh(new T.PlaneGeometry(2.4, 3.6), new T.MeshBasicMaterial({ color: 0xc8882e })); porta.position.set(0, 1.8, -6.02); porta.rotation.y = Math.PI; capela.add(porta);
-    var luzCap = new T.PointLight(0xffb060, 25, 30, 1.6); luzCap.position.set(0, 2.5, -8); capela.add(luzCap);
+    if (AST && AST.capela) {
+      G.capelaCorpo = AST.capela.scene.clone(true); capela.add(G.capelaCorpo);
+      capela.traverse(function (o) { if (o.isMesh) { o.castShadow = o.receiveShadow = true; if (o.material.map) { o.material.color.setScalar(0.3); o.material.envMapIntensity = 0.3; } } });   // parede de frente para o farol: cor cheia estoura
+    } else {
+      var corpo = new T.Mesh(new T.BoxGeometry(9, 6, 12), matCal); corpo.position.y = 3; capela.add(corpo);
+    }
+    var luzCap = new T.PointLight(0xffa050, 30, 30, 1.6); luzCap.position.set(0, 3.4, -7.6); capela.add(luzCap);
     capela.position.set(pf.x, R.y[Math.min(ifim, R.n - 1)] - 0.2, pf.z);
     capela.rotation.y = pf.th;
-    G.capela = capela;   // tem luz própria: nunca é escondida (mudar o número de luzes recompila tudo)
+    G.capela = capela;   // tem luz própria: só o corpo some de longe (mudar o número de luzes recompila tudo)
     if (!R.def.semFim) grp.add(capela);
   }
 
@@ -1614,7 +1607,7 @@
     var teto = new T.Mesh(new T.BoxGeometry(1.5, 0.08, 1.8), matLat); teto.position.set(0, 1.55, -0.4); ext.add(teto);
     var faixa = new T.Mesh(new T.BoxGeometry(0.35, 0.02, 3.92), new T.MeshStandardMaterial({ color: 0x1b3d6e, roughness: 0.6 })); faixa.position.set(0, 0.94, 0); ext.add(faixa);
     var barra = new T.Mesh(new T.BoxGeometry(1.3, 0.12, 0.12), matPreto); barra.position.set(0, 1.64, 0.35); ext.add(barra);
-    var matFarol = new T.MeshBasicMaterial({ color: 0xfff2d0 }); matFarol.color.setRGB(6, 5.4, 4.2);
+    var matFarol = new T.MeshBasicMaterial({ color: 0xfff2d0 }); matFarol.color.setRGB(3.6, 3.2, 2.5);
     var farois = [];
     [-0.55, 0.55].forEach(function (x) { var f = new T.Mesh(new T.BoxGeometry(0.34, 0.14, 0.05), matFarol); f.position.set(x, 0.72, 1.96); f.userData.luz = true; ext.add(f); farois.push(f); });
     [-0.45, -0.15, 0.15, 0.45].forEach(function (x) { var f = new T.Mesh(new T.CylinderGeometry(0.09, 0.09, 0.06, 10), matFarol); f.rotation.x = Math.PI / 2; f.position.set(x, 1.64, 0.43); ext.add(f); });
@@ -1653,10 +1646,10 @@
     if (AST && AST.cabine) {
       var cabM = AST.cabine.scene.clone(true), volM = null;
       var MATC = {
-        plastico: { color: 0x1d1d20, roughness: 0.72 }, plastico2: { color: 0x34353a, roughness: 0.8 },
+        plastico: { color: 0x17171a, roughness: 0.66 }, plastico2: { color: 0x25252a, roughness: 0.74 },
         grade: { color: 0x0a0a0b, roughness: 0.9 }, cromo: { color: 0xb8bcc4, roughness: 0.25, metalness: 0.9, envMapIntensity: 1.0 },
         led: { color: 0x401010, emissive: 0xff2a10, emissiveIntensity: 1.5 }, tela: { color: 0x05101c, emissive: 0x1e6ac8, emissiveIntensity: 0.9, roughness: 0.3 },
-        couro: { color: 0x141414, roughness: 0.55 }, forro: { color: 0x4d4943, roughness: 0.95 }, borracha: { color: 0x0b0b0b, roughness: 0.6 }
+        couro: { color: 0x141414, roughness: 0.55 }, forro: { color: 0x37332e, roughness: 0.95 }, borracha: { color: 0x0b0b0b, roughness: 0.6 }
       };
       var matsCab = {};
       cabM.traverse(function (o) {
@@ -1668,6 +1661,7 @@
           var d = MATC[n] || MATC.plastico, op = { roughness: 0.7, metalness: 0, envMapIntensity: 0.3, vertexColors: cor };
           for (var c in d) op[c] = d[c];
           matsCab[k] = new T.MeshStandardMaterial(op);
+          if (n !== 'cromo' && n !== 'led' && n !== 'tela') granular(matsCab[k]);
         }
         o.material = matsCab[k]; o.castShadow = false; o.receiveShadow = true;
       });
@@ -1683,6 +1677,8 @@
       // o quadro fica dentro do capuz, sobre o painel
       conta.position.set(0.36, 1.0, 0.585); conta.rotation.set(0.12, Math.PI, 0); conta.scale.setScalar(1.1);
       luzPainel.position.set(0.15, 1.02, 0.12); luzPainel.intensity = 0.75; luzPainel.distance = 1.7; luzPainel.decay = 1.6; luzPainel.color.setHex(0x9fb8e0); // brilho do painel enchendo a cabine
+      var suj = new T.Mesh(new T.PlaneGeometry(1.5, 0.78), new T.MeshLambertMaterial({ map: texSujeira(), transparent: true, opacity: 0.24, depthWrite: false, emissive: 0x2a2016 }));
+      suj.position.set(0, 1.2, 0.5); suj.rotation.set(0.9, Math.PI, 0, 'YXZ'); suj.userData.semSombra = true; suj.renderOrder = 6; inter.add(suj);
       G.cabineReal = true;
     }
     inter.visible = false;
@@ -1764,13 +1760,83 @@
     q.tex.needsUpdate = true;
   }
 
+  function telaTex(w, h, desenha) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h; desenha(c.getContext('2d'));
+    var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+  }
+  // Lente do farol: refletor com o brilho da lâmpada no meio e o vidro frisado
+  function texLente() {
+    return telaTex(128, 72, function (g) {
+      g.fillStyle = '#0a0a0a'; g.beginPath(); g.roundRect(0, 0, 128, 72, 12); g.fill();
+      var r = g.createRadialGradient(64, 36, 3, 64, 36, 66);
+      r.addColorStop(0, '#fff'); r.addColorStop(0.3, '#cfc4ac'); r.addColorStop(0.7, '#5e584c'); r.addColorStop(1, '#23211d');
+      g.fillStyle = r; g.beginPath(); g.roundRect(5, 5, 118, 62, 9); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.22)'; for (var x = 10; x < 120; x += 7) g.fillRect(x, 6, 2, 60);
+    });
+  }
+  // Lanterna de trás: pisca âmbar por fora, vermelho no meio e a ré
+  function texLanterna() {
+    return telaTex(128, 48, function (g) {
+      g.fillStyle = '#0c0202'; g.fillRect(0, 0, 128, 48);
+      [[4, 30, '#7a3408'], [37, 58, '#ff2a1c'], [98, 26, '#5c5450']].forEach(function (q) {
+        g.fillStyle = q[2]; g.fillRect(q[0], 5, q[1], 38);
+        var b = g.createRadialGradient(q[0] + q[1] / 2, 24, 2, q[0] + q[1] / 2, 24, 30);
+        b.addColorStop(0, 'rgba(255,255,255,.28)'); b.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = b; g.fillRect(q[0], 5, q[1], 38);
+      });
+      g.fillStyle = 'rgba(0,0,0,.28)'; for (var y = 8; y < 44; y += 5) g.fillRect(0, y, 128, 1.5);
+    });
+  }
+  function texPlacaCarro() {
+    return telaTex(256, 84, function (g) {
+      g.fillStyle = '#c9c6bd'; g.beginPath(); g.roundRect(0, 0, 256, 84, 8); g.fill();
+      g.fillStyle = '#1b3f8f'; g.fillRect(4, 4, 248, 18); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#e8e8e8'; g.font = 'bold 13px sans-serif'; g.fillText('BRASIL', 128, 14);
+      g.fillStyle = '#15161a'; g.font = 'bold 50px sans-serif'; g.fillText('ANG4T26', 128, 54, 236);
+      for (var k = 0; k < 90; k++) { g.fillStyle = 'rgba(110,62,40,' + (0.08 + Math.random() * 0.25) + ')'; g.beginPath(); g.arc(Math.random() * 256, 30 + Math.random() * 54, 1 + Math.random() * 5, 0, 7); g.fill(); }
+    });
+  }
+  // Para-brisa por dentro: poeira nos cantos, respingos e o leque do limpador
+  function texSujeira() {
+    return telaTex(512, 256, function (g) {
+      var k, x, y;
+      g.fillStyle = 'rgba(190,160,130,.30)'; g.fillRect(0, 0, 512, 256);
+      for (k = 0; k < 420; k++) { x = Math.random() * 512; y = Math.random() * 256; g.fillStyle = 'rgba(205,175,145,' + (0.05 + Math.random() * 0.25) + ')'; g.beginPath(); g.arc(x, y, 0.6 + Math.random() * Math.random() * 3.5, 0, 7); g.fill(); }
+      g.globalCompositeOperation = 'destination-out';
+      [[170, 262], [385, 262]].forEach(function (q) {
+        for (var r = 215; r > 30; r -= 5) { g.strokeStyle = 'rgba(0,0,0,' + (0.55 + Math.random() * 0.4) + ')'; g.lineWidth = 5.5; g.beginPath(); g.arc(q[0], q[1], r, Math.PI * 1.04, Math.PI * 1.93); g.stroke(); }
+      });
+      g.globalCompositeOperation = 'source-over';
+      for (k = 0; k < 26; k++) { x = Math.random() * 512; y = Math.random() * 220; g.fillStyle = 'rgba(120,80,55,.35)'; g.beginPath(); g.ellipse(x, y, 1 + Math.random() * 2, 1.5 + Math.random() * 4, 0.3, 0, 7); g.fill(); }
+    });
+  }
+  // Grão do plástico e do couro da cabine (pela posição, sem depender de UV)
+  function granular(m) {
+    m.onBeforeCompile = function (sh) {
+      sh.vertexShader = 'varying vec3 vPo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPo = position;');
+      sh.fragmentShader = 'varying vec3 vPo;\nfloat hg(vec3 p){ p = fract(p*0.3183 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }\n' +
+        'float ng(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f); return mix(mix(mix(hg(i),hg(i+vec3(1,0,0)),f.x),mix(hg(i+vec3(0,1,0)),hg(i+vec3(1,1,0)),f.x),f.y),mix(mix(hg(i+vec3(0,0,1)),hg(i+vec3(1,0,1)),f.x),mix(hg(i+vec3(0,1,1)),hg(i+vec3(1,1,1)),f.x),f.y),f.z); }\n' +
+        sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float gr = ng(vPo*260.0), man = ng(vPo*7.0);\n diffuseColor.rgb *= (0.72 + 0.4*gr) * (0.72 + 0.5*man);')
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor + (gr-0.5)*0.25 + (man-0.5)*0.35, 0.2, 1.0);');
+    };
+    m.customProgramCacheKey = function () { return 'granular'; };
+  }
+
   // Lataria do modelo real: esconde as primitivas (fica só o que é luz e o facho)
   function usarCarroReal(ext, capo, rodas) {
     if (!(AST && AST.carro)) return false;
+    var lente = texLente(), lanterna = texLanterna();
     ext.children.forEach(function (o) {
       if (o.isMesh && !o.userData.semSombra && !o.userData.luz) o.visible = false;
-      if (o.userData.luz && !o.userData.lanterna) { o.position.y = 0.6; o.position.z = 2.0; o.scale.set(0.7, 0.8, 1); }
-      if (o.userData.lanterna) { o.position.y = 0.74; o.position.z = -1.96; o.scale.set(0.6, 0.7, 1); }
+      var l = o.position.x < 0 ? -1 : 1;
+      if (o.userData.luz && !o.userData.lanterna) {
+        o.geometry = new T.PlaneGeometry(0.27, 0.15); o.material.map = lente; o.material.transparent = true;
+        o.position.set(l * 0.56, 0.6, 1.938); o.rotation.set(0.12, l * 0.26, 0);
+      }
+      if (o.userData.lanterna) {
+        o.geometry = new T.BoxGeometry(0.28, 0.105, 0.09); o.material.map = lanterna;
+        o.position.set(l * 0.572, 0.735, -1.825); o.rotation.y = -l * 0.1; o.scale.x = -l;   // âmbar para fora
+      }
     });
     // a barra de faróis do teto não existe no carro real
     ext.children.forEach(function (o) { if (o.userData.luz && o.position.y > 1.2) o.visible = false; });
@@ -1783,12 +1849,15 @@
       w.parent.remove(w); w.position.set(0, 0, 0); piv.add(w); cena.add(piv);
       novas.push({ pivo: piv, roda: w, frente: n.charAt(5) === 'f' });
     });
-    cena.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 0.7; } });
+    cena.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) o.material.envMapIntensity = 1.3; } });
     ext.add(cena);
+    var plq = new T.Mesh(new T.PlaneGeometry(0.4, 0.13), new T.MeshLambertMaterial({ map: texPlacaCarro(), color: 0x8c8c8c, emissive: 0x0a0906 }));
+    plq.position.set(0, 0.55, -1.945); plq.rotation.set(0.2, Math.PI, 0); ext.add(plq);
     // cabine: a própria lataria do modelo, só com a face de fora (os vidros e o teto somem por dentro)
     var cabC = cena.clone(true), matsC = {};
     cabC.traverse(function (o) {
       if (!o.isMesh) return;
+      if (/^pecas/.test(o.name)) { o.visible = false; return; }   // a cabine já tem os retrovisores dela
       if (/^roda_/.test(o.name) || (o.parent && /^roda_/.test(o.parent.name))) { o.visible = false; return; }
       var m0 = o.material, k = m0.uuid;
       if (!matsC[k]) { matsC[k] = m0.clone(); matsC[k].side = T.FrontSide; matsC[k].envMapIntensity = 0.55; }
@@ -2886,7 +2955,7 @@
       if (r.frente) r.pivo.rotation.y = -c.volante * 0.5;
     });
     G.volante.rotation.z = c.volante * 1.6;
-    G.matLanterna.color.setRGB(c.freando ? 5 : 1.2, c.freando ? 0.15 : 0.03, c.freando ? 0.08 : 0.02);
+    G.matLanterna.color.setRGB(c.freando ? 5 : 1.25, c.freando ? 1.2 : 0.9, c.freando ? 1 : 0.9);
     G.lantLuz.intensity = c.freando ? 7 : 1.6;
     // Poeira vermelha das rodas
     if (vAbs > 5 && estado !== 'titulo') {
@@ -2906,7 +2975,6 @@
     atualizarChao(c.x, c.z, false);
     recortar();
     vento.value += dt;
-    if (G.horizonte) G.horizonte.position.set(c.x, c.y, c.z);
 
     // Câmera principal
     var susto = estado === 'pego' && cfg.susto === 'forte';
@@ -3510,8 +3578,8 @@
     tex('chaoCor', 'tex/chao-cor.webp', true); tex('chaoNor', 'tex/chao-normal.webp');
     tex('cascaCor', 'tex/casca-cor.webp', true); tex('cascaNor', 'tex/casca-normal.webp');
     ['capim', 'cana', 'eucalipto', 'mata', 'seca'].forEach(function (n) { tex(n, 'tex/' + n + '-v1.webp', true, true); });
-    tex('ceu', 'tex/ceu.webp', true);
-    glb('carro', 'carro-v1.glb'); glb('cabine', 'cabine-v2.glb'); glb('mula', 'mula-v1.glb'); glb('tronco', 'tronco-v1.glb'); glb('pedra', 'pedra-v1.glb');
+    tex('ceu', 'tex/ceu-v2.webp', true);   // já com a neblina do horizonte (ceu-neblina.py)
+    glb('carro', 'carro-v2.glb'); glb('capela', 'capela-v1.glb'); glb('cenario', 'cenario-v1.glb'); glb('cabine', 'cabine-v2.glb'); glb('mula', 'mula-v1.glb'); glb('tronco', 'tronco-v1.glb'); glb('pedra', 'pedra-v1.glb');
     carregandoAst = Promise.all(tarefas).then(function () { AST = out; return out; });
     return carregandoAst;
   }

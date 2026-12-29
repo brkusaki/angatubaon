@@ -1,0 +1,110 @@
+<!doctype html><meta charset="utf-8"><title>Modelos do Não Pare</title>
+<!-- Modela a capela, os túmulos, o cupinzeiro e as peças soltas do carro.
+     Quem abre esta página é o assar-modelos.mjs (na mesma pasta). -->
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const V = (...a) => new T.Vector3(...a), cl = (v, a, b) => Math.max(a, Math.min(b, v)), sv = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+// ruído 3D suave
+const G3 = (() => { const r = rng(3), g = new Float32Array(4096).map(() => r()); return (x, y, z) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let u = x - i, v = y - j, w = z - k; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w); let s = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) s += (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w) * g[(((i + a) & 15) << 8) | (((j + b) & 15) << 4) | ((k + c) & 15)]; return s; }; })();
+const fbm = (x, y, z) => G3(x, y, z) * 0.55 + G3(x * 2.1, y * 2.1, z * 2.1) * 0.3 + G3(x * 4.3, y * 4.3, z * 4.3) * 0.15;
+function tela(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = f(x / w, y / h), i = (y * w + x) * 4; im.data[i] = q[0]; im.data[i + 1] = q[1]; im.data[i + 2] = q[2]; im.data[i + 3] = 255; } g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
+// ruído que emenda nas bordas (gira em círculo)
+const per = (u, v, e, s) => { const a = u * 6.2832, b = v * 6.2832, r = e / 6.2832; return fbm(Math.cos(a) * r + 20 + s, Math.sin(a) * r + Math.cos(b) * r + 20, Math.sin(b) * r + 20 + s); };
+const M = (nome, op) => { const m = new T.MeshStandardMaterial(Object.assign({ roughness: 0.95 }, op)); m.name = nome; return m; };
+/* Pinta os vértices: cor(p, n) -> [r,g,b] multiplicando a textura */
+function pintar(g, cor) { const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const q = cor(V().fromBufferAttribute(p, i), V().fromBufferAttribute(n, i)); c[i * 3] = q[0]; c[i * 3 + 1] = q[1]; c[i * 3 + 2] = q[2]; } g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; }
+// UV em metros pelo lado dominante (e = metros por repetição)
+function uvMetros(g, e) { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, u = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)); u[i * 2] = (ax > az ? p.getZ(i) : p.getX(i)) / e; u[i * 2 + 1] = (ay > ax && ay > az ? p.getZ(i) : p.getY(i)) / e; } g.setAttribute('uv', new T.BufferAttribute(u, 2)); return g; }
+const cx = (w, h, d, x, y, z, s = 1) => { const g = new T.BoxGeometry(w, h, d, Math.max(1, Math.round(w / s)), Math.max(1, Math.round(h / s)), Math.max(1, Math.round(d / s))); g.translate(x, y, z); return g; };
+const junta = l => mergeGeometries(l.map(g => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); return g; }));
+const malha = (nome, g, mat) => { const m = new T.Mesh(mergeVertices(g, 1e-4), mat); m.name = nome; return m; };
+
+/* ── Capela de beira de estrada: cal manchada, barrado azul, telha de barro ── */
+function capela() {
+  const o = new T.Group(); o.name = 'capela';
+  const cal = M('cal', { map: tela(512, 512, (u, v) => { const a = per(u, v, 5, 0), b = per(u, v, 22, 3), esc = per(u, v * 0.4, 12, 7); let k = 0.80 + 0.22 * a + 0.10 * (b - 0.5) - 0.22 * sv(0.55, 0.75, esc); const f = sv(0.70, 0.715, per(u, v, 6, 11) + 0.10 * (per(u, v, 40, 2) - 0.5)); let c = [232 * k, 224 * k, 206 * k]; const tj = ((v * 48) % 1 < 0.16 || ((u * 20 + (Math.floor(v * 48) % 2) * 0.5) % 1) < 0.07) ? 0.62 : 1, t = [148 * tj * (0.8 + 0.4 * b), 84 * tj * (0.8 + 0.4 * b), 58 * tj * (0.8 + 0.4 * b)]; return c.map((q, i) => q + (t[i] - q) * f); }), vertexColors: true });
+  const telha = M('telha', { map: tela(256, 256, (u, v) => { const x = (u * 8) % 1, y = (v * 5) % 1, id = G3(Math.floor(u * 8) * 3.7 + 0.5, Math.floor(v * 5) * 5.3 + 0.5, 1.5), k = (0.30 + 0.75 * Math.sin(x * Math.PI)) * (y < 0.12 ? 0.45 : 0.8 + 0.25 * y) * (0.65 + 0.6 * id), l = sv(0.55, 0.8, per(u, v, 9, 5)) * 0.5; return [(158 + (70 - 158) * l) * k, (78 + (66 - 78) * l) * k, (50 + (48 - 50) * l) * k]; }), vertexColors: true });
+  const mad = M('madeira', { map: tela(128, 256, (u, v) => { const t = Math.floor(u * 5), k = ((u * 5) % 1 < 0.06 ? 0.35 : 1) * (0.7 + 0.5 * per(u, v * 0.15, 18, t)); return [58 * k, 84 * k, 116 * k]; }), roughness: 0.8 });
+  const luz = M('luz', { color: 0x000000, emissive: 0xffa848, emissiveIntensity: 1.6 }), pret = M('ferro', { color: 0x15130f, roughness: 0.6 });
+  const Z = -6, LF = 7.8, LN = 7.0, HP = 4.4;
+  // fachada recortada: porta em arco, duas janelas, óculo e frontão com volutas
+  const f = new T.Shape(); f.moveTo(-LF / 2, 0); f.lineTo(LF / 2, 0); f.lineTo(LF / 2, 4.7); f.lineTo(LF / 2 - 0.35, 4.9); f.quadraticCurveTo(2.7, 5.0, 2.3, 5.9); f.quadraticCurveTo(2.0, 6.7, 1.15, 6.85); f.quadraticCurveTo(0.9, 7.6, 0, 7.75);
+  f.quadraticCurveTo(-0.9, 7.6, -1.15, 6.85); f.quadraticCurveTo(-2.0, 6.7, -2.3, 5.9); f.quadraticCurveTo(-2.7, 5.0, -LF / 2 + 0.35, 4.9); f.lineTo(-LF / 2, 4.7); f.closePath();
+  const arco = (x, y, w, h) => { const p = new T.Path(); p.moveTo(x - w / 2, y); p.lineTo(x + w / 2, y); p.lineTo(x + w / 2, y + h - w / 2); p.absarc(x, y + h - w / 2, w / 2, 0, Math.PI, false); p.closePath(); return p; };
+  const furos = [[0, 0.02, 1.7, 3.1], [-2.35, 2.1, 0.8, 1.7], [2.35, 2.1, 0.8, 1.7]];
+  furos.forEach(q => f.holes.push(arco(...q))); const oc = new T.Path(); oc.absarc(0, 5.35, 0.42, 0, 6.2832, true); f.holes.push(oc);
+  const esp = 0.55; let fach = new T.ExtrudeGeometry(f, { depth: esp, bevelEnabled: false, curveSegments: 10 }); fach.translate(0, 0, Z);
+  // divide triângulos grandes para a sujeira dos vértices aparecer
+  const quebra = (g, max) => { g = g.index ? g.toNonIndexed() : g; const p = Array.from(g.attributes.position.array); let tr = []; for (let i = 0; i < p.length; i += 9) tr.push(p.slice(i, i + 9)); for (let v = 0; v < 7; v++) { const n = []; let m = false; for (const t of tr) { const A = [0, 3, 6].map(i => V(t[i], t[i + 1], t[i + 2])), L = [A[0].distanceTo(A[1]), A[1].distanceTo(A[2]), A[2].distanceTo(A[0])], k = L.indexOf(Math.max(...L)); if (L[k] <= max) { n.push(t); continue; } m = true; const a = A[k], b = A[(k + 1) % 3], c = A[(k + 2) % 3], q = a.clone().add(b).multiplyScalar(0.5); n.push([...a.toArray(), ...q.toArray(), ...c.toArray()], [...q.toArray(), ...b.toArray(), ...c.toArray()]); } tr = n; if (!m) break; } const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(tr.flat(), 3)); o.computeVertexNormals(); return o; };
+  const paredes = [quebra(fach, 1.0)];
+  const fundo = new T.Shape(); fundo.moveTo(-LN / 2, 0); fundo.lineTo(LN / 2, 0); fundo.lineTo(LN / 2, HP); fundo.lineTo(0, 6.7); fundo.lineTo(-LN / 2, HP); fundo.closePath();
+  const gf = new T.ExtrudeGeometry(fundo, { depth: 0.3, bevelEnabled: false }); gf.translate(0, 0, 5.7); paredes.push(quebra(gf, 1.6));
+  [-1, 1].forEach(l => paredes.push(quebra(cx(0.35, HP, 11.4, l * (LN / 2 - 0.17), HP / 2, 0.2), 1.4)));
+  // torre do sino ao lado
+  const TX = -5.05, TZ = -4.7; [[2.3, 6.2, 2.3, 3.1], [2.5, 0.22, 2.5, 6.3]].forEach(q => paredes.push(quebra(cx(q[0], q[1], q[2], TX, q[3], TZ), 1.1)));
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(q => paredes.push(cx(0.5, 1.7, 0.5, TX + q[0] * 0.88, 7.25, TZ + q[1] * 0.88))); paredes.push(cx(2.45, 0.3, 2.45, TX, 8.2, TZ));
+  // molduras e degraus
+  furos.forEach(([x, y, w, h]) => { const r = new T.Shape(); r.moveTo(x - w / 2 - 0.16, y); r.lineTo(x + w / 2 + 0.16, y); r.lineTo(x + w / 2 + 0.16, y + h - w / 2); r.absarc(x, y + h - w / 2, w / 2 + 0.16, 0, Math.PI, false); r.closePath(); r.holes.push(arco(x, y, w, h)); const g = new T.ExtrudeGeometry(r, { depth: 0.1, bevelEnabled: false, curveSegments: 10 }); g.translate(0, 0, Z - 0.1); g.userData.az = 1; paredes.push(g); });
+  [[3.4, 0.16, 1.3, 0.08, 0.65], [2.8, 0.32, 0.7, 0.16, 0.35]].forEach(q => { const g = cx(q[0], q[1], q[2], 0, q[3], Z - q[4], 0.7); g.userData.pd = 1; paredes.push(g); });
+  const azul = [0.24, 0.40, 0.60];
+  o.add(malha('paredes', junta(paredes.map(g => { const az = g.userData.az, pd = g.userData.pd; g = uvMetros(g, 4.6); return pintar(g, (p, n) => {
+    const r = fbm(p.x * 0.9 + 9, p.y * 0.9 + 9, p.z * 0.9 + 9), umid = sv(1.5 + r, 0.1, p.y), beiral = p.z > -5.4 && Math.abs(p.x) < 3.6 ? sv(3.2, 4.4, p.y) * 0.45 : 0, k = (1 - 0.42 * umid - beiral) * (0.82 + 0.3 * r); let c = [k, k * (1 - 0.10 * umid), k * (1 - 0.22 * umid)];
+    if (az || (!pd && p.y < 0.95 && Math.abs(n.y) < 0.5)) c = c.map((q, i) => q * azul[i] * 1.25); if (pd) c = [0.42 * k, 0.38 * k, 0.33 * k]; return c; }); })), cal));
+  // telhado
+  const aguas = []; [-1, 1].forEach(l => { const L = Math.hypot(LN / 2 + 0.55, 2.62), g = new T.PlaneGeometry(11.9, L, 12, 5); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI / 2); const a = Math.atan2(2.62, LN / 2 + 0.55); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 11.9 / 1.9, u.getY(i) * L / 1.9); g.rotateZ(-l * a); g.translate(l * (LN / 2 + 0.55) / 2, 6.85 - 1.31, 0.15); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { g.index.array.reverse(); g.computeVertexNormals(); } aguas.push(g); });
+  const tt = new T.ConeGeometry(1.95, 1.7, 4, 3); tt.rotateY(Math.PI / 4); tt.translate(TX, 9.2, TZ); { const u = tt.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 5, u.getY(i)); } aguas.push(tt);
+  const cum = new T.CylinderGeometry(0.13, 0.13, 11.9, 6, 12); cum.rotateX(Math.PI / 2); cum.translate(0, 6.87, 0.15); aguas.push(cum);
+  telha.side = T.DoubleSide; o.add(malha('telhado', junta(aguas.map(g => pintar(g, p => { const k = 0.75 + 0.5 * fbm(p.x + 5, p.y + 5, p.z + 5); return [k, k * 0.97, k * 0.93]; }))), telha));
+  // porta entreaberta, venezianas, luz lá dentro
+  const pz = Z + 0.34, portas = []; [-1, 1].forEach(l => { const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(0.84, 0); s.lineTo(0.84, 2.25); s.absarc(0, 2.25, 0.84, 0, Math.PI / 2, false); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: false, curveSegments: 8 }); { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 0.9, u.getY(i) / 3); } if (l < 0) g.scale(-1, 1, 1); if (l < 0) { const a = g.attributes.position.array; for (let i = 0; i < a.length; i += 9) for (let k = 0; k < 3; k++) { const q = a[i + 3 + k]; a[i + 3 + k] = a[i + 6 + k]; a[i + 6 + k] = q; } g.computeVertexNormals(); } g.translate(-l * 0.84, 0, 0); g.rotateY(l * (l > 0 ? 0.5 : 0.22)); g.translate(l * 0.84, 0.05, pz); portas.push(g); });
+  o.add(malha('portas', junta(portas), mad));
+  const l1 = new T.PlaneGeometry(1.9, 3.2); l1.rotateY(Math.PI); l1.translate(0, 1.6, Z + 0.95); const l2 = [-2.35, 2.35].map(x => { const g = new T.PlaneGeometry(0.9, 1.8); g.rotateY(Math.PI); g.translate(x, 2.95, Z + 0.3); return g; }), l3 = new T.PlaneGeometry(0.9, 0.9); l3.rotateY(Math.PI); l3.translate(0, 5.35, Z + 0.3);
+  o.add(malha('luz', junta([l1, ...l2, l3]), luz));
+  const fe = []; [-2.35, 2.35].forEach(x => { fe.push(cx(0.05, 1.75, 0.05, x, 2.95, Z + 0.2)); [2.55, 3.05].forEach(y => fe.push(cx(0.85, 0.05, 0.05, x, y, Z + 0.2))); }); fe.push(cx(0.06, 0.9, 0.05, 0, 5.35, Z + 0.2), cx(0.9, 0.06, 0.05, 0, 5.35, Z + 0.2));
+  const cruz = (x, y, z, h) => { fe.push(cx(0.09, h, 0.09, x, y + h / 2, z), cx(h * 0.6, 0.09, 0.09, x, y + h * 0.66, z)); }; cruz(0, 7.7, Z + 0.27, 1.25); cruz(TX, 10.0, TZ, 0.9);
+  const sino = new T.LatheGeometry([[0.02, 0.6], [0.16, 0.58], [0.22, 0.4], [0.27, 0.15], [0.38, 0]].map(q => new T.Vector2(...q)), 12); sino.translate(TX, 7.0, TZ); fe.push(sino, cx(1.4, 0.1, 0.1, TX, 7.68, TZ)); fe.push(cx(0.05, 0.05, 0.5, 0, 3.75, Z - 0.25), cx(0.2, 0.16, 0.2, 0, 3.66, Z - 0.48)); pret.side = T.DoubleSide;
+  o.add(malha('ferro', junta(fe), pret));
+  return o;
+}
+/* ── Cemitério e pasto ── */
+function cenario() {
+  const o = new T.Group(); o.name = 'cenario';
+  const pedra = M('pedra', { color: 0xffffff, vertexColors: true }), terra = M('terra', { color: 0xffffff, vertexColors: true });
+  const lodo = (g, claro) => { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); return pintar(g, (p, n) => { const r = fbm(p.x * 5 + 7, p.y * 5 + 7, p.z * 5 + 7), k = claro * (0.55 + 0.75 * r) * (1 - 0.5 * sv(0.3, 0, p.y)), m = sv(0.5, 0.68, r) * 0.6 + sv(0.5, 0.95, n.y) * 0.3; return [k * (1 - 0.45 * m), k * (1 - 0.25 * m), k * (0.93 - 0.5 * m)]; }); };
+  const s = new T.Shape(); s.moveTo(-0.3, 0); s.lineTo(0.3, 0); s.lineTo(0.3, 0.62); s.absarc(0, 0.62, 0.3, 0, Math.PI, false); s.closePath();
+  const lap = new T.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1, curveSegments: 6 }); lap.translate(0, 0.08, -0.05);
+  o.add(malha('lapide', junta([lodo(lap, 0.30), lodo(cx(0.8, 0.16, 0.34, 0, 0.05, 0, 0.4), 0.24)].map(g => (g.deleteAttribute('uv'), g))), pedra));
+  o.add(malha('cruz', junta([lodo(cx(0.11, 1.15, 0.09, 0, 0.55, 0, 0.3), 0.32), lodo(cx(0.56, 0.11, 0.09, 0, 0.80, 0, 0.2), 0.32), lodo(cx(0.4, 0.2, 0.3, 0, 0.06, 0, 0.3), 0.22)].map(g => (g.deleteAttribute('uv'), g))), pedra));
+  const cu = new T.IcosahedronGeometry(1, 3), p = cu.attributes.position; for (let i = 0; i < p.count; i++) { const d = V().fromBufferAttribute(p, i).normalize(), r = 0.72 + 0.5 * fbm(d.x * 2.2 + 6, d.y * 2.2 + 6, d.z * 2.2 + 6) + 0.1 * G3(d.x * 7 + 9, d.y * 7 + 9, d.z * 7 + 9), alto = d.y > 0 ? 1.55 : 0.5; p.setXYZ(i, d.x * r * (1 - 0.32 * Math.max(0, d.y)), 0.35 + d.y * r * alto, d.z * r * (1 - 0.32 * Math.max(0, d.y))); }
+  cu.computeVertexNormals(); cu.deleteAttribute('uv'); const cuS = mergeVertices(cu, 1e-4); cuS.computeVertexNormals();
+  o.add(malha('cupim', pintar(cuS.toNonIndexed(), q => { const r = fbm(q.x * 4 + 7, q.y * 4 + 7, q.z * 4 + 7), k = (0.5 + 0.8 * r) * (0.55 + 0.45 * sv(-0.1, 0.8, q.y)); return [0.27 * k, 0.125 * k, 0.055 * k]; }), terra));
+  return o;
+}
+/* ── Peças soltas do carro, coladas na lataria por raio ── */
+async function pecas(url) {
+  const c = (await new GLTFLoader().loadAsync(url)).scene; c.updateMatrixWorld(true); c.traverse(m => { if (m.isMesh) m.material.side = T.DoubleSide; });
+  const rc = new T.Raycaster(), toca = (o, d) => { rc.set(V(...o), V(...d).normalize()); const h = rc.intersectObject(c, true)[0]; return h && { p: h.point, n: h.face.normal.clone().transformDirection(h.object.matrixWorld) }; };
+  const o = new T.Group(); o.name = 'pecas'; const mat = M('pecas', { vertexColors: true, roughness: 0.55 }), L = [];
+  const tinge = (g, r, gg, b) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); return pintar(g, () => [r, gg, b]); };
+  const tubo = (pts, r, seg = 8, lad = 6) => new T.TubeGeometry(new T.CatmullRomCurve3(pts), seg, r, lad);
+  // retrovisores de fora
+  [-1, 1].forEach(l => { const h = toca([l * 3, 0.95, 0.42], [-l, 0, 0]), x = h ? h.p.x : l * 0.69; const g = new RoundedBoxGeometry(0.19, 0.125, 0.075, 1, 0.028); g.rotateY(l * -0.15); g.translate(x + l * 0.15, 1.0, 0.44); L.push(tinge(g, 0.02, 0.02, 0.022)); L.push(tinge(tubo([V(x, 0.93, 0.46), V(x + l * 0.05, 0.95, 0.455), V(x + l * 0.1, 0.98, 0.45)], 0.014, 4), 0.02, 0.02, 0.02)); const e = new T.PlaneGeometry(0.155, 0.09); e.rotateY(Math.PI + l * -0.15); e.translate(x + l * 0.15, 1.0, 0.399); L.push(tinge(e, 0.02, 0.025, 0.035)); });
+  // limpadores, escapamento e friso lateral
+  const naPele = (pts, d, sobe) => pts.map(q => toca(q, d)).filter(Boolean).map(h => h.p.clone().addScaledVector(h.n, sobe));
+  [[-0.05, 0.42], [0.42, 0.86]].forEach(([x0, x1], k) => { const pts = []; for (let i = 0; i <= 5; i++) { const t = i / 5; pts.push([0.1 - (k ? 0.52 : 0) + (0.42) * t + (k ? 0.0 : 0), 0.90 + 0.13 * t * 0.7, 4]); } const s = naPele(pts, [0, 0, -1], 0.018); if (s.length > 2) L.push(tinge(tubo(s, 0.008, 8, 5), 0.012, 0.012, 0.012)); });
+  { const s = naPele(Array.from({ length: 6 }, (_, i) => [0.0 + i * 0.075, 0.895 + i * 0.022, -4]), [0, 0, 1], 0.016); if (s.length > 2) L.push(tinge(tubo(s, 0.008, 8, 5), 0.012, 0.012, 0.012)); }
+  const es = new T.CylinderGeometry(0.026, 0.026, 0.3, 10, 1, true); es.rotateX(Math.PI / 2); es.translate(-0.42, 0.275, -1.68); L.push(tinge(es, 0.12, 0.10, 0.09)); const ed = new T.CircleGeometry(0.024, 10); ed.rotateY(Math.PI); ed.translate(-0.42, 0.275, -1.79); L.push(tinge(ed, 0.005, 0.005, 0.005));
+  [-1, 1].forEach(l => { const s = naPele(Array.from({ length: 9 }, (_, i) => [l * 3, 0.625, -0.72 + i * 0.19]), [-l, 0, 0], 0.004); if (s.length > 3) { const t = tubo(s, 0.017, 12, 5); L.push(tinge(t, 0.018, 0.018, 0.018)); } });
+  mat.side = T.DoubleSide; o.add(malha('pecas', junta(L), mat));
+  window.sondagem = { lente: toca([0.56, 0.6, 4], [0, 0, -1]), lant: toca([0.575, 0.73, -4], [0, 0, 1]), placa: toca([0, 0.55, -4], [0, 0, 1]), vidro: toca([0, 1.05, 4], [0, 0, -1]), vidroAlto: toca([0, 1.25, 4], [0, 0, -1]) };
+  return o;
+}
+window.exportar = async (q, url) => { const o = q === 'capela' ? capela() : q === 'cenario' ? cenario() : await pecas(url); let tri = 0; o.traverse(m => { if (m.isMesh) tri += m.geometry.index.count / 3; }); const b = await new GLTFExporter().parseAsync(o, { binary: true }); let s = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return { b64: btoa(s), tri, sonda: window.sondagem }; };
+window.pronto = true;
+</script>

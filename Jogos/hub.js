@@ -1026,14 +1026,14 @@
     ],
     naopare: [
       '/Jogos/naopare.min.js', '/Jogos/naopare.css', '/Jogos/vendor/three-naopare.min.js?v=187b',
-      '/Jogos/assets/naopare/carro-v1.glb', '/Jogos/assets/naopare/cabine-v2.glb', '/Jogos/assets/naopare/mula-v1.glb',
+      '/Jogos/assets/naopare/carro-v2.glb', '/Jogos/assets/naopare/capela-v1.glb', '/Jogos/assets/naopare/cenario-v1.glb', '/Jogos/assets/naopare/cabine-v2.glb', '/Jogos/assets/naopare/mula-v1.glb',
       '/Jogos/assets/naopare/tronco-v1.glb', '/Jogos/assets/naopare/pedra-v1.glb',
       '/Jogos/assets/naopare/tex/capim-v1.webp', '/Jogos/assets/naopare/tex/cana-v1.webp', '/Jogos/assets/naopare/tex/eucalipto-v1.webp',
       '/Jogos/assets/naopare/tex/mata-v1.webp', '/Jogos/assets/naopare/tex/seca-v1.webp',
       '/Jogos/assets/naopare/tex/estrada-cor.webp', '/Jogos/assets/naopare/tex/estrada-normal.webp', '/Jogos/assets/naopare/tex/estrada-aspereza.webp',
       '/Jogos/assets/naopare/tex/chao-cor.webp', '/Jogos/assets/naopare/tex/chao-normal.webp',
       '/Jogos/assets/naopare/tex/casca-cor.webp', '/Jogos/assets/naopare/tex/casca-normal.webp',
-      '/Jogos/assets/naopare/tex/ceu.webp',
+      '/Jogos/assets/naopare/tex/ceu-v2.webp',
       '/Jogos/assets/naopare/sfx/grito.mp3', '/Jogos/assets/naopare/sfx/impacto.mp3', '/Jogos/assets/naopare/sfx/trinca.mp3', '/Jogos/assets/naopare/sfx/casco.mp3', '/Jogos/assets/naopare/sfx/susto-v2.mp3',
       '/Jogos/assets/naopare/sfx/estatica.mp3', '/Jogos/assets/naopare/sfx/ferroada.mp3', '/Jogos/assets/naopare/sfx/rasga.mp3', '/Jogos/assets/naopare/sfx/grilos.mp3', '/Jogos/assets/naopare/sfx/fogo.mp3',
       '/Jogos/assets/naopare/susto-v2.mp4'
